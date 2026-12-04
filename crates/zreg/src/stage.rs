@@ -146,8 +146,8 @@ pub fn run(args: &Args) -> Result<Outcome, Fail> {
     let json = serde_json::to_vec_pretty(&plan).map_err(|e| Fail::io("plan.json", e))?;
     write_under(&args.out, "plan.json", &json)?;
     outcome.line(format!(
-        "{} releases to re-host; plan in {}",
-        plan.releases.len(),
+        "{} to re-host; plan in {}",
+        crate::report::count(plan.releases.len(), "release", "releases"),
         args.out.join("plan.json").display()
     ));
     outcome.field("plan", serde_json::to_value(&plan).unwrap_or_default());

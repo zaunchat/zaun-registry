@@ -145,9 +145,9 @@ pub fn run(args: &Args) -> Result<Outcome, Fail> {
     let c = &out.catalog;
     outcome.extend(out.diagnostics.iter().cloned());
     outcome.line(format!(
-        "catalog.json: serial {}, {} bots, issued {}, expires {}; written to {}",
+        "catalog.json: serial {}, {}, issued {}, expires {}; written to {}",
         c.serial,
-        c.bots.len(),
+        crate::report::count(c.bots.len(), "bot", "bots"),
         c.issued_at,
         c.expires,
         args.out.display()

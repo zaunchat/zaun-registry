@@ -141,10 +141,10 @@ pub fn run(args: &Args) -> Result<Outcome, Fail> {
     stage.commit()?;
     outcome.extend(found);
     outcome.line(format!(
-        "{}: {} bots from {} registries",
+        "{}: {} from {}",
         args.out.display(),
-        rows.len(),
-        shown.len()
+        crate::report::count(rows.len(), "bot", "bots"),
+        crate::report::count(shown.len(), "registry", "registries")
     ));
     outcome.field("bots", rows.len());
     outcome.field("registries", shown.len());

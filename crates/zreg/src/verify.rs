@@ -93,14 +93,14 @@ pub fn run(args: &Args) -> Result<Outcome, Fail> {
     }
     let c = &v.catalog;
     outcome.line(format!(
-        "{}: registry {} ({}), serial {}, issued {}, expires {}, {} bots: {}",
+        "{}: registry {} ({}), serial {}, issued {}, expires {}, {}: {}",
         source,
         v.registry,
         c.registry.name,
         c.serial,
         c.issued_at,
         c.expires,
-        c.bots.len(),
+        crate::report::count(c.bots.len(), "bot", "bots"),
         if outcome.ok() { "ok" } else { "refused" }
     ));
     outcome.field("registry_id", v.registry.to_string());

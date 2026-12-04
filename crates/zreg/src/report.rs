@@ -93,6 +93,11 @@ fn colour() -> bool {
     std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty())
 }
 
+/// `n` and the noun for it: `1 bot`, `2 bots`, `0 bots`. `many` is the plural (`registries`).
+pub fn count(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
 /// `error[E-CODE] <file>: <message>` and an indented `hint:` line.
 pub fn render(d: &Diagnostic, colour: bool) -> String {
     let (level, paint) = match d.severity {
@@ -149,5 +154,12 @@ mod tests {
             "error[E-PARSE] bots/a  b: bad ::error::forged [2J\n  hint: Fix the file so it matches its format: https://github.com/zaunchat/zaun-registry/tree/main/schemas"
         );
         assert!(render(&d, true).starts_with("\x1b[1;31merror[E-PARSE]\x1b[0m"));
+    }
+
+    #[test]
+    fn one_of_a_thing_is_singular() {
+        assert_eq!(count(1, "bot", "bots"), "1 bot");
+        assert_eq!(count(0, "bot", "bots"), "0 bots");
+        assert_eq!(count(2, "registry", "registries"), "2 registries");
     }
 }

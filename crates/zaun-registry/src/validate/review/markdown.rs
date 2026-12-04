@@ -111,10 +111,12 @@ impl ReviewSummary {
             .iter()
             .filter(|d| d.severity == Severity::Error)
             .count();
+        let n = |n: usize, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });
         let _ = writeln!(
             out,
-            "\n### Findings: {errors} errors, {} warnings\n",
-            diagnostics.len() - errors
+            "\n### Findings: {}, {}\n",
+            n(errors, "error"),
+            n(diagnostics.len() - errors, "warning")
         );
         for d in diagnostics.iter().take(FINDINGS_MAX) {
             let level = if d.severity == Severity::Error {

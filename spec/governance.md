@@ -89,8 +89,9 @@ Hosts and the Zaun app show each trust signal on its own, and never one "verifie
 
 Two labels let a maintainer approve what the rules would otherwise refuse:
 
-- `maintainer-override`, for example: a transfer; a change to a bot or publisher file that
-  no longer parses (only a registry maintainer may open that repair);
+- `maintainer-override`, for example: a transfer; a change to a bot's listing or releases file that
+  no longer parses (a publisher file that no longer parses can only be repaired by a
+  registry maintainer, and the label does not lift that);
   a change to a publisher file by someone who is not its maintainer; a new maintainer added
   without their own approval; a name with "Zaun" or "Official" in it, or one that looks like
   another; a failed domain proof; a source repository whose id differs from the bot's

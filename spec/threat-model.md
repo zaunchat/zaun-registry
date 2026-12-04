@@ -135,7 +135,7 @@ remains after both.
 | ID | Threat | Impact | Mitigation | Residual |
 |---|---|---|---|---|
 | RG-12 | Pwn request: `pull_request_target` runs code or actions from the PR head, restores a cache the PR poisoned, or leaks the token through a checkout | Write access to the bot repo; theft of secrets; forged statuses | Design: base-branch tooling, `zreg` pinned by SHA-256, PR head checked out as data only, `contents: read` plus `statuses: write`, actions pinned by SHA, actionlint and zizmor. SEC-14: exact rules for the job. SEC-38: supply chain | A memory-safety bug in a parser could run code inside the job (Rust without `unsafe` makes this unlikely). The job holds no secrets beyond its short-lived token |
-| RG-13 | Review-summary abuse: the `workflow_run` job trusts an artifact or PR number from a run the attacker controls, or posts unescaped text (mentions, HTML, phishing links) | A comment with write token on the wrong PR; spam mentions; misleading review summary | Design: separate job with `pull-requests: write` and escaped output. SEC-15 | The summary still quotes publisher text. Maintainers must read it as untrusted |
+| RG-13 | Review-summary abuse: the review job trusts a report or PR number the attacker controls, or posts unescaped text (mentions, HTML, phishing links) | A comment with write token on the wrong PR; spam mentions; misleading review summary | Design: a second job in the same `pull_request_target` workflow, with only `pull-requests: write`, no checkout, and escaped output. SEC-15 | The summary still quotes publisher text. Maintainers must read it as untrusted |
 | RG-14 | Label abuse: someone without maintainer rights applies `maintainer-override` or `key-transition` | Bypass of ownership or key-change checks | Design: labels described as maintainer-only. SEC-13: labels only count when a registry maintainer applied them | A compromised maintainer account (RG-40) |
 | RG-15 | Status spoofing and merge skew: another workflow or app posts a green `zaun-registry/validate`; the base moves after validation so the merged tree differs from the checked one | Unchecked content reaches `main` | Design: required status, approval after last push, stale reviews dismissed. SEC-16: required check source and up-to-date branches. SEC-17: publish re-validates the whole tree | Confirmed only once rulesets exist on GitHub (section 9) |
 | RG-16 | Validator exploits through malformed input: crafted `.zbot` container, TOML, JSON, WASM, images (decompression bombs, polyglots) or preview JSON that crashes, hangs or exhausts the validator, or slips past it | CI denial of service, or invalid content accepted | Design: `parse_package` and `verify_package` with protocol limits; `Manifest::validate`; wasmparser; magic-byte sniffing; schema validation. SEC-32, SEC-36: size caps before parsing, pixel caps before decoding, no panics, fuzz targets | A bug in wasmparser, an image decoder or a TOML parser. Keep them current |
@@ -174,7 +174,7 @@ remains after both.
 | ID | Threat | Impact | Mitigation | Residual |
 |---|---|---|---|---|
 | RG-36 | Tooling supply chain: a compromised action, crate, npm package, or `zreg` binary | Arbitrary code in CI, possibly in the signing job | Design: actions pinned by SHA; `zreg` pinned by SHA-256; exact npm pins; Dependabot; `cargo deny`. SEC-38 | A malicious update that passes review of a Dependabot PR |
-| RG-37 | Compromised registry CI: a workflow change that exfiltrates the key or signs an unreviewed catalog | Same as RG-23 | Design: workflow files code-owned by the core team. SEC-16, SEC-18 | A compromised core-team account |
+| RG-37 | Compromised registry CI: a workflow change that exfiltrates the key or signs an unreviewed catalog | Same as RG-23 | Design: workflow files code-owned by the core team. SEC-16, SEC-18 | A compromised core-team account. The sign job signs whatever catalog the secret-free build job uploaded: the split keeps the key away from the code that parses packages and pictures, not the catalog's contents. A bug or compromise in the build job yields a signed catalog |
 | RG-38 | GitHub dependence and outage: Pages, Releases or Actions down; an account suspended; a policy change; schedules disabled after inactivity | No new releases, no re-sign, catalogs expire | Design: formats are portable; mirrors allowed; heartbeat keeps the schedule alive; manual dispatch fallback. SEC-20: expired catalogs still show advisories | Long outages make catalogs expire and block installs from them. Installed bots keep running |
 | RG-39 | Delisting versus remote kill: users expect the registry to stop a malicious bot everywhere | False sense of safety | Design: the registry cannot disable a bot on any host; delisting plus advisory; hosts surface advisories on update checks; the operator decides. SEC-39 | Hosts with update checks off (the default) learn about advisories only when the operator runs a check or opens the app's bot screens |
 | RG-40 | Compromised or careless registry maintainer account | Malicious merge, label abuse, false advisories or collections | Design: one approval from the maintainers team; approval after the last push; workflows code-owned by the core team. SEC-16 | One compromised maintainer plus one PR from an accomplice account can merge. A second required approval for `new-publisher` and `key-transition` PRs is recommended |
@@ -297,23 +297,30 @@ Each requirement has one owner and one test. "Fixture" means a case in `fixtures
   marks that release `key_changed`. The marketplace and the host's update check show it.
   The host treats it as a new install, never an update. Owner: `crates/zaun-registry`,
   site, zaun-community host. Test: key-change fixture with and without the label.
-- **SEC-13** `maintainer-override` and `key-transition` count only when a member of the
-  registry maintainers team applied them. `zreg` checks the label's actor through the API
-  at validation time, and fails closed if it cannot. Only maintainers hold triage rights
-  or higher. Owner: `crates/zaun-registry`, governance. Test: simulate with a label applied
+- **SEC-13** `maintainer-override` and `key-transition` count only when the account that
+  last applied them is a registry maintainer, is not the PR author, has approved the head
+  commit, and applied the label after the last push when that time is known. `zreg` checks
+  this through the API at validation time, and fails closed if it cannot. Only maintainers
+  hold triage rights or higher. Owner: `crates/zaun-registry`, governance. Test: simulate with a label applied
   by a non-maintainer.
 - **SEC-14** The `pull_request_target` job checks out the base by SHA and the PR head by
   `pull_request.head.sha` into a separate directory with `persist-credentials: false`. It
   never runs scripts, package managers, actions or configuration from the head. It uses no
-  caches. It runs on GitHub-hosted runners only. Its permissions are exactly
-  `contents: read` and `statuses: write`. It posts the status on the SHA it validated. The
+  caches. It runs on GitHub-hosted runners only. Its permissions are
+  `contents: read`, `statuses: write`, and read access to issues and pull requests (for
+  label events and reviews); nothing else. It posts the status on the SHA it validated. The
   publish workflow uses no caches either. Owner: reusable workflows. Test: zizmor with no
   findings; a repo test that fails on `actions/cache`, `self-hosted`, or any `run:` step
   that uses the head directory as a working directory.
-- **SEC-15** The review-summary `workflow_run` job acts only on runs whose event is
-  `pull_request_target` in the base repository. It takes the PR number from the event, not
-  from an artifact. It renders every PR-derived string as escaped inline code with
-  backticks and `@` neutralised, with no HTML and a length cap. Owner: reusable workflows,
+- **SEC-15** The review-summary job is a second job of the same `pull_request_target`
+  workflow as the validate job, and runs after it. Its only permission is
+  `pull-requests: write`, and it checks out nothing: neither the base nor the PR head. It
+  reads the report the validate job uploaded and takes the PR number and head SHA from the
+  event, not from the report. It posts nothing unless the report names that PR and head
+  commit and the PR's head has not moved since. It renders every PR-derived string as
+  escaped inline code with backticks and `@` neutralised, with no HTML and a length cap. It
+  derives the labels again from the summary and adds or removes only
+  `expands-permissions`, `new-publisher` and `new-bot`. Owner: reusable workflows,
   `crates/zaun-registry`. Test: unit tests escaping `@org/team`, `<img>`, backticks and
   `](javascript:`.
 - **SEC-16** On `main`: the required `zaun-registry/validate` status is pinned to GitHub
@@ -332,8 +339,11 @@ Each requirement has one owner and one test. "Fixture" means a case in `fixtures
   The signing job runs only the checksum-pinned `zreg` and SHA-pinned first-party actions.
   The key is passed through the environment or stdin, never on a command line, and never
   logged. The key signs only with the `zaun/v1/registry-catalog` context and is never used
-  as a publisher key. Owner: publish workflow, `crates/zaun-registry`. Test: workflow
-  assertion test; `zreg sign` refuses a key file that is also a registered publisher key.
+  as a publisher key. The signing job does not rebuild or re-validate the catalog: it checks
+  only that the uploaded catalog is this registry's and verifies as a client would, then
+  signs it. The job split protects the key, not the catalog's contents (RG-37). Owner:
+  publish workflow, `crates/zaun-registry`. Test: workflow assertion test; `zreg sign`
+  refuses a key file that is also a registered publisher key.
 - **SEC-19** A catalog carries `issued_at`, `serial`, `expires` and the registry key ID. A
   verifier refuses a catalog when: the signature fails under the pinned key; `issued_at` or
   `serial` (in seconds) is more than one day ahead of its clock; `expires - issued_at` is
@@ -467,8 +477,8 @@ as unverified until checked on real repositories:
 - rulesets, required reviews, required-check source pinning and an empty bypass list
   (SEC-16);
 - how commit statuses from `pull_request_target` attach to PRs (SEC-14);
-- whether `workflow_run` can be triggered by a run from a fork, and what its event fields
-  then contain (SEC-15);
+- that the review job of a `pull_request_target` run for a fork's pull request gets
+  `pull-requests: write` and the validate job's report artifact (SEC-15);
 - immutable-release locking (RG-19, SEC-4);
 - Environment-scoped secrets restricted to `main` (SEC-18);
 - the current names of GitHub's release asset hosts (SEC-5);

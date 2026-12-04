@@ -253,6 +253,11 @@ Keys:
   proven reserves nothing. When the release that first proves a key would leave a copy of
   its id in another publisher file, that change is refused until a registry maintainer
   removes the copy.
+- A key that signed a release and is listed by several publisher files is reported on each
+  of those files alike (`E-KEY-DUPLICATE`): its owner is unknown, since after a transfer the
+  publisher that lists the bot is not necessarily the key's owner. A registry maintainer
+  finds the owner and removes the row from every other file. A key listed by several files
+  that has signed nothing is a warning on each.
 - A key is **proven** for the publisher whose file lists it once a release signed with it is
   merged for one of its bots; the release row's `key` field records it. It stays proven
   after the bot is transferred, as long as no other publisher file lists it. Until then it
@@ -411,6 +416,11 @@ Rules:
 - Pictures MUST be still images. An animated PNG (an `acTL` chunk) or WebP (an animation
   flag, `ANIM` or `ANMF`) is refused, because its frames multiply the pixels a decoder
   makes beyond what the header shows. Nothing may follow the image's last chunk.
+- No HTML or SVG markup may sit in a chunk that holds no pixels, so a picture cannot also be
+  another kind of file. Registry CI does not inflate compressed data, so it refuses
+  compressed PNG text: `zTXt`, and `iTXt` with its compression flag set (or too short to
+  hold the flag). A compressed `iCCP` colour profile is allowed and is not scanned. The
+  marketplace re-encodes every picture before serving it.
 - Every link follows [section 25](#25-text-links-and-markdown).
 - `why` keys are capability names (`message_content`, `members`, `presence`, `timers`,
   `attachments`, `voice`, `dms`, `storage_bytes`, `network`, `local_network`) or permission
@@ -489,6 +499,10 @@ Package rules, checked by registry CI for every new row:
   maintainer's `maintainer-override` waives only the comparison with the previous release,
   never a mismatch with the API's current id.
 - The header's `world` MUST be supported ([section 21](#21-compatibility)).
+- When the component imports `zaun:bot` interfaces of one version at its top level, the
+  header's `world` MUST be `zaun:bot/bot@<that version>` (`E-WORLD`). A host picks its
+  bindings by the header, so another version would load the component against the wrong
+  interfaces. A component that imports none, or more than one version, is not compared.
 - The manifest MUST pass the host's manifest validation, and MUST NOT have a member the
   host's manifest type does not define (`E-MANIFEST`). Its `name` MUST be a name of 1–32
   characters and its `description` restricted Markdown of at most 400 characters
@@ -953,8 +967,11 @@ another configured registry's catalog is shown to the operator as a warning, not
 A host or CLI that keeps this state in a file uses JSON
 `{"spec": 1, "registries": {"<registry id>": {"serial": <n>, "sha3": "<hex>"}}}`. A file that
 cannot be read or parsed fails closed (`E-CATALOG-SERIAL`); it is never taken as empty.
-Writers hold a lock while they change it, never lower a stored serial, and replace the file
-atomically.
+Writers hold a lock while they read, change and write it, and replace the file atomically.
+Under the lock, a write that would lower the stored serial, or store another `SHA3-256` for
+the stored serial, is refused (`E-CATALOG-SERIAL`): another verifier accepted a newer
+catalog meanwhile, or the registry signed two catalogs with one serial. The same serial
+with the same hash is accepted.
 
 If a client must forget its stored serial (for example after a registry rotates its key), it
 needs an explicit operator action, such as a host command that resets the stored state for
@@ -1014,8 +1031,22 @@ validates the whole default branch, and compares it with the previously publishe
 and history files: a release row may not disappear or change, except to become yanked. A
 release that was published and fails to build again (for example because its copy cannot
 be fetched) stops publishing, and so does a published bot directory that is gone: a bot
-leaves the catalog only when an advisory delists it. Every new row's key must be listed by
-the bot's publisher file, or be the key of an earlier accepted row of the bot.
+leaves the catalog only when an advisory delists it.
+
+A release row that was never published is **accepted** only when its key is not in
+`revoked_keys` and is listed by the bot's publisher file as `active` or `retired`, or is the
+key of an earlier published or accepted row of the bot. When such a row's key is not
+accepted, or the row fails at step 1 or when the catalog is built (its file cannot be
+fetched, does not match its row, does not verify, or names a world that is not supported),
+the row is left out with a warning. The rest of
+the registry is still staged, built and signed, and the row is tried again on the next run.
+So one publisher who deletes or replaces an upload, or whose key is revoked, cannot hold up
+every other release or the scheduled re-sign. A published row is never left out this way.
+
+The very first build of a registry has no live catalog to compare with. `zreg build
+--first-build` skips that comparison only after it asks the registry's `catalog_url`: any
+file served there refuses the build (`E-APPEND-ONLY`), and any answer other than "not
+found" (HTTP 404) refuses it too (`E-FETCH`). Every other build needs the live catalog.
 
 ## 18. `update_url`
 
@@ -1170,7 +1201,7 @@ table.
 | `E-PR-SHAPE` | more than one bot, or a path outside the allowlist, in one change |
 | `E-PROTECTED-PATH` | a maintainer-only path was changed, or something was deleted |
 | `E-PATH` | a path is a link, a submodule, an LFS pointer, not ASCII, or collides with another |
-| `E-LABEL-ACTOR` | a gating label was applied by someone who is not a registry maintainer, or the actor could not be checked |
+| `E-LABEL-ACTOR` | a gating label does not count: its actor is not a registry maintainer, is the author, has not approved the head commit, or could not be checked, or it was applied before the last push |
 | `E-MAINTAINER` | a maintainer's login is not its account's current login, or the account did not consent |
 | `E-APPEND-ONLY` | a merged release row was edited or removed |
 | `E-VERSION` | an invalid version, or not the package's |
@@ -1187,9 +1218,9 @@ table.
 | `E-KEY-REVOKED` | the signing key is revoked |
 | `E-KEY-CHANGED` | the signing key differs from earlier releases |
 | `E-KEY-DUPLICATE` | the key id is another publisher's proven key, or a registry key |
-| `E-KEY-FILE` | a key file or signing-key variable is malformed, fails its checksum, is the wrong kind, or is readable by others ([section 27](#27-key-files)) |
+| `E-KEY-FILE` | a key file or signing-key variable is malformed, fails its checksum, is the wrong kind, or is readable by others, or a registry file holds a secret key ([section 27](#27-key-files)) |
 | `E-SOURCE-REPO` | the source repository id differs from earlier releases or from the API |
-| `E-WORLD` | the world is not supported |
+| `E-WORLD` | the world is not supported, or is not the world the component imports |
 | `E-MANIFEST` | the manifest fails the host's validation, or has members the host does not define |
 | `E-WASM` | the component is not valid WebAssembly |
 | `E-MEDIA` | a picture is not an accepted image |
@@ -1223,22 +1254,32 @@ Warnings, which never block:
 - `E-PROTECTED-PATH`: a published bot directory is gone and an advisory delists the bot.
 - `E-DIGEST` or `E-FETCH`: the previous release's file could not be verified for the review.
 - `E-PARSE`: a collection names a bot the catalog does not list; it is left out.
+- Any code, when staging or building the catalog, for a release row that was never
+  published and is left out ([section 17](#17-artifacts-and-downloads)), including
+  `E-KEY-UNKNOWN` for a key that is not accepted. The same failure of a published release
+  is an error.
 
 Codes also cover these cases, beyond the wording of the table:
 
 - `E-PARSE`: a file that exists on base but does not parse there, a missing listing or
-  releases file, a listing naming a missing publisher, and a collection naming a missing bot.
+  releases file, a listing naming a missing publisher, a collection naming a missing bot,
+  and a change refused while a publisher file on base does not parse
+  ([section 24](#24-authorization)).
 - `E-PATH`: a file the registry layout does not allow.
-- `E-APPEND-ONLY`: a removed or backward key row, and a published release or bot that is
-  missing from a new build.
+- `E-APPEND-ONLY`: a removed or backward key row, a published release or bot that is
+  missing from a new build, and a first build when a file is already served at
+  `catalog_url`.
 - `E-DIGEST`: a row's key or header hash that is not the package's.
-- `E-FETCH`: the official catalog or a previous history was not given to the tool.
+- `E-FETCH`: the official catalog or a previous history was not given to the tool, and a
+  first build that cannot tell whether a catalog is already served.
 - `E-CATALOG-EXPIRED`: the official catalog given to registry CI has expired.
-- `E-CATALOG-SERIAL`: the stored serial state cannot be read.
+- `E-CATALOG-SERIAL`: the stored serial state cannot be read, or a write would lower the
+  stored serial or give it another hash.
 - `E-CATALOG-FUTURE`: no current time is available.
 - `E-KEY-FILE`: a malformed pinned key, a key of the wrong kind given to a signing
-  function, and a failure of the random generator.
-- `E-KEY-UNKNOWN`: at build, a new row signed by a key its publisher file does not list.
+  function, a failure of the random generator, and any file registry tools read from the
+  registry repository that holds the first line of a secret key file. That key counts as
+  leaked: remove the file, revoke the key and make a new one.
 
 ## 24. Authorization
 
@@ -1261,11 +1302,19 @@ bot directory is never deleted, even by them: the publish workflow refuses to co
 remove a published bot, they delist it with an advisory.
 
 A file that exists on base but does not parse there decides nothing about who may change
-it. Anyone else's change to it is refused (`E-PARSE`). A registry maintainer's change, or one
-a registry maintainer approves with `maintainer-override`, is checked as if the file were
-new: every release row in it is checked as a new row, and every maintainer and GitHub
-namespace in a publisher file is checked again. Since base cannot say who owns the file, a
-repair normally needs the override.
+it. A broken publisher file is repaired only by a change whose author is a registry
+maintainer: `maintainer-override` is not enough, since base cannot say who owns the file
+and the repair could add maintainers without their consent. A broken `listing.toml` or
+`releases.toml` needs a registry maintainer's change, or one a registry maintainer approves
+with `maintainer-override`. Any other change to a broken file is refused (`E-PARSE`). A
+repair is checked as if the file were new: every release row in it is checked as a new
+row, and every maintainer and GitHub namespace in a publisher file is checked again.
+
+While any publisher file on base does not parse, nobody can tell which keys and namespaces
+that publisher holds. Until a registry maintainer repairs it, a change whose author is not a
+registry maintainer is refused (`E-PARSE`) when it adds a key row or a namespace claim to a
+publisher file (so every new publisher file), or adds a release row to a bot whose `app_id`
+is not under `io.github.`. `maintainer-override` does not lift this.
 
 The change is read as data, never executed. Registry CI refuses (`E-PATH`) a change that
 contains a symbolic link, a submodule, a Git LFS pointer or any file that is not a regular
@@ -1299,26 +1348,63 @@ the bot's own directory.
 
 ### Labels
 
-The labels `maintainer-override` and `key-transition` count only when a registry maintainer
-applied them. Registry CI checks the actor of the label event through the GitHub API when it
-validates, and fails closed (`E-LABEL-ACTOR`) when the actor is not a registry maintainer or
-cannot be checked. Only registry maintainers hold triage rights or higher on the repository.
+The labels `maintainer-override` and `key-transition` are gating labels. Registry CI counts
+one only when all of these hold, and otherwise refuses it (`E-LABEL-ACTOR`):
+
+- the account that last applied it is a registry maintainer;
+- that account is not the change's author. GitHub never counts an author's approval of
+  their own change, so a change a registry maintainer opens needs a second one for any
+  gating label;
+- that account's latest deciding review (approved, changes requested or dismissed) approves
+  the head commit under review;
+- when the time the head commit was pushed is known, the label was last applied strictly
+  after it. A label whose time is not known then does not count.
+
+Registry CI asks the GitHub API who last applied each label and when (the latest `labeled`
+event for its name), whether that account holds the triage role or higher on the
+repository, and which commit each review approved. It fails closed when any answer is
+missing. Only registry maintainers hold triage rights or higher on the repository. The push
+time is GitHub's own time from the event, never a commit date: `pull_request.updated_at` of
+an `opened`, `synchronize` or `reopened` event. Other events do not carry it, and then the
+approval of the head commit alone binds the label to the reviewed commits.
+
+So a registry maintainer reviews the latest commits, approves, then applies the label.
+After a new push the old approval no longer counts: they review the new commits, approve
+again and apply the label again. An approval alone does not start validation.
+
+One gap remains. After a push and a new approval, a label applied before the push counts
+again, without being applied again, on an event that carries no push time (such as
+`edited`). Approving the new commits is the maintainer's own decision, so this is accepted
+([section 26](#26-decisions)).
 
 `key-transition` also needs an author who is a base maintainer of the publisher. A release
 it lets through is marked `key_changed`.
 
-A gating label applies to the commit it was given for: registry CI counts it only when it
-was applied after the last push to the change, so a maintainer applies it again after
-reviewing new commits. This needs the label event's time from the GitHub API and is not
-implemented yet; until it is, the approval after the last push (SEC-16) is what binds an
-override to the reviewed commits.
+### Review
+
+Registry CI also writes a review report for each change. It is data, never Markdown: the
+review comment is rendered from it with every value escaped again. It names the bot and its
+publisher, each new release with what it asks for compared with the previous release, the
+publisher files the change touches (`publisher_files`), and each ownership change in
+them: a namespace claimed or removed, a maintainer added or removed, a key added or removed,
+and a key whose status changed.
+
+From the report, registry CI sets three informational labels and removes them when they no
+longer apply. They gate nothing.
+
+- `expands-permissions`: a new release asks for more than the previous one, the previous
+  one could not be verified, or a new bot's first release asks for anything.
+- `new-publisher`: the change adds a publisher file.
+- `new-bot`: the bot has no readable listing on base: it is new, or its listing does not
+  parse there.
 
 ### Network checks
 
 Registry CI checks through the network: the artifact, the official catalog (community
 profile, which MUST be current: an expired one is refused, `E-CATALOG-EXPIRED`), domain
-proofs, maintainer logins, label actors and repository ids. Any failure or
-timeout of any of these fails the change (`E-FETCH` or the specific code). It never passes.
+proofs, maintainer logins, label actors and times, reviews, and repository ids. Any
+failure or timeout of any of these fails the change (`E-FETCH` or the specific code). It
+never passes.
 
 ## 25. Text, links and Markdown
 
@@ -1437,6 +1523,38 @@ specification departs from them.
 - **Schemas are published under a fixed `$id`** at the repository's raw URL. Definitions are
   repeated in each schema file rather than shared across files; all are generated and checked
   to be current, so the copies cannot drift.
+
+- **Gating labels are bound by the applier's approval.** GitHub's review records the commit
+  it approved, so requiring the label's actor to approve the head commit binds the label on
+  every event. The push time is used as well when the event gives it. The author may not
+  apply a gating label, because their own approval never counts. After a new push and a new
+  approval, an older label counts again on an event without a push time; re-approving is
+  the maintainer's decision, so this was accepted rather than asking for the label again.
+- **The header names the world the component imports.** A host picks bindings by the
+  header, so a mismatch is refused. A component that imports no `zaun:bot` interface, or
+  several versions, is not compared.
+- **A secret key in a registry file is refused everywhere.** Any file holding the first line
+  of a secret key file is refused before its path or format is checked, and the message
+  never quotes it. Once a key is in a pull request it is public, so the hint says to revoke
+  it.
+- **Compressed PNG text is refused, colour profiles are not.** The markup scan does not
+  inflate data, so compressed text could hide markup from it and is refused. A colour
+  profile is allowed unscanned; the marketplace's re-encoding of every picture is the
+  second line.
+- **Unpublished releases that fail are left out, not fatal.** A publisher can delete or
+  replace an upload, or have a key revoked, after merge. Failing the whole build would let
+  one publisher stop every release and the scheduled re-sign, so the row is left out with a
+  warning and tried again next run. A published release that fails still stops publishing
+  (SEC-17).
+- **A first build proves that nothing is live.** `--first-build` skips the comparison with
+  the live catalog, so it refuses unless `catalog_url` answers "not found". An unclear answer
+  refuses too.
+- **A broken publisher file freezes ownership changes.** While one does not parse, the
+  registry cannot know which keys and namespaces it holds, so non-maintainer changes that add
+  keys, claims or domain-namespace releases wait for its repair. Its repair needs a registry
+  maintainer as author, not an override, because a repaired file could add maintainers who
+  never consented. A broken listing or releases file may also be repaired under
+  `maintainer-override`.
 
 ## 27. Key files
 

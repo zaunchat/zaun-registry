@@ -3,7 +3,7 @@
 // (562.5 ms request latency, 1,474.56 kbit/s down, 675 kbit/s up) and 4x CPU slowdown, cold
 // cache, 375x812 at DPR 2. The site is served as GitHub Pages serves it (gzip, base path).
 //
-//   node scripts/perf-run.mjs --label synthetic-5000 [--runs 3] [--no-throttle]
+//   node scripts/perf-run.mjs --label synthetic-5000 [--runs 3] [--no-throttle] [--only home,browse]
 //     reads target/perf/<label>/site/dist (perf-build.mjs), writes target/perf/<label>/perf.json
 //
 // A page that does not exist is reported as "not built", never given a number. TBT here is the
@@ -24,6 +24,8 @@ const arg = (name, dflt) => {
 const label = arg('label', 'demo');
 const RUNS = Number(arg('runs', '3'));
 const throttle = !process.argv.includes('--no-throttle');
+// --only home,browse: measure just these pages, and skip search and the verify check.
+const only = arg('only', '') ? new Set(arg('only', '').split(',')) : null;
 const WORK = join(ROOT, 'target', 'perf', label);
 const DIST = resolve(arg('dist', join(WORK, 'site', 'dist')));
 const DATA = (() => {
@@ -58,7 +60,7 @@ const ROUTES = [
   ['detail', firstBot ? `bots/${firstBot}/` : null],
   ['largest category', firstCategory ? `categories/${firstCategory}/` : null],
   ['verify', 'verify/'],
-];
+].filter(([name]) => !only || only.has(name));
 
 const OBSERVE = `(() => {
   const p = (window.__perf = { lcp: 0, cls: 0, fcp: 0, long: [] });
@@ -234,12 +236,14 @@ for (const [name, path] of ROUTES) {
   console.log(`${name.padEnd(17)} LCP ${Math.round(r.lcp)} ms  CLS ${r.cls.toFixed(3)}  TBT ${Math.round(r.tbt)} ms (all long tasks ${Math.round(r.blockingAll)} ms)  JS ${(r.script / 1024).toFixed(1)} KiB  ${(r.bytes / 1024).toFixed(0)} KiB over ${r.requests} requests`);
 }
 const searches = [];
-for (let i = 0; i < RUNS; i++) {
+for (let i = 0; i < (only ? 0 : RUNS); i++) {
   const s = await searchOpen(browser, server.url);
   if (s.missing) break;
   searches.push(s);
 }
-if (searches.length === 0) {
+if (only) {
+  // Not measured: --only.
+} else if (searches.length === 0) {
   out.search = { missing: true, why: 'no search island on the home page' };
   console.log('search open       not built, not measured');
 } else {
@@ -260,7 +264,7 @@ const sample = (() => {
   }
 })();
 const checks = [];
-for (let i = 0; i < RUNS && sample; i++) {
+for (let i = 0; i < RUNS && sample && !only; i++) {
   const { page, net } = await openPage(browser);
   const loaded = page.wait('Page.loadEventFired', () => true, 120000).catch(() => {});
   await page.send('Page.navigate', { url: `${server.url}verify/` });
@@ -286,7 +290,9 @@ for (let i = 0; i < RUNS && sample; i++) {
   checks.push({ ms: done === null ? null : done - t0, blocking: p.long.slice(longBefore).reduce((n, [, d]) => n + Math.max(0, d - 50), 0), bytes: net.after });
   await page.close();
 }
-if (checks.length === 0) {
+if (only) {
+  // Not measured: --only.
+} else if (checks.length === 0) {
   out.verifyCheck = { missing: true, why: sample ? 'no checker in this build' : 'no demo package to check' };
   console.log('verify check      not measured');
 } else {

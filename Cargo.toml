@@ -59,3 +59,7 @@ disallowed_types = "deny"
 # Remove this table once the git dependency resolves on its own.
 [patch."https://github.com/zaunchat/zaun-community"]
 zaun-community-protocol = { path = "../zaun-community-registry/crates/zaun-community-protocol" }
+
+# Line tables only: test binaries stay small (full debug info made each zreg test ~176 MB).
+[profile.dev]
+debug = "line-tables-only"

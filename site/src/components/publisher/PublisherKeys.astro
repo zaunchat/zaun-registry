@@ -1,7 +1,7 @@
 ---
 // A publisher's signing keys: full key id, when it was added, and its status. A key the
-// registry revoked (it is in the catalog's revoked_keys) says so; releases it signed are
-// treated as yanked.
+// registry revoked (it is in the catalog's revoked_keys) says so; hosts refuse
+// releases it signed.
 import '../discovery/discovery.css';
 import { formatDate } from '../discovery/lists';
 import type { CatalogPublisher, RegistryRow } from '../../lib/types';
@@ -36,7 +36,7 @@ const STATUS = { active: 'Active', retired: 'Retired', revoked: 'Revoked' } as c
               <td>
                 {STATUS[k.status]}
                 {k.revoked && <> on <time datetime={k.revoked}>{formatDate(k.revoked)}</time></>}
-                {r && <><br /><span class="muted">Revoked by the registry; its releases count as yanked.</span></>}
+                {r && <><br /><span class="muted">Revoked by the registry. Hosts refuse releases signed by it.</span></>}
               </td>
             </tr>
           );

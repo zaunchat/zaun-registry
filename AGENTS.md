@@ -113,7 +113,13 @@ resource, no key. The steps are in the order they must happen.
    commit of each other, so one of them is locked twice.
    1. Rebase the zaun-community `registry` branch onto `v0.4.0` first: its head
       (`c295c10`) does not contain `v0.4.0` (`f92f7fe`), and its `Cargo.toml` still says
-      version 0.3.0. Re-run its gate, then push it.
+      version 0.3.0. **Migration clash:** `v0.4.0` adds
+      `0013_message_mentions.sql`, and this branch adds `0013_bot_source.sql`. Rename ours to
+      `0014_bot_source.sql` (and any test that names it) during the rebase. Re-run its gate,
+      then push it.
+      The other worktrees drifted too (counted on 5 December 2026): zaun-client `registry` is
+      12 commits behind `zaun-v0.4.0`, zaun-bot 2 behind `main`, and zaun-web 164 behind
+      `redesign` (the user's active branch). Rebase each and re-run its gate before pushing.
    2. zaun-registry: remove the `[patch."https://github.com/zaunchat/zaun-community"]` table
       from `Cargo.toml`, re-resolve `Cargo.lock` against GitHub, and push `main`.
    3. zaun-community: remove only `[patch."https://github.com/zaunchat/zaun-registry"]`.
@@ -138,9 +144,14 @@ resource, no key. The steps are in the order they must happen.
    (replacing `@0000000000000000000000000000000000000000 # zreg-v0.1.0`) and the
    `zreg-sha256` value (now 64 zeros) in `.github/workflows/validate.yml` and `publish.yml`
    of `official-bots`, `community-bots` and `templates/bot-repo/`.
-6. **Release zaun-client 0.4.0** (`zaun-v0.4.0`). Then in zaun-web change
+6. **Release zaun-client with the registry bindings.** `zaun-v0.4.0` already exists upstream
+   without them, so the local tarball's version 0.4.0 is taken: bump it (for example to
+   0.5.0) after rebasing, rebuild, and release. Then in zaun-web change
    `"zaun-client": "file:../zaun-client-registry/target/dist/zaun-client-0.4.0.tgz"` to the
    release URL and run `bun install`, so `bun.lock` pins the released hash.
+   Before bumping the zreg pin in a bot repository later, run the new `zreg validate` on that
+   repository first: README findings are errors in whole-tree mode, so a stricter zreg could
+   block every publish, including the weekly re-sign, until the catalog expires.
 7. **Set up each bot repository on GitHub**, as `crates/zreg/README.md` describes ("Create
    the GitHub repository" to "The first publish"):
    - teams `registry-maintainers` and `core`; triage or more only for maintainers; base

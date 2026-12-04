@@ -109,6 +109,21 @@ hidden elsewhere: the same limits appear where they apply in the specification.
 - **`install_policy` does not cover external bots.** A bot registered over the protocol has
   no package, so nothing in it can be listed or signed.
 
+## A stricter zreg can stop a registry
+
+Whole-tree `zreg validate` treats README findings as errors, and the publish workflow runs it
+before every publish, including the weekly re-sign. If a newer zreg adds a rule that an old,
+already merged README breaks, publishing stops until the README is fixed. The catalog then
+expires about 30 days later, and hosts refuse new installs from it. Run the new zreg on a
+registry before raising its pinned version.
+
+## The app's install page is only partly tried
+
+The app's install page was tried in a browser up to choosing a community. Downloading the
+package, the grant review and the install with a source were never run in a browser, because
+that needs a community you own on a live host. The host side of that path is covered by
+tests.
+
 ## Not verifiable before the repositories are on GitHub
 
 Some protections rely on GitHub behaviour that cannot be tried locally: rulesets and required

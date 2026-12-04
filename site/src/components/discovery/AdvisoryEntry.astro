@@ -97,7 +97,7 @@ const range = (r: { introduced?: string; fixed?: string }) =>
               <ul class="plain">
                 {(a.revoked_keys ?? []).map((k) => <li><span class="token">{k}</span></li>)}
               </ul>
-              <span class="small muted">Releases signed by these keys count as yanked.</span>
+              <span class="small muted">Hosts refuse releases signed by these keys.</span>
             </dd>
           </>
         )}

@@ -234,7 +234,7 @@ const rowKey = (k: SignalKey): RowSignalKey | undefined => (k === 'integrity' ? 
       <ul class="list">
         <li>An advisory that covers a version, and is not withdrawn, is shown with its severity when you install, update or check. <a href={href('/advisories/')}>All advisories</a></li>
         <li>A yanked release is never offered as the latest. Your host installs it only when you name the version and confirm.</li>
-        <li>A release signed by a key its registry revoked counts as yanked.</li>
+        <li>Your host refuses a release signed by a key its registry revoked, even when you name the version.</li>
         <li>A registry cannot switch a bot off in your community. Your host shows you the advisory, and you decide.</li>
       </ul>
     </Section>

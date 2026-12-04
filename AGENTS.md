@@ -73,6 +73,57 @@ zaun-community is pushed. Then: re-resolve the lock against GitHub, and delete t
 globally; run it with `nix shell nixpkgs#cargo-deny -c cargo deny --offline check`. The other
 GitHub-only checks are listed in `spec/threat-model.md` under "Unverified until pushed".
 
+### Phase 4: before pushing the Zaun worktrees
+
+Each item is a local path, patch or lock that must be reverted, or a check that can only run
+once the branches are pushed.
+
+- **zaun-registry (this repo).**
+  - `Cargo.toml` `[patch."https://github.com/zaunchat/zaun-community"]` builds the protocol from
+    `../zaun-community-registry`; `Cargo.lock` was resolved through the local `insteadOf`
+    redirect.
+  - `scripts/lib/e2e-host/Cargo.toml` takes `zaun-host`, the engine and the protocol by path
+    from `../zaun-community-registry`, with the same `[patch]` tables. It is a local test
+    driver: keep it out of the workspace and out of CI until those crates are published.
+  - `scripts/e2e.sh` builds `zaun-host` from `../zaun-community-registry`, rewrites the
+    `zbot new` project's zaun-bot git dependency to a path into the local zaun-bot worktree,
+    and copies the host worktree's `Cargo.lock` into the driver each run. It reads the
+    registry through `mirror_dir`; the network fetch rules run only in unit tests
+    (`spec/integration.md`, "Known limits").
+- **zaun-community, `registry` branch** (`~/projects/zaun-community-registry`).
+  - `Cargo.toml`: `[patch."https://github.com/zaunchat/zaun-registry"]` (path
+    `../zaun-registry/crates/zaun-registry`) and `[patch."https://github.com/zaunchat/zaun-community"]`
+    (the protocol, for zaun-registry's own dependency). Drop both after zaun-registry `main`
+    and this branch are pushed.
+  - `Cargo.lock` was resolved through both `insteadOf` redirects at local-only commits:
+    re-resolve against GitHub, then delete the `~/.cargo/git` checkouts the redirects made.
+    `cargo build --locked` (CI, Docker) fails until then.
+  - `deny.toml` allows the two git sources; cargo-deny warns they are "not encountered" while
+    they are patched. Run `cargo deny check` again after the patches go.
+  - `docs/community-protocol/specification.md` (the `source` fields, `bot.install`/`bot.update`
+    rows) and `AGENTS.md` sit in paths `.git/info/exclude` hides, so no diff carries them. Copy
+    them into the user's real `docs` tree by hand.
+  - Unverified: a built binary with `test-registry-keys` (the feature now refuses release
+    builds); the real `zaun-host run` start path with the daily schedule (`e2e.sh` uses a
+    driver on an in-memory relay).
+- **zaun-client, `registry` branch** (`~/projects/zaun-client-registry`).
+  - `Cargo.toml`: `[patch."https://github.com/zaunchat/zaun-community"]` (protocol, engine,
+    host from `../zaun-community-registry`) and `[patch."https://github.com/zaunchat/zaun-registry"]`
+    (`zaun-registry`, `zaun-registry-wasm` from `../zaun-registry`). The dependencies name
+    `branch = "registry"` and `branch = "main"`; pin them to pushed revisions before release.
+  - `Cargo.lock` resolved through the local `insteadOf` redirects (commands in the `Cargo.toml`
+    comment); re-resolve after pushing and delete the `~/.cargo/git` checkouts the redirects
+    made. `deny.toml` allows the zaun-registry git source.
+  - The 0.4.0 tarball exists only as `target/dist/zaun-client-0.4.0.tgz`; release it with the
+    `zaun-v0.4.0` tag before zaun-web can point at it.
+- **zaun-web, `registry` branch** (`~/projects/zaun-web-registry`).
+  - `package.json` has `"zaun-client": "file:../zaun-client-registry/target/dist/zaun-client-0.4.0.tgz"`,
+    and `bun.lock` pins that file's hash. Point it back at the GitHub release URL and run
+    `bun install` once 0.4.0 is released.
+  - Unverified: the install flow after choosing a community in a real browser (uploads,
+    `installBot`/`updateBot` with `source`, the result screen, marks on real cards); a real
+    registry (only the demo registries with dev keys were used).
+
 ## Needs the user's authorisation
 
 Agents never do these. They wait for the user:

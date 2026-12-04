@@ -1,0 +1,44 @@
+# e2e-host: the test driver of scripts/e2e.sh. It runs the real zaun-host library (engine,
+# hosted bots, registry client, control socket) on simplex-client's in-memory SMP server,
+# plus a community owner on the same server. The real `zaun-host` binary talks to it over the
+# control socket for every `bot …` command. See the comment at the top of src/main.rs.
+#
+# Build it only through scripts/e2e.sh: the script seeds Cargo.lock from the host worktree,
+# so the driver builds the same crate versions as the zaun-host binary under test, offline.
+[package]
+name = "zaun-e2e-host"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-only"
+
+[[bin]]
+name = "e2e-host"
+path = "src/main.rs"
+
+[dependencies]
+zaun-host = { path = "../../../../zaun-community-registry/crates/zaun-host" }
+zaun-community-engine = { path = "../../../../zaun-community-registry/crates/zaun-community-engine" }
+zaun-community-protocol = { path = "../../../../zaun-community-registry/crates/zaun-community-protocol" }
+# The host's pinned revision, with the in-memory SMP server (`testing`).
+simplex-client = { git = "https://github.com/zaunchat/zaun-client", rev = "feea700f814468042e8a34488a6f438a3ee9f216", default-features = false, features = ["native", "testing"] }
+serde_json = { version = "1.0.154", features = ["raw_value"] }
+crossbeam-channel = "0.5.17"
+
+# Its own workspace, outside the zaun-registry workspace.
+[workspace]
+
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 3
+
+# The same [patch] tables as the host worktree, so the graph is the host's graph.
+[patch."https://github.com/zaunchat/zaun-registry"]
+zaun-registry = { path = "../../../crates/zaun-registry" }
+
+[patch."https://github.com/zaunchat/zaun-community"]
+zaun-community-protocol = { path = "../../../../zaun-community-registry/crates/zaun-community-protocol" }

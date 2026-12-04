@@ -288,7 +288,8 @@ The path, in order of need:
    output as plain files: `catalog.json`, `catalog.json.sig`, `history/` and `bots/`, and the
    whole marketplace `dist/`. Nothing runs on the server. Release downloads can stay on
    GitHub releases, which have no bandwidth limit; the catalog pins each package by hash, so
-   a copy elsewhere is equally safe.
+   a copy elsewhere is equally safe. A published release keeps its `url`: `zreg build`
+   refuses an `--asset-base` that would change it (`E-APPEND-ONLY`).
 3. **A full move.** Point the domain at the new host and keep the GitHub Pages copy up for at
    least one catalog lifetime (30 days), so hosts with the old address keep working while
    they update.

@@ -1035,7 +1035,9 @@ After a change is merged, the publish workflow:
 A mismatch at step 1 or 5 stops publishing that release. Only a release that passed step 5
 appears in the catalog. Its `url` is the registry's copy. Before signing, the workflow also
 validates the whole default branch, and compares it with the previously published catalog
-and history files: a release row may not disappear or change, except to become yanked. A
+and history files: a release row may not disappear or change, except to become yanked, and
+a published release keeps its `url`: a build that would name its copy at another address
+(another asset base) is refused (`E-APPEND-ONLY`). A
 release that was published and fails to build again (for example because its copy cannot
 be fetched) stops publishing, and so does a published bot directory that is gone: a bot
 leaves the catalog only when an advisory delists it.
@@ -1279,8 +1281,8 @@ Codes also cover these cases, beyond the wording of the table:
   ([section 24](#24-authorization)).
 - `E-PATH`: a file the registry layout does not allow.
 - `E-APPEND-ONLY`: a removed or backward key row, a published release or bot that is
-  missing from a new build, and a first build when a file is already served at
-  `catalog_url`.
+  missing from a new build, a published release whose `url` a new build would change, and a
+  first build when a file is already served at `catalog_url`.
 - `E-DIGEST`: a row's key or header hash that is not the package's.
 - `E-FETCH`: the official catalog or a previous history was not given to the tool, and a
   first build that cannot tell whether a catalog is already served.

@@ -3,10 +3,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::source::asset_url;
 use crate::error::{Diagnostic, ErrorCode};
 use crate::repo::RepoState;
 use crate::spec::limits::CLOCK_SKEW_SECS;
-use crate::spec::{Catalog, CatalogRelease, History, ReleaseRow};
+use crate::spec::{Catalog, CatalogBot, CatalogRelease, History, HttpsUrl, ReleaseRow};
 
 /// The catalog last published and the history file of each of its bots. The caller
 /// verifies the catalog with the registry key and each history against its hash.
@@ -46,12 +47,42 @@ fn same(r: &CatalogRelease, row: &ReleaseRow) -> bool {
         && r.changelog == row.changelog
 }
 
+/// An error when this build would name `published`'s copy at another URL than the catalog
+/// did: clients and pinned installs know a release by that URL, and the old copy may be gone.
+fn moved(
+    asset_base: &HttpsUrl,
+    bot: &CatalogBot,
+    published: &CatalogRelease,
+    row: &ReleaseRow,
+) -> Option<Diagnostic> {
+    let url = asset_url(asset_base, &bot.app_id, row).ok()?;
+    if url == published.url {
+        return None;
+    }
+    let msg = format!(
+        "release {} was published at {} and this build would move it to {url}",
+        row.version, published.url
+    );
+    let v = &row.version;
+    let old_base = published
+        .url
+        .as_str()
+        .strip_suffix(&format!("/{}%40{v}/{}-{v}.zbot", bot.app_id, bot.app_id))
+        .unwrap_or("the base the published catalog used");
+    let hint = format!(
+        "Build with --asset-base {old_base}. A published release keeps its URL, even when the registry moves."
+    );
+    Some(Diagnostic::error(ErrorCode::AppendOnly, msg).with_hint(hint))
+}
+
 /// Errors for every published release whose row is gone or changed (other than a newly
-/// set `yanked`), for a published bot whose history was not given, and for a published
-/// bot directory that is gone without an advisory delisting it.
+/// set `yanked`) or whose copy this build would name at another `url`, for a published bot
+/// whose history was not given, and for a published bot directory that is gone without an
+/// advisory delisting it.
 pub(super) fn compare(
     state: &RepoState,
     previous: &Published,
+    asset_base: &HttpsUrl,
     delisted: &BTreeSet<&str>,
     out: &mut Vec<Diagnostic>,
 ) {
@@ -103,7 +134,12 @@ pub(super) fn compare(
                         r.version
                     )
                 }
-                Some(_) => continue,
+                Some(row) => {
+                    if let Some(d) = moved(asset_base, bot, r, row) {
+                        out.push(d.in_file(&file));
+                    }
+                    continue;
+                }
             };
             out.push(Diagnostic::error(ErrorCode::AppendOnly, msg).in_file(&file));
         }

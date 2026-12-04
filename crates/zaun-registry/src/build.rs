@@ -72,7 +72,7 @@ pub fn build(input: &BuildInput<'_>) -> Result<BuildOutput, Vec<Diagnostic>> {
     let mut out = Vec::new();
     let delisted = bots::delisted(repo);
     if let Some(previous) = input.previous {
-        previous::compare(repo, previous, &delisted, &mut out);
+        previous::compare(repo, previous, input.asset_base, &delisted, &mut out);
         if out.iter().any(|d| d.severity == Severity::Error) {
             return Err(out);
         }

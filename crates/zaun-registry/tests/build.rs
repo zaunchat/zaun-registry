@@ -264,3 +264,40 @@ fn canonical_json_sorts_keys_at_every_level() {
         r#"{"a":{"c":3,"z":[{"x":2,"y":1}]},"b":1}"#
     );
 }
+
+#[test]
+fn a_published_release_keeps_its_url() {
+    let s = setup();
+    let first = run(&s.files, &s.fetch, None).unwrap();
+    let previous = published(&first);
+    let loaded = s.files.load();
+    let policy = loaded.state.registry.as_ref().unwrap().policy.clone();
+    let source = FetchSource::new(&s.fetch, &policy);
+    let moved: HttpsUrl = ASSETS
+        .replacen("/releases/", "-moved/releases/", 1)
+        .parse()
+        .unwrap();
+    let found = build(&BuildInput {
+        repo: &loaded.state,
+        packages: &source,
+        asset_base: &moved,
+        now: NOW + 60,
+        previous: Some(&previous),
+        fetch: None,
+    })
+    .unwrap_err();
+    assert_eq!(
+        errors(&found),
+        ["E-APPEND-ONLY", "E-APPEND-ONLY"],
+        "{found:?}"
+    );
+    assert!(found[0].message.contains("would move it to"), "{found:?}");
+    let base = ASSETS.trim_end_matches('/');
+    assert!(
+        found[0].hint.contains(&format!("--asset-base {base}.")),
+        "{found:?}"
+    );
+    // The same base builds again.
+    let again = run(&s.files, &s.fetch, Some(&previous)).unwrap();
+    assert_eq!(errors(&again.diagnostics), Vec::<&str>::new());
+}

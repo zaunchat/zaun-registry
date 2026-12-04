@@ -189,6 +189,12 @@ m_lower() { cat "$SIM/rows/pingback-0.9.0" >>"$1/$PINGBACK/releases.toml"; }
 m_edit_row() {
   sed -i '0,/^source_rev = "./s//source_rev = "f/' "$1/$PINGBACK/releases.toml"
 }
+# A right-to-left override that makes a link's host read backwards.
+m_readme_bidi() { printf 'Status page: \xe2\x80\xaemoc.elpmaxe.sutats\xe2\x80\xac\n' >>"$1/$PINGBACK/README.md"; }
+m_readme_ip() { echo "See [the status page](https://203.0.113.7/status)." >>"$1/$PINGBACK/README.md"; }
+# The base holds a publisher file that does not parse; the head restores it.
+b_broken_publisher() { echo 'name = [' >"$1/publishers/mira.toml"; }
+m_repair_publisher() { cp "$DEMO_COMMUNITY/publishers/mira.toml" "$1/publishers/mira.toml"; }
 
 LABEL_NONE='[]'
 label() { printf '[{"name": "maintainer-override", "actor": %s, "applied_at": %s}]' "$1" "$2"; }
@@ -305,6 +311,11 @@ scenario domain-release-no-proof "$TOMAS" tomas-lindqvist opened refuse "E-NAMES
 scenario domain-release-proof-override "$ADA" ada-reyes synchronize pass "" "" "$(label "$SAM" "$FRESH")" m_domain_release
 scenario stale-override-on-labeled-event "$MALLORY" mallory-k labeled refuse "E-LABEL-ACTOR" "E-OWNERSHIP" "$(label "$SAM" "$STALE")" m_publisher
 scenario edited-release-row "$MIRA" mira-okafor synchronize refuse "E-APPEND-ONLY" "" "$LABEL_NONE" m_edit_row
+scenario readme-bidi-control "$MIRA" mira-okafor synchronize refuse "E-README" "" "$LABEL_NONE" m_readme_bidi
+scenario readme-ip-link "$MIRA" mira-okafor synchronize refuse "E-LINK" "" "$LABEL_NONE" m_readme_ip
+# Only a registry maintainer repairs a publisher file that does not parse on base: the
+# publisher's own maintainer is refused even with another maintainer's fresh override.
+scenario override-repair "$MIRA" mira-okafor synchronize refuse "E-PARSE" "E-OWNERSHIP" "$(label "$SAM" "$FRESH")" m_repair_publisher b_broken_publisher
 
 step "zreg review on the update's report"
 review="$SIM/cases/update-by-maintainer/review.json"

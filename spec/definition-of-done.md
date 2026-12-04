@@ -61,7 +61,7 @@ Every command below passed. Counts are from that run.
 | Identity is the numeric account id, read from base | `adversarial_pr :: identity_is_the_numeric_author_id_never_the_login`; `zreg :: github::api::tests::a_login_that_now_names_another_account_fails` | passes |
 | A stranger cannot edit another publisher's bot | `validate_pr :: a_stranger_cannot_edit_a_bot`; `pr :: a_stranger_is_refused` | passes |
 | Publisher files: new ones list the author; edits need a base maintainer or the override | `validate_pr_publishers :: a_new_publisher_file_lists_its_author`, `only_maintainers_on_base_edit_a_publisher_file` | passes |
-| A broken file on base is repaired only by a registry maintainer | `validate_pr_edges :: the_override_label_does_not_let_a_publisher_repair_an_unreadable_bot_file`; `regress_broken_base :: only_a_registry_maintainer_repairs_an_unreadable_publisher_file` | passes |
+| A broken file on base is repaired only by a registry maintainer | `validate_pr_edges :: the_override_label_does_not_let_a_publisher_repair_an_unreadable_bot_file`; `regress_broken_base :: only_a_registry_maintainer_repairs_an_unreadable_publisher_file`; `simulate-pr.sh` scenario `override-repair` | passes |
 | Gating labels count only from a maintainer, after the last push | `pr :: gating_labels_count_only_from_maintainers_and_after_the_last_push`; `zreg :: github::api::tests::approvals_count_only_on_the_head_commit_and_when_latest` | passes on saved answers; the real API is unverified until pushed |
 | A key added in the same change cannot sign its release | `adversarial_packages :: a_key_added_in_the_same_change_never_signs_even_with_the_label` | passes |
 | Namespaces: `io.github.<login>` automatic, domains need a proof | `validate_pr_packages :: a_domain_namespace_needs_a_proof_listing_the_signing_key`; `regress_pr :: an_unheld_domain_claim_blocks_no_one` | passes |
@@ -74,7 +74,8 @@ Every command below passed. Counts are from that run.
 | Policy limits | `package_inspect :: a_policy_memory_cap_is_applied`; `registry :: registry_policy_is_bounded` | passes |
 | Media: WebP and PNG only, sniffed, capped | `adversarial :: adversarial_media_are_refused_with_their_code`; `media_inspect :: role_limits_are_the_spec_limits` | passes |
 | Text and links: caps, https only, no `javascript:` or `data:`, confusable names | `adversarial_listing :: links_are_https_host_names_only`, `text_with_hidden_characters_is_refused`, `a_look_alike_of_a_published_bot_name_is_refused`; `confusable :: look_alikes_share_a_skeleton` | passes |
-| README checks (UTF-8, no direction controls, link rules) | `zreg :: validate::readme::tests::bidi_controls_and_non_utf8_are_errors_but_rtl_marks_are_not`, `https_links_follow_the_link_rules_and_others_are_shown_as_text` | passes in `zreg validate`; `zbot submit` does not run it yet (open) |
+| README checks (UTF-8, no direction controls, link rules) | `readme :: bidi_controls_and_non_utf8_are_errors_but_rtl_marks_are_not`, `https_links_follow_the_link_rules_and_others_are_shown_as_text`; `simulate-pr.sh` scenarios `readme-bidi-control`, `readme-ip-link` | passes in `zreg validate`; the rules are a library API (`validate::readme`), but `zbot submit` does not call it yet (open) |
+| A README published unchanged does not block the publish run | `validate :: a_published_readme_does_not_block_publishing` | passes; the workflow passes `--previous` (unverified until pushed) |
 | Previews are validated data | `preview :: previews_refuse_bad_flags_spec_and_depth`; `adversarial_listing :: previews_hold_data_never_remote_content` | passes |
 | Review summary: permission delta, labels, escaped | `validate_pr :: update_reports_the_permission_delta`, `the_review_comment_escapes_what_the_change_wrote`; `adversarial_fetch :: the_review_comment_neutralises_what_an_attacker_wrote`; `delta :: every_field_of_the_delta` | passes; posting from the `workflow_run` job is unverified until pushed |
 | Every network failure fails closed | `adversarial_pr :: every_network_step_fails_closed`; `pr :: github_being_down_fails_closed`; `validate_pr :: network_failures_fail_the_change` | passes |
@@ -115,6 +116,7 @@ with its own error code and a hint.
 | Catalog size at scale | `build_scale :: four_thousand_bots_build_deterministically_and_warn_over_8_mib`; [hosting and costs](hosting-and-costs.md#measured-sizes) | passes |
 | Only re-hosted, re-verified releases are listed | `adversarial_catalog :: a_rehosted_file_that_differs_from_the_merged_row_never_reaches_the_catalog`; `stage :: every_row_not_yet_published_is_fetched_from_its_url_and_verified` | passes locally (`publish-local.sh`); immutable releases are unverified until pushed |
 | Published rows never disappear | `adversarial_catalog :: published_history_is_append_only_on_main`; `build :: published_rows_never_disappear_but_may_be_yanked` | passes |
+| A published release keeps its `url` | `build :: a_published_release_keeps_its_url` | passes |
 | A broken upload does not stop the others | `publish :: stage_fetches_only_what_the_last_catalog_does_not_hold`; the typed `left_out` list in `zreg stage` output | passes |
 | Revoked keys and delisting | `build :: revoked_keys_and_delisting`; `adversarial_packages :: a_revoked_key_never_signs_and_is_published_as_revoked` | passes |
 | The registry key is never a publisher key | `adversarial_catalog :: the_registry_key_is_never_a_publisher_key` | passes |
@@ -146,7 +148,7 @@ The network fetch rules run in unit tests only: `zaun-host :: registry::tests::f
 | `zbot keygen`: a private key file, a `.pub` with the publisher id, never overwritten | zbot `keygen_writes_a_private_key_and_its_pub_and_never_overwrites`, `keygen_defaults_to_the_config_dir_and_signing_finds_it_there` | passes |
 | `zbot sign`, `pack --key` and `verify` | zbot `sign_round_trip_on_an_unsigned_package`, `pack_with_a_key_then_verify`, `pack_without_any_key_is_refused_with_a_hint` | passes |
 | `zbot check` runs the host's manifest rules | zbot `check_accepts_a_valid_manifest_and_refuses_an_invalid_one` | passes |
-| `zbot release` and `zbot submit` | zbot `release_writes_the_package_and_prints_its_row`, `submit_new_publisher_then_a_second_release_then_refuse_a_lower_version`, `submit_refuses_a_key_the_publisher_does_not_list` | passes; `zbot submit` skips the README rules (**open**) |
+| `zbot release` and `zbot submit` | zbot `release_writes_the_package_and_prints_its_row`, `submit_new_publisher_then_a_second_release_then_refuse_a_lower_version`, `submit_refuses_a_key_the_publisher_does_not_list` | passes; `zbot submit` does not yet call the library's README rules (**open**) |
 | `ZBOT_SIGNING_KEY` for CI, never printed | zbot `the_env_var_key_signs_and_a_damaged_one_is_refused_without_echo`, `no_command_prints_key_text` | passes |
 | `zreg` commands | `keys_init`, `pr`, `publish`, `validate` and `aggregate` suites | passes |
 | The catalog signing context | zaun-community `every_context_round_trips_and_is_bound_to_its_context`, `golden_vectors_cover_every_v1_context`, `crypto::tests::contexts_are_distinct_short_and_classified` | passes |
@@ -204,6 +206,7 @@ The network fetch rules run in unit tests only: `zaun-host :: registry::tests::f
 | `zreg` pinned by SHA-256 in the bot repositories | `validate-submission.yml`, `publish-registry.yml` refuse a missing or all-zero hash | the real hash is set at release (see AGENTS.md) |
 | actionlint and zizmor clean | the gate above | passes |
 | `cargo deny` clean | the gate above, in every Rust repository | passes offline; `--locked` on CI is unverified until pushed |
+| zreg releases carry an attested SBOM | `release-zreg.yml` `sbom` job (cargo-cyclonedx, `actions/attest-sbom`) | unverified until a `zreg-v*` tag runs |
 | Rulesets, required reviews, environments, immutable releases, attestations | [threat model, "Unverified until pushed"](threat-model.md#9-unverified-until-pushed) | unverified until pushed |
 
 ## Hosting

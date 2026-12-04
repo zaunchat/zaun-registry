@@ -1,0 +1,50 @@
+---
+// ARIA tabs: a tablist of buttons and one panel per tab. Arrow keys, Home and End move between
+// tabs (automatic activation). Without JS every panel shows, each with its own heading.
+// Panels are passed as named slots "panel-0", "panel-1", …
+// Class contract: .tabs[data-tabs] > .tabs__list[role=tablist] > .tabs__tab[role=tab];
+// .tabs__panel[role=tabpanel][data-inactive?]
+interface Props {
+  /** Unique on the page; ids derive from it. */
+  id: string;
+  label: string;
+  tabs: string[];
+  selected?: number;
+}
+const { id, label, tabs, selected = 0 } = Astro.props;
+const slots = await Promise.all(tabs.map((_, i) => Astro.slots.render(`panel-${i}`)));
+---
+<div class="tabs" data-tabs id={id}>
+  <div class="tabs__list" role="tablist" aria-label={label}>
+    {
+      tabs.map((t, i) => (
+        <button
+          type="button"
+          class="tabs__tab"
+          role="tab"
+          id={`${id}-tab-${i}`}
+          aria-controls={`${id}-panel-${i}`}
+          aria-selected={i === selected ? 'true' : 'false'}
+          tabindex={i === selected ? 0 : -1}
+        >
+          <span class="tabs__label" data-label={t}>{t}</span>
+        </button>
+      ))
+    }
+  </div>
+  {
+    tabs.map((t, i) => (
+      <div
+        class="tabs__panel"
+        role="tabpanel"
+        id={`${id}-panel-${i}`}
+        aria-labelledby={`${id}-tab-${i}`}
+        tabindex="0"
+        data-inactive={i === selected ? undefined : ''}
+      >
+        <p class="tabs__nojs-title">{t}</p>
+        <Fragment set:html={slots[i]} />
+      </div>
+    ))
+  }
+</div>

@@ -1,0 +1,54 @@
+---
+// The editorial listing row: icon, name and source, summary, a glimpse of its commands, and
+// what it reads and reaches. Rows sit on hairlines in a list (not boxed cards). The row is the
+// link to the bot, except its summary, commands and metadata, which stay selectable text. A
+// post (a rule with a pointed cap) divides the description from what it reads and reaches.
+// Use inside <ol class="bot-list" role="list">. Class contract: li.bot-row > …
+import type { BotSummary } from '../../lib/types';
+import { href } from '../../lib/url';
+import BotIcon from './BotIcon.astro';
+import ReachSummary from './ReachSummary.astro';
+import SourceBadge from './SourceBadge.astro';
+
+interface Props {
+  bot: BotSummary;
+  /** Heading level for the name (default 3). */
+  level?: 2 | 3 | 4;
+}
+const { bot, level = 3 } = Astro.props;
+const H = `h${level}` as "h2" | "h3" | "h4";
+const shown = bot.commands.slice(0, 4);
+const more = bot.commands.length - shown.length;
+const date = new Date(bot.updated);
+// Dates in listings are calendar dates (YYYY-MM-DD): format them in UTC so a build run west of
+// UTC does not show the day before.
+const dateText = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+---
+<li class="bot-row">
+  <BotIcon name={bot.name} appId={bot.appId} src={bot.icon} size="l" />
+  <div class="bot-row__main">
+    <div class="bot-row__head">
+      <H class="bot-row__name"><a class="bot-row__link" href={href(`/bots/${bot.appId}/`)}>{bot.name}</a></H>
+      <SourceBadge origin={bot.origin} registry={bot.registry?.name} registryId={bot.registry?.id} size="s" />
+    </div>
+    <p class="bot-row__summary">{bot.summary}</p>
+    {
+      shown.length > 0 && (
+        <ul class="bot-row__commands" role="list" aria-label="Commands">
+          {shown.map((c) => (
+            <li><code class="cmd">/{c}</code></li>
+          ))}
+          {more > 0 && <li class="bot-row__more">and {more} more</li>}
+        </ul>
+      )
+    }
+    <p class="bot-row__meta">
+      <span>by {bot.publisher.name}</span>
+      <span class="num">v{bot.version}</span>
+      <span>updated <time datetime={bot.updated}>{dateText}</time></span>
+    </p>
+  </div>
+  <div class="bot-row__reach">
+    <ReachSummary reach={bot.reach} />
+  </div>
+</li>

@@ -1,0 +1,39 @@
+---
+// The frame around a scripted preview of a bot in a Zaun conversation. Only the chrome: the
+// renderer and player fill the body. Always labelled, so nobody mistakes it for the live bot.
+// Slots: default (the conversation), "controls" (play/step buttons). Fill "controls" only
+// with working controls from the player island: never render disabled placeholders.
+// Message buttons inside the conversation are drawn with .chat-btn (text, not controls),
+// after a visually hidden "Buttons:" so screen readers learn the bot offers them.
+// Class contract: figure.chat-frame > .chat-frame__sign + .chat-frame__window
+//   (> .chat-frame__bar + .chat-frame__body + .chat-frame__composer) + figcaption
+import Icon from '../Icon.astro';
+
+interface Props {
+  channel?: string;
+  /** Shown in the composer stub. */
+  title?: string;
+  /** Compact: shorter body, for spotlights and rows. */
+  size?: 'm' | 's';
+}
+const { channel = 'general', title, size = 'm' } = Astro.props;
+---
+<figure class:list={['chat-frame', `chat-frame--${size}`]}>
+  <span class="chat-frame__sign" aria-hidden="true">Preview</span>
+  <div class="chat-frame__window">
+    <div class="chat-frame__bar">
+      <Icon name="channel" size={16} />
+      <span class="chat-frame__channel">{channel}</span>
+      {title && <span class="chat-frame__title">{title}</span>}
+    </div>
+    <div class="chat-frame__body"><slot /></div>
+    <div class="chat-frame__composer" aria-hidden="true">
+      <span>Message #{channel}</span>
+      <Icon name="send" size={16} />
+    </div>
+  </div>
+  <figcaption class="chat-frame__caption">
+    <span><strong>Preview:</strong> scripted by the publisher, not the running bot.</span>
+    {Astro.slots.has('controls') && <span class="chat-frame__controls"><slot name="controls" /></span>}
+  </figcaption>
+</figure>

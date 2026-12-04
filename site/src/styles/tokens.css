@@ -1,0 +1,194 @@
+/*
+ * Zaun Bots design tokens. The only file where raw colour values live.
+ *
+ * Palette, named after a painted fence:
+ *   Limewash  the ground (paper in light, night in dark)
+ *   Iron      ink: text, outlines, the posts of the mark
+ *   Slate     the neutral ramp between them
+ *   Sulphur   fresh paint: the one brand colour, always paired with Iron
+ *   Garnet    danger and advisories only
+ *
+ * Every colour is light-dark(): it follows `color-scheme`, which follows the system or the
+ * <meta name="color-scheme"> override (see base.css and the theme toggle). A subtree can be
+ * pinned with .scheme-light / .scheme-dark.
+ *
+ * Sulphur never carries meaning alone in light mode (it is too close to the paper): it fills
+ * behind Iron text, or sits next to an Iron outline. See DESIGN.md.
+ */
+
+:root {
+  /* ---------- Colour: ground and surfaces ---------- */
+  --color-bg: light-dark(oklch(97.4% 0.004 250), oklch(23.5% 0.03 262));
+  --color-surface: light-dark(oklch(99.4% 0.002 250), oklch(27% 0.032 262));
+  --color-surface-2: light-dark(oklch(95.6% 0.005 250), oklch(30.5% 0.034 262));
+  --color-sunk: light-dark(oklch(94.2% 0.006 250), oklch(20% 0.027 262));
+  --color-hover: light-dark(oklch(23% 0.03 262 / 0.05), oklch(94.5% 0.008 95 / 0.06));
+  --color-press: light-dark(oklch(23% 0.03 262 / 0.1), oklch(94.5% 0.008 95 / 0.11));
+
+  /* The window of the chat preview frame. */
+  --color-frame: light-dark(oklch(99.4% 0.002 250), oklch(26.5% 0.03 262));
+  /* An inner hairline that keeps light bot icons from dissolving into the ground. */
+  --color-icon-edge: light-dark(oklch(23% 0.03 262 / 0.1), oklch(94.5% 0.008 95 / 0.1));
+
+  /* ---------- Colour: lines (hairlines and rails) ---------- */
+  --color-line: light-dark(oklch(87% 0.009 255), oklch(37.5% 0.03 262));
+  /* Strong lines meet 3:1 against the ground: control boundaries use these. */
+  --color-line-strong: light-dark(oklch(58% 0.018 258), oklch(64% 0.022 262));
+
+  /* ---------- Colour: text ---------- */
+  --color-text: light-dark(oklch(23% 0.03 262), oklch(94.5% 0.008 95));
+  --color-text-muted: light-dark(oklch(42% 0.025 262), oklch(82% 0.014 255));
+  --color-text-faint: light-dark(oklch(51% 0.02 262), oklch(73% 0.016 255));
+
+  /* ---------- Colour: Iron (ink as a fill) ---------- */
+  --color-iron: light-dark(oklch(23% 0.03 262), oklch(94.5% 0.008 95));
+  --color-on-iron: light-dark(oklch(97.4% 0.004 250), oklch(23.5% 0.03 262));
+
+  /* ---------- Colour: Sulphur (fresh paint) ---------- */
+  --color-sulphur: light-dark(oklch(88.5% 0.15 97), oklch(87% 0.145 97));
+  --color-sulphur-strong: light-dark(oklch(84% 0.165 92), oklch(91% 0.13 99));
+  --color-sulphur-wash: light-dark(oklch(95.5% 0.055 100), oklch(33% 0.055 100));
+  /* Text on any Sulphur fill is Iron in both themes. */
+  --color-on-sulphur: oklch(23% 0.03 262);
+  /* The thickness of the paint: a deeper band along the bottom of a painted plank (the
+     primary button, the logo tile). Decorative; the label and outline carry contrast. */
+  --color-paint-edge: light-dark(oklch(74% 0.155 84), oklch(68% 0.14 84));
+  /* The Iron line a painted indicator stands on (selected tab, current nav item). */
+  --color-indicator-edge: light-dark(oklch(23% 0.03 262), oklch(94.5% 0.008 95));
+
+  /* ---------- Colour: links and focus ---------- */
+  /* Links are a cool steel blue in both themes (hue 245–258), never Sulphur: paint is kept for
+     the primary action, the current place and what is new. Always underlined. */
+  --color-link: light-dark(oklch(40% 0.12 258), oklch(84% 0.075 245));
+  --color-link-hover: light-dark(oklch(30% 0.1 260), oklch(91% 0.05 245));
+  /* Focus is Iron in both themes (dark ink on light, light ink on dark). Clears 3:1. */
+  --color-focus: light-dark(oklch(23% 0.03 262), oklch(94.5% 0.008 95));
+  --color-selection: light-dark(oklch(88.5% 0.15 97), oklch(45% 0.09 97));
+  --color-on-selection: light-dark(oklch(23% 0.03 262), oklch(97% 0.01 95));
+
+  /* ---------- Colour: Garnet (danger, advisories) and Amber (warnings) ---------- */
+  --color-danger: light-dark(oklch(48% 0.17 22), oklch(74% 0.14 22));
+  --color-danger-strong: light-dark(oklch(41% 0.16 22), oklch(80% 0.12 22));
+  --color-on-danger: light-dark(oklch(99% 0.004 22), oklch(23.5% 0.03 262));
+  --color-danger-wash: light-dark(oklch(95.5% 0.025 22), oklch(30% 0.055 22));
+  --color-warning: light-dark(oklch(49% 0.11 62), oklch(80% 0.12 70));
+  --color-warning-wash: light-dark(oklch(95.5% 0.035 75), oklch(31% 0.05 70));
+
+  /* ---------- Colour: monogram tints (bot icons without an image) ---------- */
+  /* Six hues at one lightness, so no bot looks louder than another. */
+  --tint-0-bg: light-dark(oklch(90% 0.05 25), oklch(38% 0.085 25));
+  --tint-1-bg: light-dark(oklch(90% 0.05 75), oklch(38% 0.085 75));
+  --tint-2-bg: light-dark(oklch(90% 0.05 140), oklch(38% 0.085 140));
+  --tint-3-bg: light-dark(oklch(90% 0.05 200), oklch(38% 0.085 200));
+  --tint-4-bg: light-dark(oklch(90% 0.05 255), oklch(38% 0.085 255));
+  --tint-5-bg: light-dark(oklch(90% 0.05 320), oklch(38% 0.085 320));
+  --tint-0-fg: light-dark(oklch(32% 0.09 25), oklch(90% 0.05 25));
+  --tint-1-fg: light-dark(oklch(32% 0.09 75), oklch(90% 0.05 75));
+  --tint-2-fg: light-dark(oklch(32% 0.09 140), oklch(90% 0.05 140));
+  --tint-3-fg: light-dark(oklch(32% 0.09 200), oklch(90% 0.05 200));
+  --tint-4-fg: light-dark(oklch(32% 0.09 255), oklch(90% 0.05 255));
+  --tint-5-fg: light-dark(oklch(32% 0.09 320), oklch(90% 0.05 320));
+
+  /* ---------- Type ---------- */
+  --font-display: 'Bricolage Grotesque Variable', 'Zaun Display Fallback', sans-serif;
+  --font-text: 'Atkinson Hyperlegible Next Variable', 'Zaun Text Fallback', system-ui, sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* A classical scale (12 14 16 18 21 24 36 48 72), in rem so it follows the reader's size. */
+  --step--2: 0.75rem;
+  --step--1: 0.875rem;
+  --step-0: 1rem;
+  --step-1: 1.125rem;
+  --step-2: 1.3125rem;
+  --step-3: 1.5rem;
+  --step-4: clamp(1.75rem, 1.3rem + 1.6vw, 2.25rem);
+  --step-5: clamp(2.25rem, 1.5rem + 2.8vw, 3rem);
+  --step-6: clamp(2.75rem, 1.4rem + 5.2vw, 4.5rem);
+
+  --leading-tight: 1.02;
+  --leading-snug: 1.25;
+  --leading-text: 1.55;
+
+  /* Display width: the condensed cut echoes the posts of the mark. */
+  --stretch-display: 78%;
+  --stretch-heading: 86%;
+  --weight-text: 400;
+  --weight-strong: 650;
+  --weight-display: 760;
+
+  --measure: 66ch;
+  --measure-narrow: 48ch;
+
+  /* ---------- Space (4px base) ---------- */
+  --space-3xs: 0.125rem;
+  --space-2xs: 0.25rem;
+  --space-xs: 0.5rem;
+  --space-s: 0.75rem;
+  --space-m: 1rem;
+  --space-l: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 3rem;
+  --space-3xl: 4rem;
+  --space-4xl: 6rem;
+
+  --gutter: clamp(1rem, 0.5rem + 2.5vw, 2.5rem);
+  --page-max: 78rem;
+  --header-h: 3.75rem;
+  /* How far the sticky header reaches down the page: scroll padding and sticky offsets use it.
+     Below 46rem the navigation takes a second row (see the media query at the end). */
+  --header-offset: var(--header-h);
+
+  /* ---------- Shape ---------- */
+  /* Radius follows hierarchy: rows are square, controls are slightly eased, frames more. */
+  --radius-0: 0;
+  --radius-xs: 2px;
+  --radius-s: 4px;
+  --radius-m: 8px;
+  --radius-l: 14px;
+  --radius-icon: 24%;
+  --radius-round: 999px;
+
+  --border: 1px;
+  --border-strong: 1.5px;
+  /* The rail: a 2px Iron top rail and a 1px lower rail 4px below it, like the mark's two
+     rails. Ends can carry pointed posts (.rail--posts). */
+  --rail-gap: 4px;
+  --rail-top: 2px;
+  --post-w: 0.375rem;
+
+  /* ---------- Elevation (floating layers only) ---------- */
+  --shadow-pop:
+    0 0 0 1px var(--color-line),
+    0 18px 40px -18px light-dark(oklch(23% 0.03 262 / 0.35), oklch(5% 0.01 262 / 0.7));
+  /* The paint's thickness: a deeper band inside the bottom of a painted plank. Not a drop
+     shadow: nothing floats, the paint is on the board. */
+  --shadow-paint: inset 0 -3px 0 0 var(--color-paint-edge);
+
+  /* ---------- Motion ---------- */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.6, 0, 0.3, 1);
+  --ease-spring: cubic-bezier(0.3, 1.4, 0.5, 1);
+  --dur-1: 110ms;
+  --dur-2: 200ms;
+  --dur-3: 340ms;
+  --dur-4: 620ms;
+
+  /* ---------- Layers ---------- */
+  --z-header: 20;
+  --z-skip: 30;
+}
+
+@media (width < 46rem) {
+  :root {
+    --header-offset: 5.875rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0.01ms;
+    --dur-2: 0.01ms;
+    --dur-3: 0.01ms;
+    --dur-4: 0.01ms;
+  }
+}

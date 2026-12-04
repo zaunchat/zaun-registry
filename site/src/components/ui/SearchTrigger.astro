@@ -1,0 +1,15 @@
+---
+// The header search trigger: a link to the full bot list that looks like a field. Without
+// JavaScript (or before the search island loads) it simply goes to /bots/. The search island
+// upgrades it: it sets html[data-search] (which reveals the "/" hint), opens the command
+// palette on click, and adds aria-keyshortcuts for the shortcuts it actually handles.
+// Shortcut rules for that island (WCAG 2.1.4): ignore "/" while focus is in an input, textarea,
+// select or contenteditable element, and offer a setting to turn single-key shortcuts off.
+import { href } from '../../lib/url';
+import Icon from '../Icon.astro';
+---
+<a class="search-trigger" href={href('/bots/')} data-search-open>
+  <Icon name="search" size={18} />
+  <span class="search-trigger__text">Search bots</span>
+  <span class="search-trigger__hint" aria-hidden="true"><kbd class="kbd">/</kbd></span>
+</a>

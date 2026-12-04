@@ -1,0 +1,39 @@
+// Checks the trust vocabulary (src/lib/trust.ts) against spec/trust-signals.md's rules:
+// every row signal has its own text for every state it can render in, absent and
+// not-applicable text never repeats the present-state meaning, no row is Integrity (an install
+// step) or Reproducible build (reserved), and no copy promises safety.
+//   node scripts/check-trust.mjs
+const { SIGNALS, SIGNAL_ORDER, STATES_FOR, meaningFor, INSTALL_CHECK } = await import('../src/lib/trust.ts');
+
+const problems = [];
+const anchors = new Set();
+for (const [key, info] of Object.entries(SIGNALS)) {
+  if (anchors.has(info.anchor)) problems.push(`${key}: duplicate anchor ${info.anchor}`);
+  anchors.add(info.anchor);
+}
+for (const key of SIGNAL_ORDER) {
+  if (key === 'integrity') problems.push('integrity must not be a trust row (spec: part of the install step)');
+  if (/reproducible/i.test(key)) problems.push('Reproducible build is reserved and must not be shown');
+  const states = STATES_FOR[key];
+  if (!states) problems.push(`${key}: no STATES_FOR entry`);
+  const present = SIGNALS[key].meaning;
+  for (const state of states ?? []) {
+    const text = meaningFor(key, state);
+    if (!text?.trim()) problems.push(`${key}/${state}: no meaning`);
+    if (state !== 'present' && text === present) problems.push(`${key}/${state}: reuses the present-state meaning`);
+  }
+  if (states?.includes('na') && SIGNALS[key].naMeaning === undefined) problems.push(`${key}: can be na but has no naMeaning`);
+}
+const all = [INSTALL_CHECK, ...Object.values(SIGNALS).flatMap((i) => [i.name, i.absent, i.meaning, i.absentMeaning, i.naMeaning ?? ''])];
+for (const text of all) {
+  // "safe" may appear only when saying what a signal does not mean.
+  if (/\b(trusted|verified safe|guaranteed)\b/i.test(text)) problems.push(`promissory wording: "${text}"`);
+  if (/\bsafe\b/i.test(text) && !/\b(not|nothing|no)\b/i.test(text)) problems.push(`"safe" without a negation: "${text}"`);
+}
+
+if (problems.length) {
+  console.error(`${problems.length} trust copy problem(s):`);
+  for (const p of problems) console.error(`  ${p}`);
+  process.exit(1);
+}
+console.log(`trust copy: ${SIGNAL_ORDER.length} row signals, every state has its own meaning.`);

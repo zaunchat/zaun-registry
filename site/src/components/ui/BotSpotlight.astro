@@ -1,0 +1,46 @@
+---
+// A featured bot, given room: large name, the publisher's summary, what it can do, and a
+// preview beside it. One per section at most; it is the exception that makes the list calm.
+// Slots: "permissions" (PermissionItems), "preview" (a ChatPreviewFrame).
+import type { BotSummary } from '../../lib/types';
+import { href } from '../../lib/url';
+import BotIcon from './BotIcon.astro';
+import Button from './Button.astro';
+import SourceBadge from './SourceBadge.astro';
+
+interface Props {
+  bot: BotSummary;
+  /** Why it is featured, in a few words ("For moderators"); becomes the section label. */
+  reason?: string;
+  level?: 2 | 3 | 4;
+}
+const { bot, reason, level = 2 } = Astro.props;
+const H = `h${level}` as 'h2' | 'h3' | 'h4';
+---
+<article class="spotlight">
+  <div class="spotlight__text">
+    {reason && <p class="spotlight__reason">{reason}</p>}
+    <div class="spotlight__id">
+      <BotIcon name={bot.name} appId={bot.appId} src={bot.icon} size="xl" />
+      <div>
+        <H class="spotlight__name">{bot.name}</H>
+        <p class="spotlight__by">
+          by <a href={href(`/publishers/${bot.publisher.handle}/`)}>{bot.publisher.name}</a>
+        </p>
+      </div>
+    </div>
+    <SourceBadge origin={bot.origin} registry={bot.registry?.name} registryId={bot.registry?.id} />
+    <p class="spotlight__summary">{bot.summary}</p>
+    {Astro.slots.has('permissions') && (
+      <div class="spotlight__perms">
+        <p class="spotlight__perms-title">What it can do</p>
+        <ul class="perm-list perm-list--compact" role="list"><slot name="permissions" /></ul>
+      </div>
+    )}
+    <div class="spotlight__actions">
+      <Button variant="primary" href={`/bots/${bot.appId}/#install`} icon="download">Install {bot.name}</Button>
+      <Button variant="quiet" href={`/bots/${bot.appId}/`}>Read the details</Button>
+    </div>
+  </div>
+  <div class="spotlight__preview"><slot name="preview" /></div>
+</article>

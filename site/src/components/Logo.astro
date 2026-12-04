@@ -1,0 +1,18 @@
+---
+// The marketplace lockup: the mark on a Sulphur post-cap tile, then the wordmark.
+import { href } from '../lib/url';
+import ZaunMark from './ZaunMark.astro';
+
+interface Props {
+  /** Link target; null renders the lockup without a link. */
+  to?: string | null;
+  animate?: boolean;
+  size?: 'm' | 'l';
+}
+const { to = '/', animate = false, size = 'm' } = Astro.props;
+const Tag = to === null ? 'span' : 'a';
+---
+<Tag class:list={['logo', `logo--${size}`]} href={to === null ? undefined : href(to)}>
+  <span class="logo__tile"><ZaunMark size={size === 'l' ? 56 : 26} animate={animate} /></span>
+  <span class="logo__word">Zaun <span class="logo__sub">Bots</span></span>
+</Tag>

@@ -1,0 +1,52 @@
+---
+// A button or a link that looks like one. Primary is painted (Sulphur with an Iron edge),
+// secondary is outlined, quiet is text until hovered, danger is Garnet.
+// Class contract (for vanilla TS): .btn .btn--{primary|secondary|quiet|danger} .btn--{s|m|l}
+import type { HTMLAttributes } from 'astro/types';
+import type { IconName } from '../../lib/icons';
+import { href as resolve, isExternal } from '../../lib/url';
+import Icon from '../Icon.astro';
+
+type Props = Omit<HTMLAttributes<'button'> & HTMLAttributes<'a'>, 'type'> & {
+  variant?: 'primary' | 'secondary' | 'quiet' | 'danger';
+  size?: 's' | 'm' | 'l';
+  /** Renders an <a>. Internal paths go through the base path. */
+  href?: string;
+  type?: 'button' | 'submit' | 'reset';
+  icon?: IconName;
+  /** Icon after the label (use for disclosure-like buttons, not decoration). */
+  iconEnd?: IconName;
+  /** Stretch to the container's width (mobile action bars). */
+  block?: boolean;
+};
+
+const {
+  variant = 'secondary',
+  size = 'm',
+  href,
+  type = 'button',
+  icon,
+  iconEnd,
+  block = false,
+  class: cls,
+  ...rest
+} = Astro.props;
+const classes = ['btn', `btn--${variant}`, `btn--${size}`, { 'btn--block': block }, cls];
+const iconSize = size === 's' ? 16 : 18;
+const url = href === undefined ? undefined : isExternal(href) ? href : resolve(href);
+---
+{
+  url !== undefined ? (
+    <a class:list={classes} href={url} {...rest}>
+      {icon && <Icon name={icon} size={iconSize} />}
+      <span class="btn__label"><slot /></span>
+      {iconEnd && <Icon name={iconEnd} size={iconSize} />}
+    </a>
+  ) : (
+    <button class:list={classes} type={type} {...rest}>
+      {icon && <Icon name={icon} size={iconSize} />}
+      <span class="btn__label"><slot /></span>
+      {iconEnd && <Icon name={iconEnd} size={iconSize} />}
+    </button>
+  )
+}

@@ -1,0 +1,38 @@
+---
+// A value people copy: a command, a digest, a URL. The button copies the code's text; the
+// status bubble is both the visible confirmation and the live region.
+// Behaviour: src/scripts/ui.ts (delegated on document: any [data-copy] button copies the text
+// of the element whose id it names).
+// Class contract: .copyfield > .copyfield__label? + .copyfield__row > code.copyfield__code#id
+//                 + .copy > button.copy__btn[data-copy=id] + .copy__tip[role=status]
+import Icon from '../Icon.astro';
+
+interface Props {
+  id: string;
+  value: string;
+  /** Visible label above the field. Also names the copy button ("Copy <label>"). */
+  label?: string;
+  /** Spoken name when there is no visible label. */
+  name?: string;
+  /** A prompt glyph before the value (for shell commands). */
+  prompt?: string;
+  /** Wrap long values instead of scrolling (digests). */
+  wrap?: boolean;
+}
+const { id, value, label, name, prompt, wrap = false } = Astro.props;
+const what = (label ?? name ?? 'value').toLowerCase();
+---
+<div class:list={['copyfield', { 'copyfield--wrap': wrap }]}>
+  {label && <span class="copyfield__label" id={`${id}-label`}>{label}</span>}
+  <div class="copyfield__row">
+    {prompt && <span class="copyfield__prompt" aria-hidden="true">{prompt}</span>}
+    <code class="copyfield__code" id={id}>{value}</code>
+    <span class="copy">
+      <button type="button" class="copy__btn" data-copy={id} aria-label={`Copy ${what}`}>
+        <Icon name="copy" size={18} class="copy__icon-copy" />
+        <Icon name="check" size={18} class="copy__icon-done" />
+      </button>
+      <span class="copy__tip" role="status"></span>
+    </span>
+  </div>
+</div>

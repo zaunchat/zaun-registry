@@ -1,0 +1,29 @@
+---
+// A chip. Static (a tag), or a removable filter chip: the remove button names the filter.
+// Class contract: .chip [.chip--filter] > .chip__kind? .chip__label .chip__remove?
+// The search island renders the same markup from TS.
+import Icon from '../Icon.astro';
+
+interface Props {
+  label: string;
+  /** What kind of filter this is ("Capability", "Command"); shown muted before the label. */
+  kind?: string;
+  removable?: boolean;
+  /** Mono label (commands, hosts). */
+  mono?: boolean;
+  /** Extra attributes for the remove button (for example data-filter="network:none"). */
+  removeAttrs?: Record<string, string>;
+}
+const { label, kind, removable = false, mono = false, removeAttrs = {} } = Astro.props;
+---
+<span class:list={['chip', { 'chip--filter': removable, 'chip--mono': mono }]}>
+  {kind && <span class="chip__kind">{kind}</span>}
+  <span class="chip__label">{label}</span>
+  {
+    removable && (
+      <button type="button" class="chip__remove" aria-label={`Remove filter: ${kind ? `${kind} ` : ''}${label}`} {...removeAttrs}>
+        <Icon name="x" size={14} />
+      </button>
+    )
+  }
+</span>

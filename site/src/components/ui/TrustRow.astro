@@ -1,0 +1,70 @@
+---
+// One trust signal: its mark, what the client found ("Signed by Example · key AbC12345"),
+// one calm line on what that state means, and the state in words. Never alarming: a missing
+// signal is muted and named ("No build provenance"), not red.
+// The mark is a link to the signal's entry on /trust/ (the spec: every mark links to an
+// explanation that says no mark means safe). An evidence link ("View commit") is separate.
+// Integrity is not a row: show INSTALL_CHECK in the install panel instead.
+// Use inside <ul class="trust-list">. Class contract:
+// li.trust-row[data-state=present|absent|na][data-signal] > a.trust-row__mark + .trust-row__body
+//   (> .trust-row__title + .trust-row__meaning + .trust-row__note?) + .trust-row__state
+import type { IconName } from '../../lib/icons';
+import { MARKS } from '../../lib/icons';
+import { SIGNALS, STATE_LABEL, meaningFor, type RowSignalKey, type SignalState } from '../../lib/trust';
+import { href } from '../../lib/url';
+import Icon from '../Icon.astro';
+
+interface Props {
+  signal: RowSignalKey;
+  state: SignalState;
+  /** The spec's "present as" text, built from verified data. Defaults to the signal name. */
+  title?: string;
+  /** Overrides the default one-line meaning for this state. */
+  meaning?: string;
+  /** A short note next to the signal, like the key_changed notice. */
+  note?: string;
+  /** A link for the evidence (commit, workflow run). Shown only when present. */
+  link?: { href: string; label: string };
+  /** Overrides the state words. */
+  stateLabel?: string;
+}
+const { signal, state, title, meaning, note, link, stateLabel } = Astro.props;
+const info = SIGNALS[signal];
+const ICON: Record<RowSignalKey, IconName | null> = {
+  signature: 'key',
+  github: 'person',
+  namespace: 'namespace',
+  provenance: 'build',
+  source: 'code',
+  community: null,
+  official: null,
+};
+const icon = ICON[signal];
+const heading = title ?? (state === 'absent' ? info.absent : info.name);
+---
+<li class="trust-row" data-state={state} data-signal={signal}>
+  <a class="trust-row__mark" href={href(`/trust/#${info.anchor}`)}>
+    {icon ? (
+      <Icon name={icon} size={18} />
+    ) : (
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false" set:html={MARKS[signal as 'official' | 'community']} />
+    )}
+    <span class="visually-hidden">{info.name}: what this means</span>
+  </a>
+  <div class="trust-row__body">
+    <p class="trust-row__title">
+      {heading}
+      {link && state === 'present' && (
+        <>
+          {' '}
+          <a class="trust-row__link link-external" href={link.href} rel="noopener nofollow ugc">
+            {link.label}
+          </a>
+        </>
+      )}
+    </p>
+    <p class="trust-row__meaning">{meaning ?? meaningFor(signal, state)}</p>
+    {note && <p class="trust-row__note">{note}</p>}
+  </div>
+  <span class="trust-row__state">{stateLabel ?? STATE_LABEL[state]}</span>
+</li>

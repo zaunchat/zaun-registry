@@ -1,0 +1,19 @@
+---
+// Placeholder home page until the discovery pages land. It links to the design system.
+import ZaunMark from '../components/ZaunMark.astro';
+import Button from '../components/ui/Button.astro';
+import Base from '../layouts/Base.astro';
+---
+<Base title="Zaun Bots">
+  <div class="page stack">
+    <ZaunMark size={72} animate />
+    <h1 class="display">Bots for communities you own.</h1>
+    <p class="lede">
+      Every bot runs in a sandbox inside your own host, with only the permissions you approve.
+      The marketplace is being built.
+    </p>
+    <div class="cluster">
+      <Button variant="primary" href="/brand/">See the design system</Button>
+    </div>
+  </div>
+</Base>

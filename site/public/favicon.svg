@@ -1,0 +1,9 @@
+<!-- Zaun Bots favicon. Colours mirror --color-sulphur and --color-on-sulphur in src/styles/tokens.css. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <rect width="48" height="48" rx="10" fill="#f5d956"/>
+  <rect x="1.25" y="1.25" width="45.5" height="45.5" rx="9" fill="none" stroke="#151d2b" stroke-width="2.5"/>
+  <g fill="#151d2b">
+    <path d="M7 20h34v4H7zM7 30h34v4H7z" opacity=".6"/>
+    <path d="M10 14 14 9l4 5v25h-8V14ZM20 14 24 9l4 5v25h-8V14ZM30 14 34 9l4 5v25h-8V14Z"/>
+  </g>
+</svg>

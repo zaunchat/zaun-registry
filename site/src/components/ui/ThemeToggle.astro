@@ -1,0 +1,17 @@
+---
+// Two-state theme toggle: it switches to the opposite of what is on screen. Choosing the
+// system's own scheme again forgets the override. Both icons are in the markup; CSS shows the
+// right one from the resolved scheme, so the control is correct before and without JS.
+// Behaviour: src/scripts/ui.ts ([data-theme-toggle]).
+import Icon from '../Icon.astro';
+---
+<button type="button" class="icon-btn icon-btn--m theme-toggle" data-theme-toggle>
+  <span class="theme-toggle__to-dark">
+    <Icon name="moon" />
+    <span class="visually-hidden">Switch to dark theme</span>
+  </span>
+  <span class="theme-toggle__to-light">
+    <Icon name="sun" />
+    <span class="visually-hidden">Switch to light theme</span>
+  </span>
+</button>

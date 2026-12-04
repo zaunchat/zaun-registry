@@ -1,0 +1,19 @@
+---
+// A disclosure: <details> with a styled summary. Content stays findable with find-in-page.
+// Class contract: details.disclosure > summary.disclosure__summary + .disclosure__body
+interface Props {
+  summary: string;
+  open?: boolean;
+  /** Supporting text shown muted after the summary (for example "manifest, digests"). */
+  hint?: string;
+  variant?: 'plain' | 'boxed';
+}
+const { summary, open = false, hint, variant = 'plain' } = Astro.props;
+---
+<details class:list={['disclosure', `disclosure--${variant}`]} open={open}>
+  <summary class="disclosure__summary">
+    <span class="disclosure__title">{summary}</span>
+    {hint && <span class="disclosure__hint">{hint}</span>}
+  </summary>
+  <div class="disclosure__body"><slot /></div>
+</details>

@@ -1,0 +1,28 @@
+{
+  "name": "zaun-registry-site",
+  "private": true,
+  "type": "module",
+  "description": "The Zaun bot marketplace: a static site built from verified registry catalogs.",
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "test": "node scripts/check-dist.mjs && node scripts/contrast.mjs && node scripts/check-trust.mjs",
+    "contrast": "node scripts/contrast.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-mono": "5.3.0",
+    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.0",
+    "@fontsource-variable/bricolage-grotesque": "5.3.0",
+    "astro": "7.4.14",
+    "typescript": "5.9.3"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12"
+  }
+}

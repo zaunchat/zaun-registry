@@ -1,0 +1,27 @@
+---
+// A segmented control: a radio group that looks like joined buttons. For choosing one view or
+// filter (not for switching panels: use Tabs). Works without JS.
+// Class contract: fieldset.segmented > legend + label.segmented__option > input[type=radio] + span
+interface Props {
+  name: string;
+  legend: string;
+  options: { value: string; label: string }[];
+  value?: string;
+  /** Show the legend visibly (default: visually hidden). */
+  showLegend?: boolean;
+}
+const { name, legend, options, value = options[0]?.value, showLegend = false } = Astro.props;
+---
+<fieldset class="segmented">
+  <legend class:list={['segmented__legend', { 'visually-hidden': !showLegend }]}>{legend}</legend>
+  <div class="segmented__track">
+    {
+      options.map((o) => (
+        <label class="segmented__option">
+          <input type="radio" name={name} value={o.value} checked={o.value === value} />
+          <span>{o.label}</span>
+        </label>
+      ))
+    }
+  </div>
+</fieldset>

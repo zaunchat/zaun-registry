@@ -1,0 +1,16 @@
+---
+// A person or publisher: a circle with an image or a monogram.
+// Class contract: .avatar.avatar--{s|m|l}[data-tint] > .avatar__mono + img?
+import { initials, tintOf } from '../../lib/monogram';
+
+interface Props {
+  name: string;
+  src?: string;
+  size?: 's' | 'm' | 'l';
+}
+const { name, src, size = 'm' } = Astro.props;
+---
+<span class:list={['avatar', `avatar--${size}`]} data-tint={tintOf(name)}>
+  <span class="avatar__mono" aria-hidden="true">{initials(name)}</span>
+  {src && <img class="avatar__img" src={src} alt="" loading="lazy" decoding="async" />}
+</span>

@@ -1,0 +1,774 @@
+---
+// The living design system: every token and component on this page is the live one.
+import '../styles/brand.css';
+
+import Icon from '../components/Icon.astro';
+import ZaunMark from '../components/ZaunMark.astro';
+import Avatar from '../components/ui/Avatar.astro';
+import BotIcon from '../components/ui/BotIcon.astro';
+import BotRow from '../components/ui/BotRow.astro';
+import BotRowCompact from '../components/ui/BotRowCompact.astro';
+import BotSpotlight from '../components/ui/BotSpotlight.astro';
+import Button from '../components/ui/Button.astro';
+import ChatPreviewFrame from '../components/ui/ChatPreviewFrame.astro';
+import Chip from '../components/ui/Chip.astro';
+import CopyField from '../components/ui/CopyField.astro';
+import HeroFence, { type FenceFact } from '../components/ui/HeroFence.astro';
+import Disclosure from '../components/ui/Disclosure.astro';
+import IconButton from '../components/ui/IconButton.astro';
+import Kbd from '../components/ui/Kbd.astro';
+import PermissionItem from '../components/ui/PermissionItem.astro';
+import Segmented from '../components/ui/Segmented.astro';
+import Skeleton from '../components/ui/Skeleton.astro';
+import SourceBadge from '../components/ui/SourceBadge.astro';
+import Tabs from '../components/ui/Tabs.astro';
+import Toggletip from '../components/ui/Toggletip.astro';
+import TrustRow from '../components/ui/TrustRow.astro';
+import Base from '../layouts/Base.astro';
+import { ICONS, type IconName } from '../lib/icons';
+import { INSTALL_CHECK, signedBy } from '../lib/trust';
+import type { BotSummary } from '../lib/types';
+
+// Sample listings. Ping is the repository's example listing; the others are invented to show
+// the range (an official bot, one that reaches the internet, one from a third-party registry).
+const ping: BotSummary = {
+  appId: 'io.github.example.ping',
+  name: 'Ping',
+  summary: 'Answers /ping with the round-trip time, and a button to ask again.',
+  publisher: { handle: 'example', name: 'Example' },
+  origin: 'community',
+  version: '1.0.0',
+  updated: '2026-12-01',
+  commands: ['ping'],
+  reach: { network: [], readsAll: false },
+};
+const polls: BotSummary = {
+  appId: 'chat.zaun.polls',
+  name: 'Polls',
+  summary: 'Quick polls with buttons. Results update live and close on a timer you set.',
+  publisher: { handle: 'zaun', name: 'Zaun' },
+  origin: 'official',
+  version: '2.1.0',
+  updated: '2026-11-20',
+  commands: ['poll', 'poll-close', 'poll-results'],
+  reach: { network: [], readsAll: false },
+};
+const gatekeeper: BotSummary = {
+  appId: 'chat.zaun.gatekeeper',
+  name: 'Gatekeeper',
+  summary: 'Moderation tools: bans, timeouts, slowmode and a log of who did what, in one channel.',
+  publisher: { handle: 'zaun', name: 'Zaun' },
+  origin: 'official',
+  version: '1.3.0',
+  updated: '2026-11-28',
+  commands: ['ban', 'kick', 'timeout', 'slowmode', 'purge', 'warn'],
+  reach: { network: [], readsAll: true },
+};
+const weather: BotSummary = {
+  appId: 'io.github.lenavoss.weather',
+  name: 'Weather',
+  summary: 'Today’s weather and a three-day forecast for any town, on request.',
+  publisher: { handle: 'lenavoss', name: 'Lena Voss' },
+  origin: 'community',
+  version: '0.4.2',
+  updated: '2026-10-02',
+  commands: ['weather', 'forecast'],
+  reach: { network: ['api.open-meteo.com'], readsAll: false },
+};
+const standup: BotSummary = {
+  appId: 'dev.acme.standup',
+  name: 'Standup',
+  summary: 'Asks your team three questions each morning and posts the answers in one thread.',
+  publisher: { handle: 'acme', name: 'Acme Labs' },
+  origin: 'third_party',
+  registry: { name: 'Acme Labs', id: 'k7Qm2xVb9pLr' },
+  version: '3.0.1',
+  updated: '2026-11-11',
+  commands: ['standup', 'standup-skip'],
+  reach: { network: [], readsAll: false },
+};
+
+const SWATCHES = [
+  ['sw-bg', 'Limewash', '--color-bg', 'The ground'],
+  ['sw-surface', 'Surface', '--color-surface', 'Raised panels, fields'],
+  ['sw-sunk', 'Sunk', '--color-sunk', 'Code wells, tracks'],
+  ['sw-line', 'Line', '--color-line', 'Hairlines, rails'],
+  ['sw-line-strong', 'Line strong', '--color-line-strong', 'Control edges (3:1)'],
+  ['sw-text', 'Iron', '--color-text', 'Text, outlines, the posts'],
+  ['sw-muted', 'Slate', '--color-text-muted', 'Supporting text'],
+  ['sw-faint', 'Slate faint', '--color-text-faint', 'Metadata (4.5:1)'],
+  ['sw-sulphur', 'Sulphur', '--color-sulphur', 'Fresh paint: action, current, new'],
+  ['sw-sulphur-wash', 'Sulphur wash', '--color-sulphur-wash', 'Active filters, matches'],
+  ['sw-link', 'Link', '--color-link', 'Links'],
+  ['sw-danger', 'Garnet', '--color-danger', 'Danger, advisories'],
+  ['sw-warning', 'Amber', '--color-warning', 'Yanked, warnings'],
+] as const;
+
+const SCALE = [
+  ['fs-6', '--step-6', '72', 'display'],
+  ['fs-5', '--step-5', '48', 'h1'],
+  ['fs-4', '--step-4', '36', 'h2'],
+  ['fs-3', '--step-3', '24', 'row names'],
+  ['fs-2', '--step-2', '21', 'h3, lede'],
+  ['fs-1', '--step-1', '18', 'h4'],
+  ['fs-0', '--step-0', '16', 'body'],
+  ['fs--1', '--step--1', '14', 'small'],
+  ['fs--2', '--step--2', '12', 'tiny'],
+] as const;
+
+const SPACE = ['3xs', '2xs', 'xs', 's', 'm', 'l', 'xl', '2xl', '3xl', '4xl'] as const;
+const SPACE_PX: Record<string, number> = { '3xs': 2, '2xs': 4, xs: 8, s: 12, m: 16, l: 24, xl: 32, '2xl': 48, '3xl': 64, '4xl': 96 };
+
+const TOC = [
+  ['colour', 'Colour'],
+  ['type', 'Type'],
+  ['space', 'Space and shape'],
+  ['motion', 'Motion'],
+  ['icons', 'Icons'],
+  ['controls', 'Controls'],
+  ['trust', 'Trust marks'],
+  ['permissions', 'Permissions'],
+  ['listings', 'Listings'],
+  ['preview', 'Preview frame'],
+  ['voice', 'Voice'],
+] as const;
+
+const iconNames = Object.keys(ICONS) as IconName[];
+
+// The hero fence: real facts from the sample listings, seen between the posts.
+const FENCE: FenceFact[] = [
+  { bot: 'Ping', icon: 'mention', fact: 'Reads only messages that mention it' },
+  { bot: 'Gatekeeper', icon: 'eye', fact: 'Reads every message in its channels', level: 'sensitive' },
+  { bot: 'Weather', icon: 'globe', fact: 'Reaches', level: 'sensitive', host: 'api.open-meteo.com' },
+  { bot: 'Standup', icon: 'build', fact: 'No build provenance', level: 'absent' },
+];
+---
+<Base
+  title="Design system"
+  description="The Zaun Bots design system: colour, type, motion, and the components that show trust and permissions."
+>
+  <div class="page">
+    <header class="brand-hero">
+      <p class="brand-hero__id" aria-hidden="true">
+        <span class="logo__tile brand-hero__tile"><ZaunMark size={60} /></span>
+        <span class="brand-hero__lockup">Zaun Bots<br /><span class="muted">design system</span></span>
+      </p>
+      <h1 class="brand-hero__statement">
+        <span class="visually-hidden">Zaun Bots design system: </span>A fence you can see through.
+      </h1>
+      <HeroFence facts={FENCE} />
+      <p class="brand-hero__text">
+        Zaun is German for fence: a boundary you own, with a gate you open on purpose. This
+        marketplace shows what each bot can read and reach, where it came from, and what nobody
+        has checked, before you let it in.
+      </p>
+      <ul class="principles" role="list" aria-label="Principles">
+        <li>
+          <p class="principles__title">Show the gate, not a seal</p>
+          <p>No mark means safe. Each fact stands on its own, in words, and links to what it does not mean.</p>
+        </li>
+        <li>
+          <p class="principles__title">Plain words first</p>
+          <p>“Reads every message” before any icon or colour. Sensitive is weight and a label, never alarm red.</p>
+        </li>
+        <li>
+          <p class="principles__title">Paint where people act</p>
+          <p>Sulphur marks the next step, the current place and what is new. Everything else is Iron on Limewash.</p>
+        </li>
+      </ul>
+    </header>
+
+    <div class="brand">
+      <nav class="brand-toc" aria-labelledby="toc-title">
+        <p class="brand-toc__title" id="toc-title">On this page</p>
+        <ol>
+          {TOC.map(([id, label]) => <li><a href={`#${id}`}>{label}</a></li>)}
+        </ol>
+      </nav>
+
+      <div class="brand-main">
+        <!-- ============================ Colour ============================ -->
+        <section id="colour" aria-labelledby="colour-h">
+          <h2 id="colour-h">Colour</h2>
+          <p class="lede">
+            Iron ink on Limewash, with one paint. Sulphur always sits behind Iron text or next to an
+            Iron edge, because on its own it is too pale to read in light mode.
+          </p>
+          <div class="themes">
+            {
+              (['light', 'dark'] as const).map((t) => (
+                <div class={`theme-panel scheme-${t}`}>
+                  <p class="theme-panel__name">{t === 'light' ? 'Light' : 'Dark'}</p>
+                  <ul class="swatches" role="list">
+                    {SWATCHES.map(([cls, name, token, role]) => (
+                      <li class="swatch">
+                        <span class={`swatch__chip ${cls}`} />
+                        <span>
+                          <span class="swatch__name">{name}</span> <span class="muted">{role}</span>
+                          <br />
+                          <span class="swatch__token">{token}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div class="tints" aria-label="Monogram tints">
+                    {['Ada', 'Bo', 'Cy', 'Di', 'Eli', 'Fen'].map((n, i) => (
+                      <span class="boticon boticon--s" data-tint={i}>
+                        <span class="boticon__mono" aria-hidden="true">{n.slice(0, 2).toUpperCase()}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))
+            }
+          </div>
+          <p class="specimen__note brand-sub">
+            Every value is an OKLCH <code>light-dark()</code> pair in <code>tokens.css</code>.
+            <code>node scripts/contrast.mjs</code> checks every text, control-edge and focus pair
+            in both themes (body text is above 13:1, the faintest text above 4.5:1, control edges
+            above 3:1), and that links never come close to Sulphur.
+          </p>
+        </section>
+
+        <!-- ============================ Type ============================ -->
+        <section id="type" aria-labelledby="type-h">
+          <h2 id="type-h">Type</h2>
+          <p class="lede">
+            A condensed grotesque with ink traps for names and headings, the posts of the mark in
+            letters. A face drawn for low vision for everything people read.
+          </p>
+          <div class="type-specimen">
+            <div class="type-card">
+              <p class="small"><strong>Bricolage Grotesque</strong> · display, width 78–86%</p>
+              <p class="type-card__sample type-card__sample--display">Gatekeeper</p>
+              <p class="small muted">Names, headings, the wordmark. Weight 700–790.</p>
+            </div>
+            <div class="type-card">
+              <p class="small"><strong>Atkinson Hyperlegible Next</strong> · text</p>
+              <p class="type-card__sample type-card__sample--text">Il1 O0 rn</p>
+              <p class="small muted">Everything people read. Easily confused letters stay distinct.</p>
+            </div>
+            <div class="type-card">
+              <p class="small"><strong>Atkinson Hyperlegible Mono</strong> · code</p>
+              <p class="type-card__sample type-card__sample--mono">/ping 0O</p>
+              <p class="small muted">Commands, hosts, app ids, digests. Never for labels.</p>
+            </div>
+          </div>
+          <ol class="type-scale" role="list">
+            {
+              SCALE.map(([cls, , px, use]) => (
+                <li>
+                  <span class="type-scale__meta">
+                    {px}px
+                    <br />
+                    {use}
+                  </span>
+                  <span class={`type-scale__sample ${cls} ${['fs-6', 'fs-5', 'fs-4', 'fs-3'].includes(cls) ? 'type-scale__sample--display' : ''}`}>
+                    {['fs-6', 'fs-5', 'fs-4', 'fs-3'].includes(cls) ? 'Bots you let in' : 'Reads only messages that mention it, replies to it, and its commands.'}
+                  </span>
+                </li>
+              ))
+            }
+          </ol>
+        </section>
+
+        <!-- ============================ Space and shape ============================ -->
+        <section id="space" aria-labelledby="space-h">
+          <h2 id="space-h">Space and shape</h2>
+          <p class="lede">
+            A 4px base. Radius follows hierarchy: list rows are square, controls barely eased,
+            frames rounder. Bots are rounded squares, people are circles.
+          </p>
+          <ul class="space-list" role="list">
+            {
+              SPACE.map((s) => (
+                <li>
+                  <span class="type-scale__meta">--space-{s} · {SPACE_PX[s]}</span>
+                  <span class={`space-bar sp-${s}`} />
+                </li>
+              ))
+            }
+          </ul>
+          <div class="shapes">
+            {
+              [
+                ['r-0', 'Rows', '0'],
+                ['r-xs', 'Chips, badges', 'xs 2px'],
+                ['r-s', 'Buttons, fields', 's 4px'],
+                ['r-m', 'Panels', 'm 8px'],
+                ['r-l', 'Preview frame', 'l 14px'],
+                ['r-icon', 'Bot icons', 'icon 24%'],
+                ['r-round', 'People', 'circle'],
+              ].map(([cls, use, v]) => (
+                <div class="shape">
+                  <span class={`shape__box ${cls}`} />
+                  <span>
+                    <strong>{use}</strong>
+                    <br />
+                    <span class="muted">{v}</span>
+                  </span>
+                </div>
+              ))
+            }
+          </div>
+          <h3 class="brand-sub">Rails and posts</h3>
+          <div class="rail-specimens">
+            <div>
+              <hr class="rail rail--posts" />
+              <p class="specimen__note"><code>.rail.rail--posts</code> opens a major section: a 2px Iron top rail, a lower rail 4px beneath, and a pointed post at each end, like the mark.</p>
+            </div>
+            <div>
+              <hr class="rail" />
+              <p class="specimen__note"><code>.rail</code> closes a region (the footer, a page's end).</p>
+            </div>
+            <div class="post-specimen">
+              <span class="post-specimen__a">Description</span>
+              <span class="post-specimen__b post-divider">Reads and reaches</span>
+              <p class="specimen__note"><code>.post-divider</code> stands between a description and its facts.</p>
+            </div>
+          </div>
+          <p class="specimen__note">
+            A single hairline separates items. Nothing else draws boxes: no cards, no shadows
+            except on things that float.
+          </p>
+        </section>
+
+        <!-- ============================ Motion ============================ -->
+        <section id="motion" aria-labelledby="motion-h">
+          <h2 id="motion-h">Motion</h2>
+          <p class="lede">
+            Motion answers people. The one exception is the fence at the top of a landing page:
+            its posts rise and its rails draw once, where the page first meets you.
+          </p>
+          <div class="split">
+            <ul class="prose">
+              <li><strong>110ms</strong> <code>--dur-1</code>: hover, press, colour.</li>
+              <li><strong>200ms</strong> <code>--dur-2</code>: toggles, tips, marker rotation.</li>
+              <li><strong>340ms</strong> <code>--dur-3</code>: disclosure height, panels.</li>
+              <li><strong>620ms</strong> <code>--dur-4</code>: the hero fence, once.</li>
+              <li>Pressing the primary button squeezes its paint: the deeper band along its bottom thins. Nothing jumps.</li>
+              <li>Hovering a listing row raises a post beside it.</li>
+              <li>Under reduced motion every duration is near zero, and the skeleton stops breathing.</li>
+            </ul>
+            <ul class="prose">
+              <li>No entrance animations on sections or rows.</li>
+              <li>No parallax, no scroll-driven effects, no looping decoration.</li>
+              <li>Easing: <code>--ease-out</code> for things arriving, <code>--ease-in-out</code> for things changing size.</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- ============================ Icons ============================ -->
+        <section id="icons" aria-labelledby="icons-h">
+          <h2 id="icons-h">Icons</h2>
+          <p class="lede">
+            Drawn for this site on a 24px grid: 1.75px strokes, square caps, mitred corners. Posts
+            and rails, not pebbles. Always next to words, always hidden from screen readers.
+          </p>
+          <ul class="icon-grid" role="list">
+            {iconNames.map((n) => <li><Icon name={n} size={24} />{n}</li>)}
+          </ul>
+        </section>
+
+        <!-- ============================ Controls ============================ -->
+        <section id="controls" aria-labelledby="controls-h">
+          <h2 id="controls-h">Controls</h2>
+          <p class="lede">Semantic HTML first. Behaviour comes from one 3 KB script, delegated, so islands can render the same markup.</p>
+
+          <div class="specimen">
+            <div class="specimen__label"><h3>Button</h3><code>Button.astro · .btn</code></div>
+            <div class="specimen__row">
+              <Button variant="primary" icon="download">Install Ping</Button>
+              <Button variant="secondary">Read the details</Button>
+              <Button variant="quiet">Cancel</Button>
+              <Button variant="danger">Remove bot</Button>
+            </div>
+            <div class="specimen__row">
+              <Button variant="primary" size="s">Small</Button>
+              <Button variant="primary">Medium</Button>
+              <Button variant="primary" size="l">Large</Button>
+              <Button variant="secondary" size="s" icon="copy">Copy link</Button>
+            </div>
+            <p class="specimen__note">
+              One primary per view: it is painted, so it is where the eye goes. Labels say what
+              happens (“Install Ping”, not “Submit”). Danger is for actions that remove something.
+            </p>
+          </div>
+
+          <div class="specimen">
+            <div class="specimen__label"><h3>Icon button</h3><code>IconButton.astro · .icon-btn</code></div>
+            <div class="specimen__row">
+              <IconButton icon="copy" label="Copy app id" />
+              <IconButton icon="x" label="Close" outlined />
+              <IconButton icon="search" label="Search" size="s" />
+            </div>
+          </div>
+
+          <div class="specimen">
+            <div class="specimen__label"><h3>Links</h3><code>a · .link-quiet · .link-external</code></div>
+            <p>
+              Links are <a href="#controls">underlined in steel blue</a>, never in paint, and the line
+              thickens on hover. A link that leaves the site
+              <a class="link-external" href="https://github.com/zaunchat">gets a box arrow</a>.
+            </p>
+            <nav class="quiet-nav" aria-label="Quiet link example">
+              <ul role="list">
+                <li><a class="link-quiet" href="#colour">Colour</a></li>
+                <li><a class="link-quiet" href="#type">Type</a></li>
+                <li><a class="link-quiet" href="#trust">Trust marks</a></li>
+              </ul>
+            </nav>
+            <p class="specimen__note">Quiet links underline on hover only, so they are for navigation lists like this one, never for links inside a sentence.</p>
+          </div>
+
+          <div class="specimen">
+            <div class="specimen__label"><h3>Kbd</h3><code>Kbd.astro · .kbd</code></div>
+            <p>
+              Press <Kbd keys={['/']} /> or <Kbd keys={['Ctrl', 'K']} label="Control K" /> to search.
+              Move with <Kbd keys={['↑']} label="Up arrow" /> <Kbd keys={['↓']} label="Down arrow" />,
+              open with <Kbd keys={['Enter']} />.
+            </p>
+          </div>
+
+          <div class="specimen">
+            <div class="specimen__label"><h3>Chips</h3><code>Chip.astro · .chip</code></div>
+            <div class="specimen__row">
+              <Chip label="Moderation" />
+              <Chip label="Utility" />
+              <Chip label="/ban" mono />
+            </div>
+            <div class="specimen__row">
+              <Chip label="No internet access" kind="Reach" removable />
+              <Chip label="Polls" kind="Category" removable />
+              <Chip label="/ban" kind="Command" mono removable />
+            </div>
+            <p class="specimen__note">
+              Search turns phrases into filter chips people can see and remove. The remove button
+              is named for its filter (“Remove filter: Reach No internet access”).
+            </p>
+          </div>
+
+          <div class="specimen">
+            <div class="specimen__label"><h3>Segmented control</h3><code>Segmented.astro · radio group</code></div>
+            <Segmented
+              name="demo-source"
+              legend="Show bots from"
+              showLegend
+              options={[
+                { value: 'all', label: 'All sources' },
+                { value: 'official', label: 'Official' },
+                { value: 'community', label: 'Community' },
+              ]}
+            />
+            <p class="specimen__note">For choosing one filter or view. To switch between panels of content, use tabs.</p>
+          </div>
+
+          <div class="specimen">
+            <div class="specimen__label"><h3>Tabs</h3><code>Tabs.astro · ARIA tabs</code></div>
+            <Tabs id="demo-install" label="How to install Ping" tabs={['Zaun app', 'Host command', 'Download']}>
+              <div slot="panel-0" class="stack">
+                <p>Opens your Zaun app, which checks the registry's signature itself and asks which community to add Ping to.</p>
+                <Button variant="primary" icon="download">Install with the Zaun app</Button>
+                <p class="install-check"><Icon name="file-check" size={18} /><span><strong>File checked at install.</strong> {INSTALL_CHECK}</span></p>
+              </div>
+              <div slot="panel-1" class="stack">
+                <CopyField id="demo-cmd" label="Host command" prompt="$" value="zaun-host bot install io.github.example.ping" />
+                <p class="small muted">Your host downloads the file, checks it against the signed catalog, and asks you to approve its permissions.</p>
+              </div>
+              <div slot="panel-2" class="stack">
+                <CopyField id="demo-sha" label="SHA3-256" wrap value="9f2c4e1a7b3d5f60c8e2a4b6d8f0e1c3a5b7d9f1e3c5a7b9d1f3e5c7a9b1d3f5" />
+                <p class="small muted">Your host compares this digest again before it installs the file.</p>
+              </div>
+            </Tabs>
+            <p class="specimen__note">Arrow keys move between tabs; Home and End jump. Without JavaScript all three panels show in order.</p>
+          </div>
+
+          <div class="specimen">
+            <div class="specimen__label"><h3>Disclosure</h3><code>Disclosure.astro · details</code></div>
+            <div>
+              <Disclosure summary="Technical details" hint="manifest, digests, world">
+                <p class="small">World <code>zaun:bot/bot@0.2.0</code>. Header hash and the full manifest go here.</p>
+              </Disclosure>
+              <Disclosure summary="Changelog for 1.0.0">
+                <p class="small">First release.</p>
+              </Disclosure>
+            </div>
+          </div>
+
+          <div class="specimen">
+            <div class="specimen__label"><h3>Copy field</h3><code>CopyField.astro · [data-copy]</code></div>
+            <CopyField id="demo-appid" label="App id" value="io.github.example.ping" />
+          </div>
+
+          <div class="specimen">
+            <div class="specimen__label"><h3>Toggletip</h3><code>Toggletip.astro · popover</code></div>
+            <p>
+              Build provenance
+              <Toggletip id="demo-tip" label="About build provenance">
+                GitHub attests that this file was built by a workflow in the listed repository. It
+                does not mean the code is safe.
+              </Toggletip>
+            </p>
+            <p class="specimen__note">Opens on click, tap or Enter; closes with Escape or a click elsewhere. Only for things people can do without: needed information goes inline.</p>
+          </div>
+
+          <div class="specimen">
+            <div class="specimen__label"><h3>Bot icon and avatar</h3><code>BotIcon.astro · Avatar.astro</code></div>
+            <div class="specimen__row">
+              <BotIcon name="Gatekeeper" appId="chat.zaun.gatekeeper" size="xl" />
+              <BotIcon name="Ping" appId="io.github.example.ping" size="l" />
+              <BotIcon name="Weather" appId="io.github.lenavoss.weather" size="m" />
+              <BotIcon name="Standup" appId="dev.acme.standup" size="s" />
+              <BotIcon name="Polls" appId="chat.zaun.polls" size="xs" />
+              <BotIcon name="Broken image" appId="demo.broken" src="data:image/png;base64,AAAA" size="l" />
+              <Avatar name="Lena Voss" size="l" />
+              <Avatar name="example" size="m" />
+            </div>
+            <p class="specimen__note">The monogram sits under the image, so a missing or broken icon falls back to it (the sixth one has a broken image). Tints come from the app id, so a bot keeps its colour everywhere.</p>
+          </div>
+
+          <div class="specimen">
+            <div class="specimen__label"><h3>Skeleton</h3><code>Skeleton.astro · .skeleton</code></div>
+            <div class="specimen__row" aria-busy="true" aria-label="Loading example">
+              <Skeleton shape="icon" />
+              <div class="stack skeleton-demo">
+                <Skeleton width={50} />
+                <Skeleton width={75} />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================ Trust ============================ -->
+        <section id="trust" aria-labelledby="trust-h">
+          <h2 id="trust-h">Trust marks</h2>
+          <p class="lede">
+            Official and Community carry equal weight: the same plate, ink and type, with clearly
+            different marks. Neither is a seal. Every mark links to the page that says what it
+            does not mean.
+          </p>
+          <div class="badge-compare">
+            {
+              (['light', 'dark'] as const).map((t) => (
+                <div class={`theme-panel scheme-${t}`}>
+                  <SourceBadge origin="official" />
+                  <SourceBadge origin="community" />
+                  <SourceBadge origin="third_party" registry="Acme Labs" registryId="k7Qm2xVb9pLr" />
+                  <div class="specimen__row">
+                    <SourceBadge origin="official" size="s" />
+                    <SourceBadge origin="community" size="s" />
+                  </div>
+                </div>
+              ))
+            }
+          </div>
+          <ul class="prose specimen__note brand-sub">
+            <li><strong>Official</strong>: one pointed post, the Zaun project's own fence. Set only by the pinned official registry key.</li>
+            <li><strong>Community</strong>: three posts of different heights on one rail, built by many hands. Set only by the pinned community registry key.</li>
+            <li><strong>From ‹registry› · key ‹8 characters›</strong>: a gate between two posts, on a double-ruled plate (two rails). Solid, because nothing about it is missing; lighter text, its own name. Never Official or Community. Dense result rows drop the key; the detail page always shows it.</li>
+            <li>A bot from a file or bare URL has no mark at all.</li>
+          </ul>
+
+          <h3 class="brand-sub">Trust rows</h3>
+          <p class="specimen__note">
+            One row per signal, and each state says what it means in its own words: a missing
+            signal is named and muted, never red. The mark's outline carries the state: solid
+            when present, dashed when not, dotted when it cannot apply. Each mark links to the
+            signal's entry on the trust page. The file check is not a row: it happens in your
+            host at install, so it lives in the install panel.
+          </p>
+          <ul class="trust-list" role="list">
+            <TrustRow signal="signature" state="present" title={signedBy('Example', 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')} />
+            <TrustRow signal="github" state="present" title="Maintained by @example" />
+            <TrustRow signal="namespace" state="present" title="Namespace verified: GitHub account 1000001 (@example)" />
+            <TrustRow signal="provenance" state="absent" />
+            <TrustRow
+              signal="source"
+              state="present"
+              title="Source: example/zaun-ping at 3f9c2e1"
+              link={{ href: 'https://github.com/example/zaun-ping', label: 'View commit' }}
+            />
+            <TrustRow signal="community" state="present" />
+            <TrustRow signal="official" state="na" />
+          </ul>
+          <h3 class="brand-sub">With a key change</h3>
+          <ul class="trust-list" role="list">
+            <TrustRow
+              signal="signature"
+              state="present"
+              title={signedBy('Example', 'Q2x9Lm0pAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA')}
+              note="Signed with a new key. A registry maintainer approved the change from the previous key."
+            />
+          </ul>
+        </section>
+
+        <!-- ============================ Permissions ============================ -->
+        <section id="permissions" aria-labelledby="permissions-h">
+          <h2 id="permissions-h">Permissions</h2>
+          <p class="lede">
+            What a bot can do, in sentences a member can judge. Sensitive lines get weight, an Iron
+            post and the word “Sensitive”. What a new version adds is freshly painted.
+          </p>
+          <ul class="perm-list" role="list">
+            <PermissionItem icon="eye" level="sensitive" newIn="1.3" why="To find and remove spam links as soon as they are posted.">
+              Reads every message in the channels it can see
+            </PermissionItem>
+            <PermissionItem icon="globe" level="sensitive" why="To look up the forecast for the town you name.">
+              Reaches the internet: <span class="token">api.open-meteo.com</span>. That host learns your host's network address.
+            </PermissionItem>
+            <PermissionItem icon="admin" level="sensitive">
+              Administrator: can do anything in the community, including change its own permissions
+            </PermissionItem>
+            <PermissionItem icon="moderate" level="sensitive" why="For /ban and /kick.">Can ban and remove members</PermissionItem>
+            <PermissionItem icon="mention">Reads only messages that mention it, replies to it, and its commands</PermissionItem>
+            <PermissionItem icon="message" why="To answer /ping in the channel where you run it.">Sends messages</PermissionItem>
+            <PermissionItem icon="clock" newIn="1.3">Runs on a schedule</PermissionItem>
+            <PermissionItem icon="storage">Keeps up to 1 MB of its own data</PermissionItem>
+          </ul>
+          <p class="specimen__note brand-sub">
+            These are what the bot asks for. You approve them, or fewer, when you add it to a
+            community, and your host enforces what you approved.
+          </p>
+
+          <h3 class="brand-sub">Advisories and yanked releases</h3>
+          <div class="stack">
+            <div class="callout callout--danger" role="note">
+              <Icon name="alert" />
+              <div>
+                <p class="callout__title">Advisory ZBA-2026-0001 · high</p>
+                <p class="small">Versions before 1.2.1 log message text to the host's console. Update to 1.2.1.</p>
+              </div>
+            </div>
+            <div class="callout callout--warning" role="note">
+              <Icon name="info" />
+              <div>
+                <p class="callout__title">Version 1.1.0 was withdrawn</p>
+                <p class="small">The publisher says: “Crashes when a poll has more than ten options.” It is not offered as latest.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================ Listings ============================ -->
+        <section id="listings" aria-labelledby="listings-h">
+          <h2 id="listings-h">Listings</h2>
+          <p class="lede">
+            No grid of identical cards. Rows read like an index: the name, what it does, a glimpse
+            of its commands, and what it reads and reaches. One spotlight per page earns more room.
+          </p>
+
+          <h3 class="brand-sub">Spotlight</h3>
+          <BotSpotlight bot={ping} reason="Small, with source you can read in a sitting" level={4}>
+            <Fragment slot="permissions">
+              <PermissionItem icon="mention">Reads only messages that mention it, replies to it, and its commands</PermissionItem>
+              <PermissionItem icon="message" why="To answer /ping in the channel where you run it.">Sends messages</PermissionItem>
+              <PermissionItem icon="globe">No internet access</PermissionItem>
+            </Fragment>
+            <ChatPreviewFrame slot="preview" channel="general" title="Ping and ask again" size="s">
+              <div class="chat-msg">
+                <Avatar name="Mara" size="m" />
+                <div>
+                  <p class="chat-msg__head"><span class="chat-msg__name">Mara</span><span class="chat-msg__time">10:42</span></p>
+                  <p class="chat-msg__invoke">used <code class="cmd">/ping</code></p>
+                </div>
+              </div>
+              <div class="chat-msg">
+                <BotIcon name="Ping" appId="io.github.example.ping" size="s" />
+                <div>
+                  <p class="chat-msg__head"><span class="chat-msg__name">Ping</span><span class="chat-msg__badge">Bot</span><span class="chat-msg__time">10:42</span></p>
+                  <p>Pong! 42 ms</p>
+                  <p class="chat-msg__actions"><span class="visually-hidden">Buttons: </span><span class="chat-btn">Again</span></p>
+                </div>
+              </div>
+            </ChatPreviewFrame>
+          </BotSpotlight>
+
+          <h3 class="brand-sub">Rows</h3>
+          <ol class="bot-list" role="list">
+            <BotRow bot={gatekeeper} level={4} />
+            <BotRow bot={weather} level={4} />
+            <BotRow bot={polls} level={4} />
+            <BotRow bot={standup} level={4} />
+          </ol>
+
+          <h3 class="brand-sub">Search results</h3>
+          <p class="specimen__note">Dense rows for the command palette and long result lists. The match is painted; the selected row gets an Iron edge.</p>
+          <div class="compact-demo brand-sub">
+            <p class="compact-demo__query">
+              <Icon name="search" size={18} />
+              <span class="compact-demo__typed">po</span>
+              <Chip label="No internet access" kind="Reach" removable />
+            </p>
+            <ul class="bot-compact-list" role="list">
+              <BotRowCompact bot={polls} match="Po" command="poll" selected />
+              <BotRowCompact bot={ping} />
+              <BotRowCompact bot={standup} />
+            </ul>
+          </div>
+        </section>
+
+        <!-- ============================ Preview ============================ -->
+        <section id="preview" aria-labelledby="preview-h">
+          <h2 id="preview-h">Preview frame</h2>
+          <p class="lede">
+            A window hung on the fence, with a painted sign on it. The frame and its caption are
+            always there, so a scripted preview is never mistaken for the running bot. Inside it,
+            the bot's buttons are drawn, not live: they never look like links or take focus.
+          </p>
+          <ChatPreviewFrame channel="moderation" title="Ban with a reason">
+            <div class="chat-msg">
+              <Avatar name="Jonas" size="m" />
+              <div>
+                <p class="chat-msg__head"><span class="chat-msg__name">Jonas</span><span class="chat-msg__time">18:03</span></p>
+                <p class="chat-msg__invoke">used <code class="cmd">/ban</code> <span class="token">@spammer reason: links</span></p>
+              </div>
+            </div>
+            <div class="chat-msg">
+              <BotIcon name="Gatekeeper" appId="chat.zaun.gatekeeper" size="s" />
+              <div>
+                <p class="chat-msg__head"><span class="chat-msg__name">Gatekeeper</span><span class="chat-msg__badge">Bot</span><span class="chat-msg__time">18:03</span></p>
+                <p>Banned <strong>@spammer</strong>. Reason: links. Logged in #mod-log.</p>
+                <p class="chat-msg__actions">
+                  <span class="visually-hidden">Buttons: </span><span class="chat-btn">Undo</span>
+                  <span class="visually-hidden">, </span><span class="chat-btn">View log</span>
+                </p>
+              </div>
+            </div>
+          </ChatPreviewFrame>
+        </section>
+
+        <!-- ============================ Voice ============================ -->
+        <section id="voice" aria-labelledby="voice-h">
+          <h2 id="voice-h">Voice</h2>
+          <p class="lede">
+            Plain, short and specific. Say what something does and what it does not. Never
+            promise safety; describe what was checked.
+          </p>
+          <ul class="voice" role="list">
+            {
+              [
+                ['Reads every message in the channels it can see', 'Requires message content access'],
+                ['No build provenance', 'Unverified build!'],
+                ['Community reviewed', 'Trusted · Safe · Verified'],
+                ['Install Ping', 'Get it now'],
+                ['Copy failed. Select the text and copy it.', 'Oops! Something went wrong.'],
+                ['No bots match “polls” with no internet access. Remove a filter to see more.', 'No results found.'],
+              ].map(([good, bad]) => (
+                <li>
+                  <div class="voice__do">
+                    <p class="voice__label"><Icon name="check" size={14} />Write</p>
+                    <p>{good}</p>
+                  </div>
+                  <div class="voice__dont">
+                    <p class="voice__label"><Icon name="x" size={14} />Not</p>
+                    <p>{bad}</p>
+                  </div>
+                </li>
+              ))
+            }
+          </ul>
+        </section>
+      </div>
+    </div>
+  </div>
+</Base>

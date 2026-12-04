@@ -1,0 +1,24 @@
+---
+// A square button with only an icon. `label` is required: it is the accessible name.
+// Class contract: .icon-btn .icon-btn--{s|m} [.icon-btn--outlined]
+import type { HTMLAttributes } from 'astro/types';
+import type { IconName } from '../../lib/icons';
+import Icon from '../Icon.astro';
+
+type Props = Omit<HTMLAttributes<'button'>, 'type'> & {
+  icon: IconName;
+  label: string;
+  size?: 's' | 'm';
+  outlined?: boolean;
+  type?: 'button' | 'submit';
+};
+const { icon, label, size = 'm', outlined = false, type = 'button', class: cls, ...rest } = Astro.props;
+---
+<button
+  class:list={['icon-btn', `icon-btn--${size}`, { 'icon-btn--outlined': outlined }, cls]}
+  type={type}
+  aria-label={label}
+  {...rest}
+>
+  <Icon name={icon} size={size === 's' ? 16 : 20} />
+</button>

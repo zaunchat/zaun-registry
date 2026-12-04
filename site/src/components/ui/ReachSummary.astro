@@ -1,0 +1,29 @@
+---
+// The two facts people weigh first, in words: what it reads and what it can reach.
+// Class contract: ul.reach > li.reach__item[data-level] > svg + span
+import type { BotSummary } from '../../lib/types';
+import Icon from '../Icon.astro';
+
+interface Props {
+  reach: BotSummary['reach'];
+  compact?: boolean;
+}
+const { reach, compact = false } = Astro.props;
+const hosts = reach.network;
+const netText =
+  hosts.length === 0
+    ? 'No internet access'
+    : hosts.length === 1
+      ? `Reaches ${hosts[0]}`
+      : `Reaches ${hosts.length} internet hosts`;
+---
+<ul class:list={['reach', { 'reach--compact': compact }]} role="list">
+  <li class="reach__item" data-level={reach.readsAll ? 'sensitive' : 'ordinary'}>
+    <Icon name={reach.readsAll ? 'eye' : 'mention'} size={16} />
+    <span>{reach.readsAll ? 'Reads every message' : 'Reads mentions and commands'}</span>
+  </li>
+  <li class="reach__item" data-level={hosts.length ? 'sensitive' : 'ordinary'}>
+    <Icon name="globe" size={16} />
+    <span>{netText}</span>
+  </li>
+</ul>

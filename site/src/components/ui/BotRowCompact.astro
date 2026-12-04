@@ -1,0 +1,34 @@
+---
+// A dense one-line result for search and long lists: icon, name, source, publisher, and the
+// command or phrase that matched. `match` highlights the matching part of the name.
+// Use inside <ul class="bot-compact-list" role="list"> (or role=listbox in the palette, where
+// each row gets role=option and aria-selected). Class contract: .bot-compact > …
+import type { BotSummary } from '../../lib/types';
+import { href } from '../../lib/url';
+import BotIcon from './BotIcon.astro';
+import SourceBadge from './SourceBadge.astro';
+
+interface Props {
+  bot: BotSummary;
+  /** Substring of the name to highlight. */
+  match?: string;
+  /** The command that matched the query, shown at the end. */
+  command?: string;
+  selected?: boolean;
+}
+const { bot, match, command, selected = false } = Astro.props;
+let parts: [string, string, string] = [bot.name, '', ''];
+if (match) {
+  const i = bot.name.toLowerCase().indexOf(match.toLowerCase());
+  if (i >= 0) parts = [bot.name.slice(0, i), bot.name.slice(i, i + match.length), bot.name.slice(i + match.length)];
+}
+---
+<li class="bot-compact" data-selected={selected ? '' : undefined}>
+  <BotIcon name={bot.name} appId={bot.appId} src={bot.icon} size="s" />
+  <a class="bot-compact__name" href={href(`/bots/${bot.appId}/`)}>
+    {parts[0]}{parts[1] && <mark>{parts[1]}</mark>}{parts[2]}
+  </a>
+  <SourceBadge origin={bot.origin} registry={bot.registry?.name} registryId={bot.registry?.id} size="s" short />
+  <span class="bot-compact__summary">{bot.summary}</span>
+  {command && <code class="cmd cmd--match">/{command}</code>}
+</li>

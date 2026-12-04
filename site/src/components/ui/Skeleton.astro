@@ -1,0 +1,11 @@
+---
+// A placeholder while content loads. Put aria-busy="true" on the region that is loading;
+// skeletons are hidden from assistive technology.
+// Class contract: .skeleton.skeleton--{line|block|icon|circle} [.skeleton--w{25|50|75}]
+interface Props {
+  shape?: 'line' | 'block' | 'icon' | 'circle';
+  width?: 25 | 50 | 75 | 100;
+}
+const { shape = 'line', width = 100 } = Astro.props;
+---
+<span class:list={['skeleton', `skeleton--${shape}`, width !== 100 && `skeleton--w${width}`]} aria-hidden="true"></span>

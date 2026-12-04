@@ -1,0 +1,62 @@
+---
+// The fence drawn once on a landing page: Iron posts and rails in front of the page, with
+// real facts from real listings seen between the posts. It is the page's one orchestrated
+// motion (posts rise, rails draw, facts fade in; nothing under reduced motion), so a page
+// that uses it does not also animate the mark.
+// Pass four facts: all four show at 60rem and up, the first three below, the first two below
+// 36rem, so put the facts that read best narrow first. A host goes in `host`: it breaks only
+// after a dot, never at its hyphen.
+// Class contract: figure.hero-fence > ul.hero-fence__bays > li.hero-fence__bay[data-level]
+//   (> .hero-fence__bot + .hero-fence__fact) + figcaption.hero-fence__caption
+import type { IconName } from '../../lib/icons';
+import Icon from '../Icon.astro';
+
+export interface FenceFact {
+  /** The bot's name. */
+  bot: string;
+  icon: IconName;
+  /** The fact in plain words ("Reads every message in its channels"). */
+  fact: string;
+  /** sensitive: heavier; absent: a missing trust signal, muted; ordinary otherwise. */
+  level?: 'sensitive' | 'ordinary' | 'absent';
+  /** An internet host the fact names, set in mono after `fact`. */
+  host?: string;
+}
+
+interface Props {
+  facts: FenceFact[];
+  /** Unique on the page. */
+  id?: string;
+  caption?: string;
+}
+const {
+  facts,
+  id = 'hero-fence',
+  caption = 'Through the fence: what every listing shows before you let a bot in.',
+} = Astro.props;
+---
+<figure class="hero-fence" aria-labelledby={`${id}-caption`}>
+  <ul class="hero-fence__bays" role="list">
+    {
+      facts.map(({ bot, icon, fact, level = 'ordinary', host }) => (
+        <li class="hero-fence__bay" data-level={level}>
+          <span class="hero-fence__bot">{bot}</span>
+          <span class="hero-fence__fact">
+            <Icon name={icon} size={18} />
+            <span>
+              {fact}
+              {host && (
+                <>
+                  {' '}
+                  {/* One line on purpose: whitespace here would split the host. */}
+                  <span class="hero-fence__host">{host.split('.').map((part, i, all) => (i < all.length - 1 ? <><span>{part}.</span><wbr /></> : <span>{part}</span>))}</span>
+                </>
+              )}
+            </span>
+          </span>
+        </li>
+      ))
+    }
+  </ul>
+  <figcaption class="hero-fence__caption" id={`${id}-caption`}>{caption}</figcaption>
+</figure>

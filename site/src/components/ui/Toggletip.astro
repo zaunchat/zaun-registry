@@ -1,0 +1,30 @@
+---
+// A toggletip: a small "i" button that opens a short explanation in a popover. Click, tap,
+// Enter or Space open it; Escape and clicking elsewhere close it. Anchored next to the button
+// where CSS anchor positioning exists; elsewhere it opens as a bar at the bottom of the screen.
+// Use it for information people may want but do not need to act. Needed information goes
+// inline. No role="tooltip": it opens on click, not hover, and is read in DOM order right after
+// its button, whose aria-expanded tracks it.
+// Class contract: .toggletip > button.toggletip__btn[popovertarget] + .toggletip__pop[popover]
+import Icon from '../Icon.astro';
+
+interface Props {
+  id: string;
+  /** Names what the button reveals: "About build provenance". */
+  label: string;
+}
+const { id, label } = Astro.props;
+---
+<span class="toggletip">
+  <button
+    type="button"
+    class="toggletip__btn"
+    popovertarget={id}
+    popovertargetaction="show"
+    aria-label={label}
+    aria-expanded="false"
+  >
+    <Icon name="info" size={16} />
+  </button>
+  <span class="toggletip__pop" id={id} popover="auto"><slot /></span>
+</span>

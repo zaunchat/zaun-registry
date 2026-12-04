@@ -1,0 +1,12 @@
+---
+// A key or a key combination. Pass keys as separate items: <Kbd keys={['Ctrl', 'K']} />.
+interface Props {
+  keys: string[];
+  /** Spoken label when the glyphs are symbols (for example "Command K"). */
+  label?: string;
+}
+const { keys, label } = Astro.props;
+---
+<span class="kbd-combo" aria-label={label} role={label ? 'img' : undefined}>
+  {keys.map((k) => <kbd class="kbd">{k}</kbd>)}
+</span>

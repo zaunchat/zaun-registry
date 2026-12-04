@@ -1,0 +1,19 @@
+---
+// A bot's icon: a rounded square (bots are square, people are round). The monogram sits
+// underneath the image, so a missing or broken image falls back to it with or without JS.
+// Class contract: .boticon.boticon--{xs|s|m|l|xl}[data-tint=0..5] > .boticon__mono + img?
+import { initials, tintOf } from '../../lib/monogram';
+
+interface Props {
+  name: string;
+  /** Stable key for the tint (the app id). */
+  appId: string;
+  src?: string;
+  size?: 'xs' | 's' | 'm' | 'l' | 'xl';
+}
+const { name, appId, src, size = 'm' } = Astro.props;
+---
+<span class:list={['boticon', `boticon--${size}`]} data-tint={tintOf(appId)}>
+  <span class="boticon__mono" aria-hidden="true">{initials(name)}</span>
+  {src && <img class="boticon__img" src={src} alt="" loading="lazy" decoding="async" />}
+</span>

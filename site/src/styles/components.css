@@ -1,0 +1,2255 @@
+/*
+ * Components. Global classes (not Astro scoped styles) so vanilla TS islands can render the
+ * same markup. Each block lists its class contract in the matching .astro file and DESIGN.md.
+ * Tokens only: no raw colours here.
+ */
+
+/* =====================================================================================
+ * Icons and the mark
+ * ===================================================================================== */
+.icon {
+  inline-size: var(--icon-size, auto);
+  block-size: var(--icon-size, auto);
+}
+
+.zaun-mark {
+  color: var(--color-iron);
+}
+.zaun-mark__rail {
+  fill: var(--mark-rail, currentColor);
+  opacity: var(--mark-rail-opacity, 0.55);
+}
+.zaun-mark__post {
+  fill: currentColor;
+}
+
+/* The one orchestrated moment: posts rise in turn, rails draw across. */
+@media (prefers-reduced-motion: no-preference) {
+  .zaun-mark--animate .zaun-mark__post {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: post-rise var(--dur-4) var(--ease-spring) backwards;
+  }
+  .zaun-mark--animate .zaun-mark__post--2 {
+    animation-delay: 90ms;
+  }
+  .zaun-mark--animate .zaun-mark__post--3 {
+    animation-delay: 180ms;
+  }
+  .zaun-mark--animate .zaun-mark__rail {
+    transform-box: fill-box;
+    transform-origin: 0 50%;
+    animation: rail-draw var(--dur-4) var(--ease-out) 260ms backwards;
+  }
+  .zaun-mark--animate .zaun-mark__rail--2 {
+    animation-delay: 340ms;
+  }
+}
+
+@keyframes post-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes rail-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* =====================================================================================
+ * Logo lockup
+ * ===================================================================================== */
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-text);
+  text-decoration: none;
+  border-radius: var(--radius-s);
+
+  &:hover {
+    color: var(--color-text);
+  }
+}
+
+/* The tile is a painted board: Sulphur fill, Iron mark and outline, the paint's thickness
+   along its bottom edge. */
+.logo__tile {
+  display: grid;
+  place-items: center;
+  inline-size: 2.25rem;
+  aspect-ratio: 1;
+  background: var(--color-sulphur);
+  border-radius: var(--radius-s);
+  box-shadow:
+    inset 0 0 0 var(--border-strong) var(--color-on-sulphur),
+    inset 0 -4px 0 0 var(--color-paint-edge);
+
+  & .zaun-mark {
+    color: var(--color-on-sulphur);
+    --mark-rail-opacity: 0.6;
+  }
+}
+
+.logo__word {
+  font-family: var(--font-display);
+  font-weight: 780;
+  font-stretch: 80%;
+  font-size: 1.375rem;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.logo__sub {
+  font-weight: 450;
+  color: var(--color-text-muted);
+}
+
+.logo--l {
+  gap: var(--space-m);
+
+  & .logo__tile {
+    inline-size: 5rem;
+    border-radius: var(--radius-m);
+    box-shadow:
+      inset 0 0 0 2px var(--color-on-sulphur),
+      inset 0 -7px 0 0 var(--color-paint-edge);
+  }
+  & .logo__word {
+    font-size: var(--step-6);
+  }
+}
+
+/* =====================================================================================
+ * Site header and footer
+ * ===================================================================================== */
+.site-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--z-header);
+  background: var(--color-bg);
+  border-block-end: var(--border) solid var(--color-line);
+}
+
+.site-header__inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-l);
+  min-block-size: var(--header-h);
+}
+
+.site-nav__list {
+  display: flex;
+  gap: var(--space-2xs);
+}
+
+.site-nav__link {
+  position: relative;
+  display: block;
+  padding: var(--space-xs) var(--space-s);
+  color: var(--color-text-muted);
+  font-weight: 500;
+  text-decoration: none;
+  border-radius: var(--radius-s);
+
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-hover);
+  }
+
+  /* Current section: Iron text, heavier, on a painted rail that stands on a 2px Iron line. */
+  &[aria-current='page'] {
+    color: var(--color-text);
+    font-weight: 700;
+  }
+  &[aria-current='page']::after {
+    content: '';
+    position: absolute;
+    inset-inline: var(--space-s);
+    inset-block-end: calc(var(--space-2xs) * -1 - 7px);
+    block-size: 5px;
+    background: var(--color-sulphur);
+    border-block-end: 2px solid var(--color-indicator-edge);
+  }
+}
+
+.site-header__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-inline-start: auto;
+}
+
+.site-main {
+  flex: 1;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+/* Narrow screens: navigation drops to its own row; search becomes icon-sized. */
+@media (width < 46rem) {
+  .site-header__inner {
+    flex-wrap: wrap;
+    row-gap: 0;
+    gap: var(--space-s);
+  }
+  .site-nav {
+    order: 3;
+    inline-size: 100%;
+    margin-inline: calc(var(--space-s) * -1);
+  }
+  .site-nav__link[aria-current='page']::after {
+    inset-block-end: 0;
+  }
+}
+
+.site-footer {
+  margin-block-start: var(--space-4xl);
+  color: var(--color-text-muted);
+}
+
+.site-footer__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--space-xl) var(--space-3xl);
+  padding-block: var(--space-2xl) var(--space-xl);
+}
+
+.site-footer__privacy {
+  max-inline-size: 40ch;
+}
+
+.site-footer__statement {
+  font-size: var(--step-1);
+  line-height: 1.45;
+  color: var(--color-text);
+
+  & + & {
+    margin-block-start: var(--space-s);
+    font-size: var(--step-0);
+    color: var(--color-text-muted);
+  }
+}
+
+.site-footer__nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-l);
+
+  & ul {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: var(--space-xs);
+  }
+  & a {
+    color: var(--color-text);
+    /* Keep the external-link glyph on the same line as its last word. */
+    white-space: nowrap;
+  }
+}
+
+.site-footer__fine {
+  grid-column: 1 / -1;
+  padding-block-start: var(--space-l);
+  border-block-start: var(--border) solid var(--color-line);
+}
+
+@media (width < 46rem) {
+  .site-footer__inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* =====================================================================================
+ * Buttons
+ * ===================================================================================== */
+.btn {
+  --btn-h: 2.5rem;
+  --btn-px: var(--space-m);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-block-size: var(--btn-h);
+  padding-inline: var(--btn-px);
+  padding-block: 0;
+  font-family: var(--font-text);
+  font-size: var(--step-0);
+  font-weight: 600;
+  line-height: 1.1;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--color-text);
+  background: transparent;
+  border: var(--border-strong) solid transparent;
+  border-radius: var(--radius-s);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out),
+    translate var(--dur-1) var(--ease-out);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+
+  &:hover {
+    color: var(--color-text);
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+}
+
+.btn--s {
+  --btn-h: 2rem;
+  --btn-px: var(--space-s);
+  font-size: var(--step--1);
+  gap: var(--space-2xs);
+}
+
+.btn--l {
+  --btn-h: 3rem;
+  --btn-px: var(--space-l);
+  font-size: var(--step-1);
+}
+
+.btn--block {
+  inline-size: 100%;
+}
+
+/* Primary: a painted plank. Sulphur with an Iron outline and the paint's thickness along the
+   bottom; pressing squeezes the paint (the band thins), the button does not jump. */
+.btn--primary {
+  color: var(--color-on-sulphur);
+  background: var(--color-sulphur);
+  border-color: var(--color-on-sulphur);
+  box-shadow: var(--shadow-paint);
+
+  &:hover {
+    color: var(--color-on-sulphur);
+    background: var(--color-sulphur-strong);
+  }
+  &:active {
+    box-shadow: inset 0 -1px 0 0 var(--color-paint-edge);
+  }
+}
+
+.btn--secondary {
+  border-color: var(--color-line-strong);
+
+  &:hover {
+    border-color: var(--color-text);
+    background: var(--color-hover);
+  }
+  &:active {
+    background: var(--color-press);
+  }
+}
+
+.btn--quiet {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--color-line-strong);
+  text-underline-offset: 0.25em;
+
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-hover);
+    text-decoration-color: currentColor;
+  }
+  &:active {
+    background: var(--color-press);
+  }
+}
+
+.btn--danger {
+  color: var(--color-on-danger);
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+
+  &:hover {
+    color: var(--color-on-danger);
+    background: var(--color-danger-strong);
+    border-color: var(--color-danger-strong);
+  }
+  &:active {
+    translate: 0 1px;
+  }
+}
+
+/* Icon-only button. */
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  color: var(--color-text-muted);
+  border: var(--border) solid transparent;
+  border-radius: var(--radius-s);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-hover);
+  }
+  &:active {
+    background: var(--color-press);
+  }
+}
+
+.icon-btn--s {
+  inline-size: 2rem;
+  block-size: 2rem;
+}
+
+.icon-btn--outlined {
+  border-color: var(--color-line-strong);
+  color: var(--color-text);
+}
+
+/* Theme toggle: show the action that applies to what is on screen. */
+.theme-toggle__to-light {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name='color-scheme'][content='light'])) {
+    & .theme-toggle__to-dark {
+      display: none;
+    }
+    & .theme-toggle__to-light {
+      display: contents;
+    }
+  }
+}
+
+:root:has(> head > meta[name='color-scheme'][content='dark']) {
+  & .theme-toggle__to-dark {
+    display: none;
+  }
+  & .theme-toggle__to-light {
+    display: contents;
+  }
+}
+
+/* The toggle needs the script; without it, the system theme applies and the control hides. */
+html:not(.js) .theme-toggle {
+  display: none;
+}
+
+/* Search trigger: reads as a field, links to /bots/ until the search island upgrades it. */
+.search-trigger {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  inline-size: clamp(10rem, 22vw, 16rem);
+  min-block-size: 2.5rem;
+  padding-inline: var(--space-s) var(--space-xs);
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-s);
+  text-align: start;
+
+  &:hover {
+    border-color: var(--color-text);
+    color: var(--color-text);
+  }
+}
+
+.search-trigger__text {
+  flex: 1;
+}
+
+/* The "/" hint promises a shortcut: show it only once the search island handles it. */
+html:not([data-search]) .search-trigger__hint {
+  display: none;
+}
+
+@media (width < 30rem) {
+  .search-trigger {
+    inline-size: 2.5rem;
+    padding: 0;
+    justify-content: center;
+  }
+  .search-trigger__text {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .search-trigger__hint {
+    display: none;
+  }
+}
+
+/* =====================================================================================
+ * Kbd
+ * ===================================================================================== */
+.kbd-combo {
+  display: inline-flex;
+  gap: 0.2em;
+  vertical-align: baseline;
+}
+
+.kbd {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 1.6em;
+  padding: 0.05em 0.4em;
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border) solid var(--color-line-strong);
+  border-block-end-width: 2px;
+  border-radius: var(--radius-xs);
+}
+
+/* =====================================================================================
+ * Chips
+ * ===================================================================================== */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-block-size: 1.75rem;
+  padding-inline: var(--space-xs);
+  font-size: var(--step--1);
+  line-height: 1.2;
+  color: var(--color-text);
+  background: var(--color-surface-2);
+  border: var(--border) solid var(--color-line);
+  border-radius: var(--radius-xs);
+}
+
+.chip--mono .chip__label {
+  font-family: var(--font-mono);
+}
+
+.chip__kind {
+  color: var(--color-text-muted);
+}
+
+/* A filter that is on: freshly painted, with an Iron outline so it reads in light mode. */
+.chip--filter {
+  padding-inline-end: 0;
+  background: var(--color-sulphur-wash);
+  border-color: var(--color-text);
+}
+
+.chip__remove {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  align-self: stretch;
+  margin-block: calc(var(--border) * -1);
+  color: var(--color-text-muted);
+  border-inline-start: var(--border) solid var(--color-line);
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-hover);
+  }
+}
+
+/* A command glimpse: "/ping". */
+.cmd {
+  display: inline-block;
+  padding: 0.1em 0.45em;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  line-height: 1.4;
+  color: var(--color-text);
+  background: var(--color-sunk);
+  border-radius: var(--radius-xs);
+  white-space: nowrap;
+}
+
+:not(pre) > code.cmd {
+  padding: 0.1em 0.45em;
+}
+
+.cmd--match {
+  background: var(--color-sulphur-wash);
+  box-shadow: inset 0 0 0 var(--border) var(--color-line-strong);
+}
+
+/* "New in 1.3": a stroke of fresh paint behind Iron text. */
+.paint {
+  display: inline-block;
+  padding: 0.15em 0.7em 0.15em 0.5em;
+  font-size: var(--step--2);
+  font-weight: 650;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: var(--color-on-sulphur);
+  background: var(--color-sulphur);
+  clip-path: polygon(0 8%, 96% 0, 100% 40%, 97% 100%, 3% 94%);
+}
+
+/* =====================================================================================
+ * Segmented control (radio group)
+ * ===================================================================================== */
+.segmented {
+  border: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+
+.segmented__legend {
+  margin-block-end: var(--space-xs);
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+
+.segmented__track {
+  display: inline-flex;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  padding: 3px;
+  gap: 2px;
+  background: var(--color-sunk);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-m);
+}
+
+.segmented__option {
+  position: relative;
+  flex: none;
+
+  & input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+  & span {
+    display: block;
+    padding: 0.4rem var(--space-s);
+    font-size: var(--step--1);
+    font-weight: 600;
+    color: var(--color-text-muted);
+    border: var(--border) solid transparent;
+    border-radius: calc(var(--radius-m) - 3px);
+    transition:
+      background-color var(--dur-1) var(--ease-out),
+      color var(--dur-1) var(--ease-out);
+  }
+  &:hover span {
+    color: var(--color-text);
+  }
+  & input:checked + span {
+    color: var(--color-text);
+    background: var(--color-surface);
+    border-color: var(--color-line-strong);
+    box-shadow: 0 1px 0 0 var(--color-line);
+  }
+  & input:focus-visible + span {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
+}
+
+/* =====================================================================================
+ * Tabs
+ * ===================================================================================== */
+.tabs__list {
+  display: flex;
+  gap: var(--space-2xs);
+  overflow-x: auto;
+  border-block-end: var(--border) solid var(--color-line);
+  scrollbar-width: thin;
+}
+
+.tabs__tab {
+  position: relative;
+  flex: none;
+  padding: var(--space-s) var(--space-m);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-hover);
+  }
+
+  /* The selected tab is heavier and stands on a painted rail with a 2px Iron edge: the Iron
+     carries the state in both themes, the paint only supports it. */
+  &[aria-selected='true'] {
+    color: var(--color-text);
+    font-weight: 750;
+  }
+  &[aria-selected='true']::after {
+    content: '';
+    position: absolute;
+    inset-inline: var(--space-xs);
+    inset-block-end: -1px;
+    block-size: 6px;
+    background: var(--color-sulphur);
+    border-block-end: 2px solid var(--color-indicator-edge);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+/* Reserve the selected (heavier) width so the row does not shift when the selection moves. */
+.tabs__label {
+  display: inline-grid;
+
+  &::after {
+    content: attr(data-label);
+    content: attr(data-label) / '';
+    font-weight: 750;
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+}
+
+.tabs__panel {
+  padding-block: var(--space-l);
+
+  &:focus-visible {
+    outline-offset: 4px;
+  }
+}
+
+.js .tabs__panel[data-inactive] {
+  display: none;
+}
+
+/* Without JS, the list is hidden and each panel shows its own title. */
+html:not(.js) .tabs__list {
+  display: none;
+}
+.js .tabs__nojs-title {
+  display: none;
+}
+.tabs__nojs-title {
+  font-weight: 700;
+  margin-block-end: var(--space-xs);
+}
+
+/* =====================================================================================
+ * Disclosure
+ * ===================================================================================== */
+.disclosure__summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-xs);
+  padding-block: var(--space-s);
+  list-style: none;
+  cursor: pointer;
+  font-weight: 650;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  /* The marker sits right before the label (where the eye starts), and rotates. */
+  &::before {
+    content: '';
+    flex: none;
+    align-self: center;
+    inline-size: 0.9em;
+    block-size: 0.9em;
+    background: currentColor;
+    mask: var(--glyph-chevron) no-repeat center / contain;
+    rotate: -90deg;
+  }
+  &:dir(rtl)::before {
+    rotate: 90deg;
+  }
+  details[open] > &::before {
+    rotate: 0deg;
+  }
+
+  &:hover .disclosure__title {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+}
+
+:root {
+  --glyph-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m2 4 4 4 4-4' fill='none' stroke='black' stroke-width='1.75'/%3E%3C/svg%3E");
+}
+
+.disclosure__hint {
+  font-weight: 400;
+  font-size: var(--step--1);
+  color: var(--color-text-muted);
+}
+
+.disclosure__body {
+  padding-block: 0 var(--space-m);
+  padding-inline-start: calc(0.9em + var(--space-xs));
+}
+
+.disclosure::details-content {
+  overflow: clip;
+  contain: layout;
+}
+
+.disclosure:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .disclosure__summary::before {
+    transition: rotate var(--dur-2) var(--ease-out);
+  }
+  .disclosure::details-content {
+    interpolate-size: allow-keywords;
+    transition:
+      block-size var(--dur-3) var(--ease-in-out),
+      content-visibility var(--dur-3) var(--ease-in-out);
+    transition-behavior: allow-discrete;
+  }
+}
+
+.disclosure--boxed {
+  padding-inline: var(--space-m);
+  background: var(--color-surface);
+  border: var(--border) solid var(--color-line);
+  border-radius: var(--radius-m);
+}
+
+.disclosure + .disclosure:not(.disclosure--boxed) {
+  border-block-start: var(--border) solid var(--color-line);
+}
+
+/* =====================================================================================
+ * Copy field
+ * ===================================================================================== */
+.copyfield {
+  display: grid;
+  gap: var(--space-2xs);
+  min-inline-size: 0;
+}
+
+.copyfield__label {
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.copyfield__row {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  background: var(--color-sunk);
+  border: var(--border) solid var(--color-line);
+  border-radius: var(--radius-s);
+}
+
+.copyfield__prompt {
+  padding-inline-start: var(--space-s);
+  font-family: var(--font-mono);
+  color: var(--color-text-faint);
+  user-select: none;
+}
+
+.copyfield__code {
+  flex: 1;
+  min-inline-size: 0;
+  padding: var(--space-s);
+  overflow-x: auto;
+  white-space: pre;
+  font-size: var(--step--1);
+  scrollbar-width: thin;
+}
+
+:not(pre) > code.copyfield__code {
+  padding: var(--space-s);
+  background: none;
+  border-radius: 0;
+}
+
+.copyfield__prompt + .copyfield__code {
+  padding-inline-start: var(--space-xs);
+}
+
+.copyfield--wrap .copyfield__code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.copy {
+  position: relative;
+  align-self: stretch;
+  display: flex;
+}
+
+.copy__btn {
+  display: grid;
+  place-items: center;
+  min-inline-size: 2.75rem;
+  min-block-size: 2.5rem;
+  color: var(--color-text-muted);
+  border-inline-start: var(--border) solid var(--color-line);
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+
+  & > .icon {
+    grid-area: 1 / 1;
+  }
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-hover);
+  }
+  &[data-copied] {
+    color: var(--color-text);
+  }
+}
+
+.copy__icon-done {
+  opacity: 0;
+}
+
+.copy__btn[data-copied] {
+  & .copy__icon-copy {
+    opacity: 0;
+  }
+  & .copy__icon-done {
+    opacity: 1;
+  }
+}
+
+/* The bubble is the live region: hidden with opacity, never display:none. */
+.copy__tip {
+  position: absolute;
+  inset-block-end: calc(100% + 6px);
+  inset-inline-end: 0;
+  padding: 0.25rem 0.55rem;
+  font-size: var(--step--2);
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-on-iron);
+  background: var(--color-iron);
+  border-radius: var(--radius-xs);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+
+.copy__btn:is([data-copied], [data-failed]) + .copy__tip {
+  opacity: 1;
+}
+
+.copy__btn[data-failed] + .copy__tip {
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  white-space: normal;
+  inline-size: max-content;
+  max-inline-size: 16rem;
+}
+
+/* =====================================================================================
+ * Toggletip (popover)
+ * ===================================================================================== */
+.toggletip {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.toggletip__btn {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  color: var(--color-text-muted);
+  border-radius: var(--radius-round);
+
+  &:hover,
+  &[aria-expanded='true'] {
+    color: var(--color-text);
+    background: var(--color-hover);
+  }
+}
+
+.toggletip__pop {
+  max-inline-size: min(22rem, calc(100vw - 2rem));
+  padding: var(--space-s) var(--space-m);
+  font-size: var(--step--1);
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 0;
+  border-radius: var(--radius-s);
+  box-shadow: var(--shadow-pop);
+}
+
+/* Anchored next to its button where anchor positioning exists… */
+@supports (position-area: block-end) {
+  .toggletip__pop {
+    inset: auto;
+    margin: var(--space-2xs) 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
+
+/* …otherwise a bar along the bottom of the screen. */
+@supports not (position-area: block-end) {
+  .toggletip__pop {
+    position: fixed;
+    inset: auto var(--space-m) var(--space-m) var(--space-m);
+    margin: 0 auto;
+    inline-size: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toggletip__pop {
+    transition:
+      opacity var(--dur-2) var(--ease-out),
+      translate var(--dur-2) var(--ease-out),
+      overlay var(--dur-2) allow-discrete,
+      display var(--dur-2) allow-discrete;
+    opacity: 0;
+    translate: 0 -4px;
+  }
+  .toggletip__pop:popover-open {
+    opacity: 1;
+    translate: 0 0;
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+}
+
+/* =====================================================================================
+ * Bot icon and avatar (monogram fallback)
+ * ===================================================================================== */
+.boticon,
+.avatar {
+  --size: 2.5rem;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--size);
+  block-size: var(--size);
+  overflow: hidden;
+  background: var(--tint-bg, var(--tint-0-bg));
+  color: var(--tint-fg, var(--tint-0-fg));
+}
+
+.boticon {
+  border-radius: var(--radius-icon);
+  /* An inner hairline so light icons hold their edge on the light ground. */
+  box-shadow: inset 0 0 0 1px var(--color-icon-edge);
+}
+
+.avatar {
+  border-radius: 50%;
+}
+
+.boticon__mono,
+.avatar__mono {
+  font-family: var(--font-display);
+  font-weight: 760;
+  font-stretch: 85%;
+  font-size: calc(var(--size) * 0.42);
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.boticon__img,
+.avatar__img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.boticon--xs { --size: 1.5rem; }
+.boticon--s { --size: 2rem; }
+.boticon--m { --size: 2.5rem; }
+.boticon--l { --size: 3.5rem; }
+.boticon--xl { --size: 5rem; }
+.avatar--s { --size: 1.5rem; }
+.avatar--m { --size: 2.25rem; }
+.avatar--l { --size: 3.5rem; }
+
+[data-tint='0'] { --tint-bg: var(--tint-0-bg); --tint-fg: var(--tint-0-fg); }
+[data-tint='1'] { --tint-bg: var(--tint-1-bg); --tint-fg: var(--tint-1-fg); }
+[data-tint='2'] { --tint-bg: var(--tint-2-bg); --tint-fg: var(--tint-2-fg); }
+[data-tint='3'] { --tint-bg: var(--tint-3-bg); --tint-fg: var(--tint-3-fg); }
+[data-tint='4'] { --tint-bg: var(--tint-4-bg); --tint-fg: var(--tint-4-fg); }
+[data-tint='5'] { --tint-bg: var(--tint-5-bg); --tint-fg: var(--tint-5-fg); }
+
+/* =====================================================================================
+ * Skeleton
+ * ===================================================================================== */
+.skeleton {
+  display: block;
+  background: var(--color-surface-2);
+  border-radius: var(--radius-xs);
+}
+
+.skeleton--line {
+  block-size: 0.9em;
+  margin-block: 0.3em;
+}
+.skeleton--block {
+  block-size: 6rem;
+  border-radius: var(--radius-s);
+}
+.skeleton--icon {
+  inline-size: 3.5rem;
+  block-size: 3.5rem;
+  border-radius: var(--radius-icon);
+}
+.skeleton--circle {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: 50%;
+}
+.skeleton--w25 { inline-size: 25%; }
+.skeleton--w50 { inline-size: 50%; }
+.skeleton--w75 { inline-size: 75%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: skeleton-breathe 1.6s var(--ease-in-out) infinite alternate;
+  }
+}
+
+@keyframes skeleton-breathe {
+  to {
+    background: var(--color-sunk);
+  }
+}
+
+/* =====================================================================================
+ * Source badges: Official, Community, third-party
+ * Same plate, same ink, same type for Official and Community: only the mark differs.
+ * ===================================================================================== */
+.source-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-block-size: 1.75rem;
+  padding: 0.15em 0.6em 0.15em 0.5em;
+  font-size: var(--step--1);
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--color-text);
+  text-decoration: none;
+  background: var(--color-surface);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-xs);
+
+  &:hover {
+    color: var(--color-text);
+    border-color: var(--color-text);
+  }
+  &:hover .source-badge__text {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+  }
+}
+
+.source-badge__mark {
+  inline-size: 1.2em;
+  block-size: 1.2em;
+  margin-block: -0.1em;
+}
+
+.source-badge--s {
+  min-block-size: 1.5rem;
+  font-size: var(--step--2);
+  padding-inline: 0.4em 0.5em;
+}
+
+/* Third-party: its own plate, a double rule (two rails, solid: nothing about it is missing),
+   regular weight, the registry's own name carries it. Dashed stays reserved for "absent". */
+.source-badge--third-party {
+  font-weight: 450;
+  color: var(--color-text-muted);
+  border: 3px double var(--color-line-strong);
+  white-space: normal;
+
+  &:hover {
+    border-color: var(--color-text);
+  }
+}
+
+.source-badge__keypart {
+  white-space: nowrap;
+}
+
+.source-badge__registry {
+  font-weight: 650;
+  color: var(--color-text);
+}
+
+.source-badge__sep {
+  margin-inline: 0.15em;
+}
+
+.source-badge__key {
+  font-size: 0.95em;
+}
+
+:not(pre) > code.source-badge__key {
+  padding: 0;
+  background: none;
+}
+
+/* =====================================================================================
+ * Trust rows
+ * ===================================================================================== */
+.trust-list {
+  list-style: none;
+  padding: 0;
+  border-block-start: var(--border) solid var(--color-line);
+
+  * + & {
+    margin-block-start: var(--space-m);
+  }
+}
+
+/* The Integrity signal, where the spec puts it: in the install step, as a line, not a badge. */
+.install-check {
+  display: flex;
+  align-items: start;
+  gap: var(--space-xs);
+  font-size: var(--step--1);
+  color: var(--color-text-muted);
+
+  & .icon {
+    flex: none;
+    color: var(--color-text);
+  }
+  & strong {
+    color: var(--color-text);
+  }
+}
+
+.trust-row {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  gap: var(--space-2xs) var(--space-m);
+  align-items: start;
+  padding-block: var(--space-m);
+  border-block-end: var(--border) solid var(--color-line);
+}
+
+/* The mark sits on a post cap: solid outline when present, dashed when not, dotted when the
+   signal cannot apply. Shape and words carry the state; colour only supports it. The mark is
+   the link to the signal's entry on /trust/: hovering raises an Iron point on the post. */
+.trust-row__mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  color: var(--color-text);
+  text-decoration: none;
+  background: var(--color-surface);
+  border: var(--border-strong) solid var(--color-text);
+  border-radius: var(--radius-s);
+  transition: background-color var(--dur-1) var(--ease-out);
+
+  &:hover {
+    color: var(--color-text);
+    background: var(--color-hover);
+  }
+  &:hover::before {
+    content: '';
+    position: absolute;
+    inset-inline: 25%;
+    inset-block-start: -7px;
+    block-size: 5px;
+    background: var(--color-text);
+    clip-path: polygon(0 100%, 50% 0, 100% 100%);
+  }
+}
+
+.trust-row__title {
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.trust-row__link {
+  font-weight: 400;
+  font-size: var(--step--1);
+}
+
+.trust-row__meaning {
+  margin-block-start: var(--space-3xs);
+  font-size: var(--step--1);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+  max-inline-size: 62ch;
+}
+
+.trust-row__note {
+  margin-block-start: var(--space-xs);
+  padding: var(--space-2xs) var(--space-xs);
+  font-size: var(--step--1);
+  color: var(--color-text);
+  background: var(--color-surface-2);
+  border-inline-start: 3px solid var(--color-line-strong);
+}
+
+.trust-row__state {
+  padding-block-start: 0.1em;
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.trust-row[data-state='absent'] {
+  & .trust-row__mark {
+    color: var(--color-text-faint);
+    background: transparent;
+    border-style: dashed;
+    border-color: var(--color-line-strong);
+  }
+  & .trust-row__title,
+  & .trust-row__state {
+    color: var(--color-text-muted);
+    font-weight: 500;
+  }
+}
+
+.trust-row[data-state='na'] {
+  & .trust-row__mark {
+    color: var(--color-text-faint);
+    background: transparent;
+    border-style: dotted;
+    border-color: var(--color-line-strong);
+  }
+  & .trust-row__title,
+  & .trust-row__state {
+    color: var(--color-text-faint);
+    font-weight: 500;
+  }
+  & .trust-row__meaning {
+    color: var(--color-text-faint);
+  }
+}
+
+@media (width < 36rem) {
+  .trust-row {
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+  }
+  .trust-row__state {
+    grid-column: 2;
+    justify-self: start;
+    padding: 0;
+    font-size: var(--step--1);
+  }
+}
+
+/* =====================================================================================
+ * Permissions
+ * ===================================================================================== */
+.perm-list {
+  list-style: none;
+  padding: 0;
+}
+
+.perm {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  gap: var(--space-3xs) var(--space-s);
+  align-items: start;
+  padding-block: var(--space-s);
+  border-block-end: var(--border) solid var(--color-line);
+}
+
+.perm__icon {
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  color: var(--color-text-muted);
+}
+
+.perm__text {
+  padding-block-start: 0.2em;
+  line-height: 1.45;
+}
+
+.perm__text .token {
+  font-weight: 600;
+}
+
+.perm__why {
+  margin-block-start: var(--space-2xs);
+  font-size: var(--step--1);
+  color: var(--color-text-muted);
+
+  & q {
+    quotes: '“' '”';
+    color: var(--color-text);
+  }
+}
+
+.perm__tags {
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  gap: var(--space-2xs);
+  padding-block-start: 0.2em;
+}
+
+.perm__tag {
+  padding: 0.1em 0.5em;
+  font-size: var(--step--2);
+  font-weight: 650;
+  color: var(--color-text);
+  border: var(--border) solid var(--color-text);
+  border-radius: var(--radius-xs);
+}
+
+/* Sensitive: weight and an Iron post cap around the icon; no alarm colours. */
+.perm[data-level='sensitive'] {
+  & .perm__icon {
+    color: var(--color-on-iron);
+    background: var(--color-iron);
+    border-radius: var(--radius-s);
+  }
+  & .perm__text {
+    font-weight: 650;
+  }
+}
+
+.perm-list--compact .perm {
+  padding-block: var(--space-xs);
+  grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+
+  & .perm__icon {
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+  }
+  & .perm__text {
+    font-size: var(--step--1);
+    padding-block-start: 0.25em;
+  }
+}
+
+@media (width < 36rem) {
+  .perm {
+    grid-template-columns: 2rem minmax(0, 1fr);
+  }
+  .perm__tags {
+    grid-column: 2;
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+/* What a bot reads and reaches, at a glance. */
+.reach {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2xs);
+  font-size: var(--step--1);
+  line-height: 1.35;
+}
+
+.reach__item {
+  display: flex;
+  align-items: start;
+  gap: var(--space-xs);
+  color: var(--color-text-muted);
+
+  & .icon {
+    margin-block-start: 0.1em;
+  }
+}
+
+.reach__item[data-level='sensitive'] {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* =====================================================================================
+ * Listings: editorial rows, dense results, spotlight
+ * ===================================================================================== */
+.bot-list {
+  list-style: none;
+  padding: 0;
+  border-block-start: var(--border) solid var(--color-line);
+}
+
+/* Rows align with the content column: their hairlines meet the column edges exactly. Hover
+   raises a post on the row's inline-start edge, in the gutter, instead of tinting a box. */
+.bot-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(12rem, 16.5rem);
+  gap: var(--space-m) var(--space-l);
+  align-items: start;
+  padding-block: var(--space-l);
+  border-block-end: var(--border) solid var(--color-line);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: var(--space-l);
+    inset-inline-start: calc(var(--post-w) * -1 - var(--space-xs));
+    inline-size: var(--post-w);
+    background: var(--color-text);
+    clip-path: polygon(0 var(--post-w), 50% 0, 100% var(--post-w), 100% 100%, 0 100%);
+    opacity: 0;
+    scale: 1 0.6;
+    transform-origin: 50% 100%;
+    transition:
+      opacity var(--dur-1) var(--ease-out),
+      scale var(--dur-2) var(--ease-out);
+  }
+  &:hover::before,
+  &:has(.bot-row__link:focus-visible)::before {
+    opacity: 1;
+    scale: 1 1;
+  }
+  &:hover .bot-row__link {
+    text-decoration-line: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.12em;
+  }
+  &:focus-within:has(.bot-row__link:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
+.bot-row__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-s);
+}
+
+.bot-row__name {
+  font-size: var(--step-3);
+  font-stretch: 84%;
+  line-height: 1.1;
+}
+
+/* The name's link covers the row; badges and other links sit above it. */
+.bot-row__link {
+  color: var(--color-text);
+  text-decoration: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  &:hover {
+    color: var(--color-text);
+  }
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+/* Above the stretched link: badges (their own links) and the text people may want to select
+   or copy (the summary, command names, metadata). */
+.bot-row .source-badge,
+.bot-compact .source-badge,
+.bot-row__summary,
+.bot-row__commands,
+.bot-row__meta {
+  position: relative;
+  z-index: 1;
+}
+
+.bot-row__summary {
+  margin-block-start: var(--space-2xs);
+  color: var(--color-text-muted);
+  max-inline-size: 60ch;
+}
+
+.bot-row__commands {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs);
+  margin-block-start: var(--space-s);
+}
+
+.bot-row__more {
+  font-size: var(--step--1);
+  color: var(--color-text-muted);
+  padding-inline-start: var(--space-2xs);
+}
+
+.bot-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-m);
+  margin-block-start: var(--space-s);
+  font-size: var(--step--1);
+  color: var(--color-text-faint);
+}
+
+/* What it reads and reaches, behind a post: a slim picket with a pointed cap, the fence's post
+   in miniature, as tall as the row. The same divider recurs wherever a fact column meets a
+   description. */
+.bot-row__reach {
+  position: relative;
+  align-self: stretch;
+  padding-block-start: var(--space-2xs);
+  padding-inline-start: var(--space-l);
+}
+
+.post-divider,
+.bot-row__reach {
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: 4px;
+    background: var(--color-line);
+    clip-path: polygon(0 4px, 50% 0, 100% 4px, 100% 100%, 0 100%);
+  }
+}
+
+@media (width < 50rem) {
+  .bot-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .bot-row__reach {
+    grid-column: 2;
+    padding: 0;
+
+    &::before {
+      display: none;
+    }
+  }
+}
+
+@media (width < 30rem) {
+  .bot-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-s);
+  }
+  .bot-row .boticon {
+    --size: 2.75rem;
+  }
+  .bot-row__reach {
+    grid-column: 1;
+  }
+}
+
+/* Dense rows for search results and long lists. */
+.bot-compact-list {
+  list-style: none;
+  padding: 0;
+}
+
+.bot-compact {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-s);
+  min-block-size: 3rem;
+  padding: var(--space-xs) var(--space-s);
+  border-radius: var(--radius-s);
+
+  &:hover {
+    background: var(--color-hover);
+  }
+  &[data-selected],
+  &[aria-selected='true'] {
+    background: var(--color-surface);
+    box-shadow:
+      inset 3px 0 0 0 var(--color-text),
+      0 0 0 var(--border) var(--color-line-strong);
+  }
+}
+
+.bot-compact__name {
+  min-inline-size: 0;
+  font-weight: 650;
+  color: var(--color-text);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+}
+
+.bot-compact__summary {
+  min-inline-size: 0;
+  font-size: var(--step--1);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (width < 40rem) {
+  .bot-compact {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .bot-compact__summary {
+    display: none;
+  }
+  .bot-compact .source-badge--third-party {
+    max-inline-size: 11rem;
+  }
+  .bot-compact .cmd {
+    display: none;
+  }
+}
+
+/* Spotlight: one featured bot, given room. A strong rail above, no box around. */
+.spotlight {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
+  gap: var(--space-2xl);
+  align-items: start;
+  padding-block: var(--space-xl);
+  border-block-start: 2px solid var(--color-text);
+}
+
+.spotlight__text {
+  display: grid;
+  gap: var(--space-m);
+  justify-items: start;
+}
+
+.spotlight__reason {
+  font-weight: 650;
+  color: var(--color-text-muted);
+}
+
+.spotlight__id {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+}
+
+.spotlight__name {
+  font-size: var(--step-6);
+  font-stretch: var(--stretch-display);
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
+
+.spotlight__by {
+  margin-block-start: var(--space-2xs);
+  color: var(--color-text-muted);
+}
+
+.spotlight__summary {
+  font-size: var(--step-2);
+  line-height: 1.45;
+  max-inline-size: 36ch;
+}
+
+.spotlight__perms {
+  inline-size: 100%;
+  max-inline-size: 34rem;
+}
+
+.spotlight__perms-title {
+  font-weight: 650;
+  padding-block-end: var(--space-2xs);
+  border-block-end: var(--border) solid var(--color-line);
+}
+
+.spotlight__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+  margin-block-start: var(--space-xs);
+}
+
+@media (width < 56rem) {
+  .spotlight {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-xl);
+  }
+}
+
+@media (width < 30rem) {
+  .spotlight__id {
+    align-items: start;
+  }
+  .spotlight__id .boticon {
+    --size: 3.5rem;
+  }
+}
+
+/* =====================================================================================
+ * Chat preview frame
+ * A window hung on the fence, with a painted "Preview" sign on its top edge.
+ * ===================================================================================== */
+.chat-frame {
+  position: relative;
+  padding-block-start: 0.85rem;
+  min-inline-size: 0;
+}
+
+.chat-frame__sign {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: var(--space-m);
+  z-index: 1;
+  padding: 0.2rem 0.65rem;
+  font-family: var(--font-display);
+  font-size: var(--step--1);
+  font-weight: 760;
+  font-stretch: 85%;
+  letter-spacing: 0.01em;
+  color: var(--color-on-sulphur);
+  background: var(--color-sulphur);
+  border: var(--border-strong) solid var(--color-on-sulphur);
+  border-radius: var(--radius-xs);
+  rotate: -1.5deg;
+}
+
+.chat-frame__window {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: var(--color-frame);
+  border: 2px solid var(--color-text);
+  border-radius: var(--radius-l);
+  overflow: hidden;
+}
+
+.chat-frame__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: calc(var(--space-l) + var(--space-2xs)) var(--space-m) var(--space-s);
+  font-weight: 650;
+  font-size: var(--step--1);
+  color: var(--color-text);
+  border-block-end: var(--border) solid var(--color-line);
+
+  & .icon {
+    color: var(--color-text-muted);
+  }
+}
+
+.chat-frame__title {
+  margin-inline-start: auto;
+  font-weight: 400;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-frame__body {
+  min-block-size: 12rem;
+  padding: var(--space-m);
+  display: grid;
+  align-content: end;
+  gap: var(--space-m);
+}
+
+.chat-frame--s .chat-frame__body {
+  min-block-size: 8rem;
+}
+
+.chat-frame__composer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 var(--space-m) var(--space-m);
+  padding: var(--space-s) var(--space-m);
+  font-size: var(--step--1);
+  color: var(--color-text-faint);
+  background: var(--color-sunk);
+  border-radius: var(--radius-m);
+}
+
+.chat-frame__caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-m);
+  margin-block-start: var(--space-s);
+  font-size: var(--step--1);
+  color: var(--color-text-muted);
+
+  & strong {
+    color: var(--color-text);
+  }
+}
+
+.chat-frame__controls {
+  display: inline-flex;
+  gap: var(--space-xs);
+}
+
+/* A message button drawn inside a preview: it is a picture of the bot's button, not a
+   control, so it has no hover, no pointer and no link colour. Screen readers hear it as text,
+   after a hidden "Buttons:". */
+.chat-btn {
+  display: inline-block;
+  padding: 0.25em 0.7em;
+  font-size: var(--step--2);
+  font-weight: 650;
+  color: var(--color-text);
+  background: var(--color-surface-2);
+  border: var(--border) solid var(--color-line);
+  border-radius: var(--radius-s);
+  cursor: default;
+  user-select: none;
+}
+
+/* Minimal message styles for frames until the preview renderer brings its own. */
+.chat-msg {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  gap: var(--space-s);
+  font-size: var(--step--1);
+  line-height: 1.45;
+}
+
+.chat-msg__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+}
+
+.chat-msg__name {
+  font-weight: 650;
+}
+
+.chat-msg__badge {
+  padding: 0 0.35em;
+  font-size: var(--step--2);
+  font-weight: 650;
+  color: var(--color-on-iron);
+  background: var(--color-iron);
+  border-radius: var(--radius-xs);
+}
+
+.chat-msg__time {
+  font-size: var(--step--2);
+  color: var(--color-text-faint);
+}
+
+.chat-msg__invoke {
+  font-size: var(--step--2);
+  color: var(--color-text-muted);
+}
+
+.chat-msg__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-block-start: var(--space-xs);
+}
+
+/* =====================================================================================
+ * Hero fence (HeroFence.astro)
+ * Posts and rails drawn in front of the page, with real facts from the listings visible
+ * between them: the concept, drawn once. Posts are Iron with pointed caps (the mark's
+ * geometry); the rails run behind them at the mark's 55%. Nothing overlaps the text: the facts
+ * sit in the bays, between the rails.
+ * ===================================================================================== */
+.hero-fence {
+  --post: clamp(0.875rem, 0.5rem + 1vw, 1.375rem);
+  --cap: calc(var(--post) * 0.6);
+  --rail: calc(var(--post) * 0.4);
+  --bays: 4;
+  margin-block-start: var(--space-l);
+}
+
+.hero-fence__bays {
+  position: relative;
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--bays), minmax(0, 1fr));
+  /* Room for the final post at the inline end. */
+  padding-inline-end: var(--post);
+  min-block-size: 10.5rem;
+
+  /* The rails: two bars across the whole fence, behind the posts. */
+  &::before {
+    content: '';
+    position: absolute;
+    inset-inline: calc(var(--post) * 0.5);
+    inset-block: calc(var(--cap) + var(--space-l)) var(--space-l);
+    border-block: var(--rail) solid var(--color-text);
+    opacity: 0.55;
+  }
+
+  /* The last post. */
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    inline-size: var(--post);
+    background: var(--color-text);
+    clip-path: polygon(0 var(--cap), 50% 0, 100% var(--cap), 100% 100%, 0 100%);
+  }
+}
+
+.hero-fence__bay {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-2xs);
+  /* The bay's opening: between the post and the next, between the rails. */
+  padding-block: calc(var(--cap) + var(--space-l) + var(--rail) + var(--space-s)) calc(var(--space-l) + var(--rail) + var(--space-s));
+  padding-inline: calc(var(--post) + var(--space-m)) var(--space-m);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: var(--post);
+    background: var(--color-text);
+    clip-path: polygon(0 var(--cap), 50% 0, 100% var(--cap), 100% 100%, 0 100%);
+  }
+}
+
+.hero-fence__bot {
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  font-weight: 760;
+  font-stretch: 84%;
+  line-height: 1.05;
+}
+
+.hero-fence__fact {
+  display: flex;
+  align-items: start;
+  gap: var(--space-xs);
+  font-size: var(--step--1);
+  line-height: 1.4;
+  color: var(--color-text-muted);
+
+  & .icon {
+    flex: none;
+    margin-block-start: 0.05em;
+  }
+}
+
+.hero-fence__host {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+
+  /* Break a host only before a dot, never at its hyphen. */
+  & > span {
+    white-space: nowrap;
+  }
+}
+
+.hero-fence__bay[data-level='sensitive'] .hero-fence__fact {
+  color: var(--color-text);
+  font-weight: 650;
+}
+
+.hero-fence__caption {
+  margin-block-start: var(--space-s);
+  font-size: var(--step--1);
+  color: var(--color-text-faint);
+}
+
+@media (width < 60rem) {
+  .hero-fence {
+    --bays: 3;
+  }
+  .hero-fence__bay:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+@media (width < 36rem) {
+  .hero-fence {
+    --bays: 2;
+  }
+  .hero-fence__bay:nth-child(n + 3) {
+    display: none;
+  }
+  .hero-fence__bay {
+    padding-inline: calc(var(--post) + var(--space-s)) var(--space-s);
+  }
+}
+
+/* The one orchestrated moment on the page: the posts rise in turn, then the rails draw. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-fence__bay::before,
+  .hero-fence__bays::after {
+    transform-origin: 50% 100%;
+    animation: fence-post var(--dur-4) var(--ease-spring) backwards;
+  }
+  .hero-fence__bay:nth-child(2)::before {
+    animation-delay: 70ms;
+  }
+  .hero-fence__bay:nth-child(3)::before {
+    animation-delay: 140ms;
+  }
+  .hero-fence__bay:nth-child(4)::before {
+    animation-delay: 210ms;
+  }
+  .hero-fence__bays::after {
+    animation-delay: 280ms;
+  }
+  .hero-fence__bays::before {
+    transform-origin: 0 50%;
+    animation: fence-rail var(--dur-4) var(--ease-out) 300ms backwards;
+  }
+  .hero-fence__bay > * {
+    animation: fence-reveal var(--dur-3) var(--ease-out) 520ms backwards;
+  }
+}
+
+@keyframes fence-post {
+  from {
+    scale: 1 0;
+  }
+}
+@keyframes fence-rail {
+  from {
+    scale: 0 1;
+  }
+}
+@keyframes fence-reveal {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .hero-fence__bay::before,
+  .hero-fence__bays::after {
+    background: CanvasText;
+  }
+  .hero-fence__bays::before {
+    border-color: CanvasText;
+  }
+}
+
+/* =====================================================================================
+ * Callouts (advisories, notes)
+ * ===================================================================================== */
+.callout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-s);
+  padding: var(--space-m);
+  background: var(--color-surface);
+  border: var(--border) solid var(--color-line);
+  border-inline-start: 4px solid var(--color-line-strong);
+  border-radius: var(--radius-s);
+}
+
+.callout__title {
+  font-weight: 700;
+}
+
+.callout--danger {
+  background: var(--color-danger-wash);
+  border-color: var(--color-danger);
+  border-inline-start-color: var(--color-danger);
+
+  & > .icon {
+    color: var(--color-danger);
+  }
+}
+
+.callout--warning {
+  background: var(--color-warning-wash);
+  border-color: var(--color-warning);
+  border-inline-start-color: var(--color-warning);
+
+  & > .icon {
+    color: var(--color-warning);
+  }
+}
+
+/* =====================================================================================
+ * Forced colours: restore boundaries and state marks drawn with colour
+ * ===================================================================================== */
+@media (forced-colors: active) {
+  .btn,
+  .chip,
+  .source-badge,
+  .trust-row__mark,
+  .paint,
+  .chat-frame__sign,
+  .logo__tile {
+    border: 1px solid CanvasText;
+  }
+  .tabs__tab[aria-selected='true']::after,
+  .site-nav__link[aria-current='page']::after {
+    background: Highlight;
+    border-color: CanvasText;
+  }
+  .bot-row::before,
+  .post-divider::before,
+  .bot-row__reach::before,
+  .trust-row__mark:hover::before {
+    background: CanvasText;
+  }
+  .source-badge--third-party {
+    border: 3px double CanvasText;
+  }
+  .chat-btn {
+    border-color: CanvasText;
+  }
+  /* SVG fills are not forced: draw the mark in the text colour of the forced palette. */
+  .zaun-mark__post,
+  .zaun-mark__rail {
+    fill: CanvasText;
+  }
+  .bot-compact[data-selected],
+  .bot-compact[aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .paint {
+    clip-path: none;
+  }
+}

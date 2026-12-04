@@ -1,0 +1,140 @@
+---
+// The page shell: header (lockup, navigation, search trigger, theme toggle), main, footer.
+// Slots: default (page content), "search" (replaces the default search trigger),
+// "head" (extra <head> elements).
+import '../styles/fonts.css';
+import '../styles/tokens.css';
+import '../styles/base.css';
+import '../styles/typography.css';
+import '../styles/components.css';
+
+import displayFont from '@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wdth-normal.woff2?url';
+import textFont from '@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2?url';
+
+import Logo from '../components/Logo.astro';
+import SearchTrigger from '../components/ui/SearchTrigger.astro';
+import ThemeToggle from '../components/ui/ThemeToggle.astro';
+import { THEME_COLOR } from '../lib/theme-color';
+import { href } from '../lib/url';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** Path of the current section, to mark it in the navigation ("/bots/"). */
+  section?: string;
+}
+
+const {
+  title,
+  description = 'Find bots for your Zaun community. Every listing shows what a bot can read and reach, and where it came from.',
+  section,
+} = Astro.props;
+const fullTitle = title === 'Zaun Bots' ? title : `${title} · Zaun Bots`;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+
+const NAV = [
+  { path: '/bots/', label: 'Browse' },
+  { path: '/publish/', label: 'Publish' },
+  { path: '/trust/', label: 'Trust' },
+];
+const repo = 'https://github.com/zaunchat/zaun-registry';
+---
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content={THEME_COLOR.light} data-scheme="light" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content={THEME_COLOR.dark} data-scheme="dark" />
+    <script is:inline>
+      try {
+        var s = localStorage.getItem('zaun-color-scheme');
+        if (s === 'light' || s === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+          document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+            m.media = m.dataset.scheme === s ? 'all' : 'not all';
+          });
+        }
+      } catch (e) {}
+      document.documentElement.classList.add('js');
+    </script>
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href={href('/favicon.svg')} type="image/svg+xml" />
+    <link rel="preload" href={displayFont} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={textFont} as="font" type="font/woff2" crossorigin />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="site-header__inner wrap">
+        <Logo />
+        <nav class="site-nav" aria-label="Main">
+          <ul class="site-nav__list" role="list">
+            {
+              NAV.map((n) => (
+                <li>
+                  <a
+                    class="site-nav__link"
+                    href={href(n.path)}
+                    aria-current={section === n.path ? 'page' : undefined}
+                  >
+                    {n.label}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </nav>
+        <div class="site-header__tools">
+          <slot name="search"><SearchTrigger /></slot>
+          <ThemeToggle />
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="site-main" tabindex="-1">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <hr class="rail" />
+      <div class="site-footer__inner wrap">
+        <div class="site-footer__privacy">
+          <p class="site-footer__statement">
+            This site keeps no record of you. No analytics, no cookies, nothing loaded from anyone
+            else. Search runs in your browser.
+          </p>
+          <p class="site-footer__statement muted">
+            Installing happens in your own host, which checks every file again before it runs, with
+            only the permissions you approve.
+          </p>
+        </div>
+        <nav class="site-footer__nav" aria-label="Footer">
+          <ul role="list">
+            <li><a href={href('/trust/')}>What the marks mean</a></li>
+            <li><a href={href('/registries/')}>Add a registry</a></li>
+            <li><a href={href('/verify/')}>Check a file</a></li>
+            <li><a href={href('/advisories/')}>Advisories</a></li>
+          </ul>
+          <ul role="list">
+            <li><a href={href('/publish/')}>Publish a bot</a></li>
+            <li><a class="link-external" href={`${repo}/blob/main/spec/registry-spec.md`}>Registry specification</a></li>
+            <li><a class="link-external" href={repo}>Source code</a></li>
+            <li><a href={href('/brand/')}>Design system</a></li>
+          </ul>
+        </nav>
+        <p class="site-footer__fine tiny faint">
+          Zaun is German for fence. Site code AGPL-3.0, specification CC BY 4.0.
+        </p>
+      </div>
+    </footer>
+    <script>
+      import '../scripts/ui';
+    </script>
+  </body>
+</html>

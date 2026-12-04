@@ -1,0 +1,459 @@
+---
+// /bots/: browse and filter every bot the site verified. Server-rendered and usable without
+// JavaScript (the first rows, A to Z, and links to browse by category and publisher). With
+// JavaScript the same page searches and filters in place: facets, intent chips, sort, and the
+// state in the query string, so a link reproduces what you see.
+import EmptyNote from '../../components/discovery/EmptyNote.astro';
+import { REGISTRY_DEFINITION } from '../../components/discovery/lists';
+import Icon from '../../components/Icon.astro';
+import BotRow from '../../components/ui/BotRow.astro';
+import Button from '../../components/ui/Button.astro';
+import Disclosure from '../../components/ui/Disclosure.astro';
+import ReachSummary from '../../components/ui/ReachSummary.astro';
+import Base from '../../layouts/Base.astro';
+import '../../components/search/search.css';
+import { bots, categories, categoryLabel, publishers, registries } from '../../lib/data';
+import {
+  CAP_LABEL,
+  NAMESPACE_LABEL,
+  PROVENANCE_LABEL,
+  RECENT_DAYS,
+  SIZE_LABEL,
+  SOURCE_LABEL,
+  permLabel,
+  matches,
+  type Filter,
+} from '../../lib/search/filters';
+import { CAPABILITY_ORDER, CATEGORY_ORDER, worldVersion, type SourceOrigin } from '../../lib/search/model';
+import { siteEngine } from '../../lib/search/site';
+import type { BotSummary } from '../../lib/types';
+import { href } from '../../lib/url';
+
+const PAGE = 50;
+const engine = siteEngine();
+const docs = engine.docs;
+const rows = bots();
+const total = docs.length;
+const byName = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+const first = [...rows].sort((a, b) => byName.compare(a.name, b.name) || (a.appId < b.appId ? -1 : 1)).slice(0, PAGE);
+const regCount = new Set(rows.map((b) => b.registry.id)).size;
+const ctx = { now: Date.now(), topicRows: engine.topicRows };
+const count = (f: Filter): number => docs.filter((d) => matches(d, [f], ctx)).length;
+const fmt = (n: number): string => n.toLocaleString('en');
+
+type Option = { value: string; label: string; count: number };
+const opts = (key: Filter['key'], list: { value: string; label: string }[]): Option[] =>
+  list.map((o) => ({ ...o, count: count({ key, value: o.value }) }));
+
+const sources: Option[] = opts(
+  'source',
+  (['official', 'community', 'third_party'] as SourceOrigin[])
+    .filter((o) => docs.some((d) => d.origin === o))
+    .map((o) => ({ value: o, label: SOURCE_LABEL[o] })),
+);
+const cats = opts(
+  'cat',
+  CATEGORY_ORDER.filter((c) => docs.some((d) => d.categories.includes(c))).map((c) => ({ value: c, label: categoryLabel(c) })),
+);
+const caps = opts(
+  'cap',
+  CAPABILITY_ORDER.filter((c) => docs.some((d) => d.capabilities.includes(c))).map((c) => ({ value: c, label: CAP_LABEL[c] })),
+);
+const perms = opts(
+  'perm',
+  [...engine.ix.perm].sort((a, b) => permLabel(a).localeCompare(permLabel(b))).map((p) => ({ value: p, label: permLabel(p) })),
+);
+const worlds = [...new Set(docs.map((d) => worldVersion(d.world)).filter((w) => w !== null).map((w) => `${w[0]}.${w[1]}`))].sort(
+  (a, b) => byName.compare(a, b),
+);
+const licences = [
+  ...new Set(docs.flatMap((d) => d.license.split(/[\s()]+/).filter((t) => t && !/^(OR|AND|WITH)$/i.test(t)))),
+].sort((a, b) => byName.compare(a, b));
+const pubs = [...engine.ix.pub].sort((a, b) => byName.compare(a[0], b[0]));
+const pubCount = (slug: string): number => docs.filter((d) => d.publisher.slug === slug).length;
+
+// Without JavaScript: browse by category and publisher, on their own pages.
+const catLinks = categories();
+const pubLinks = [...publishers()].sort((a, b) => b.bots.length - a.bots.length || byName.compare(a.name, b.name)).slice(0, 24);
+
+const sample = (origin: BotSummary['origin']): BotSummary => ({
+  appId: 'sample.bot.template',
+  name: 'Name',
+  summary: 'Summary',
+  publisher: { handle: 'p', name: 'Publisher' },
+  origin,
+  registry: { name: 'Registry', id: 'registryid' },
+  version: '0.0.0',
+  updated: '2026-01-01',
+  icon: href('/favicon.svg'),
+  commands: ['a', 'b', 'c', 'd', 'e'],
+  reach: { network: ['host.example'], readsAll: false },
+});
+const anyRegistries = registries().length > 0;
+---
+<Base
+  title="Browse bots"
+  section="/bots/"
+  description="Search and filter every bot from the registries this site checked: by what it reads and reaches, where it came from, and what it can do."
+>
+  <script is:inline slot="head">
+    if (location.search.length > 1) document.documentElement.setAttribute('data-browse-pending', '');
+  </script>
+  <div class="page" data-browse data-total={total}>
+    <header class="browse__intro">
+      <h1>Browse bots</h1>
+      {
+        total > 0 ? (
+          <p class="lede">
+            {fmt(total)} {total === 1 ? 'bot' : 'bots'} from {regCount} {regCount === 1 ? 'registry' : 'registries'}. Each
+            row says what the bot reads and reaches.
+          </p>
+        ) : null
+      }
+      {
+        total > 0 && (
+          <form class="browse__search browse__js" role="search" action={href('/bots/')} method="get" data-browse-search>
+            <label class="visually-hidden" for="browse-q">Search bots</label>
+            <span class="search-field">
+              <Icon name="search" size={20} />
+              <input
+                id="browse-q"
+                class="search-field__input"
+                name="q"
+                type="search"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                enterkeyhint="search"
+                maxlength="200"
+                placeholder="Try “offline polls” or /ban"
+                aria-describedby="browse-q-hint"
+              />
+            </span>
+            <Button type="submit" variant="secondary">Search</Button>
+          </form>
+        )
+      }
+      {
+        total > 0 && (
+          <p id="browse-q-hint" class="small muted browse__js">
+            Phrases such as “offline”, “with buttons”, “by ⟨publisher⟩” or “works with my host 0.2” become filters
+            you can see and remove.
+          </p>
+        )
+      }
+    </header>
+
+    {
+      total === 0 ? (
+        <EmptyNote
+          title="No bots to show yet"
+          text={`${REGISTRY_DEFINITION} This site checks each catalog against a key it pins, and shows only what passes that check.`}
+        >
+          <p>
+            {anyRegistries
+              ? 'The registries this site reads have no bots that can be installed right now.'
+              : 'No registry catalog has been published for this site yet, so there is nothing to check and nothing to list.'}{' '}
+            When the official or community registry publishes, its bots appear here, each with what it reads and reaches.
+          </p>
+          <p class="cluster cluster--links">
+            <a href={href('/registries/')}>How registries work</a>
+            <a href={href('/publish/')}>Publish a bot</a>
+          </p>
+        </EmptyNote>
+      ) : (
+        <div class="browse">
+          <details class="browse__filters disclosure browse__js" data-browse-filters>
+            <summary class="disclosure__summary">
+              <span class="disclosure__title">Filters</span>
+              <span class="disclosure__hint" data-filter-count />
+            </summary>
+            <form id="browse-facets" action={href('/bots/')} method="get" data-browse-facets>
+              <h2 class="visually-hidden">Filters</h2>
+              {sources.length > 1 && (
+                <fieldset class="facet">
+                  <legend class="facet__legend">Source</legend>
+                  <ul class="facet__options" role="list">
+                    {sources.map((o) => (
+                      <li>
+                        <label class="facet__option">
+                          <input type="checkbox" name="source" value={o.value} />
+                          <span class="facet__label">{o.label}</span>
+                          <span class="facet__count" data-count={`source:${o.value}`}>{fmt(o.count)}</span><span class="visually-hidden"> bots</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                  <p class="facet__hint">
+                    Where it was listed. <a href={href('/trust/')}>What the marks mean</a>
+                  </p>
+                </fieldset>
+              )}
+              <fieldset class="facet">
+                <legend class="facet__legend">Reads and reaches</legend>
+                <ul class="facet__options" role="list">
+                  <li>
+                    <label class="facet__option">
+                      <input type="checkbox" name="net" value="none" />
+                      <span class="facet__label">No internet access</span>
+                      <span class="facet__count" data-count="net:none">{fmt(count({ key: 'net', value: 'none' }))}</span><span class="visually-hidden"> bots</span>
+                    </label>
+                  </li>
+                  <li>
+                    <label class="facet__option">
+                      <input type="checkbox" name="reads" value="none" />
+                      <span class="facet__label">Reads only mentions and commands</span>
+                      <span class="facet__count" data-count="reads:none">{fmt(count({ key: 'reads', value: 'none' }))}</span><span class="visually-hidden"> bots</span>
+                    </label>
+                  </li>
+                </ul>
+              </fieldset>
+              {cats.length > 0 && (
+                <fieldset class="facet">
+                  <legend class="facet__legend">Category</legend>
+                  <ul class="facet__options" role="list">
+                    {cats.map((o) => (
+                      <li>
+                        <label class="facet__option">
+                          <input type="checkbox" name="cat" value={o.value} />
+                          <span class="facet__label">{o.label}</span>
+                          <span class="facet__count" data-count={`cat:${o.value}`}>{fmt(o.count)}</span><span class="visually-hidden"> bots</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </fieldset>
+              )}
+              {caps.length > 0 && (
+                <fieldset class="facet">
+                  <legend class="facet__legend">Can</legend>
+                  <ul class="facet__options" role="list">
+                    {caps.map((o) => (
+                      <li>
+                        <label class="facet__option">
+                          <input type="checkbox" name="cap" value={o.value} />
+                          <span class="facet__label">{o.label}</span>
+                          <span class="facet__count" data-count={`cap:${o.value}`}>{fmt(o.count)}</span><span class="visually-hidden"> bots</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </fieldset>
+              )}
+              <fieldset class="facet">
+                <legend class="facet__legend">Trust signals</legend>
+                <ul class="facet__options" role="list">
+                  <li>
+                    <label class="facet__option">
+                      <input type="checkbox" name="ns" value="1" />
+                      <span class="facet__label">{NAMESPACE_LABEL}</span>
+                      <span class="facet__count" data-count="ns:1">{fmt(count({ key: 'ns', value: '1' }))}</span><span class="visually-hidden"> bots</span>
+                    </label>
+                  </li>
+                  <li>
+                    <label class="facet__option">
+                      <input type="checkbox" name="prov" value="1" />
+                      <span class="facet__label">{PROVENANCE_LABEL}</span>
+                      <span class="facet__count" data-count="prov:1">{fmt(count({ key: 'prov', value: '1' }))}</span><span class="visually-hidden"> bots</span>
+                    </label>
+                  </li>
+                </ul>
+                <p class="facet__hint">Each is one fact, not a safety rating.</p>
+              </fieldset>
+              <fieldset class="facet">
+                <legend class="facet__legend">Preview shows</legend>
+                <ul class="facet__options" role="list">
+                  {[
+                    { value: 'buttons', label: 'Buttons' },
+                    { value: 'form', label: 'A form' },
+                  ].map((o) => (
+                    <li>
+                      <label class="facet__option">
+                        <input type="checkbox" name="ui" value={o.value} />
+                        <span class="facet__label">{o.label}</span>
+                        <span class="facet__count" data-count={`ui:${o.value}`}>{fmt(count({ key: 'ui', value: o.value }))}</span><span class="visually-hidden"> bots</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </fieldset>
+              <fieldset class="facet">
+                <legend class="facet__legend">Command</legend>
+                <label class="visually-hidden" for="browse-cmd">Command name</label>
+                <span class="search-field">
+                  <span class="search-field__prefix" aria-hidden="true">/</span>
+                  <input
+                    id="browse-cmd"
+                    class="search-field__input"
+                    name="cmd"
+                    type="text"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    maxlength="32"
+                    pattern="[a-z0-9][a-z0-9_\-]*"
+                    placeholder="ban"
+                  />
+                </span>
+              </fieldset>
+              {worlds.length > 0 && (
+                <fieldset class="facet">
+                  <legend class="facet__legend">Works with</legend>
+                  <label class="visually-hidden" for="browse-world">Bot world your host runs</label>
+                  <select id="browse-world" class="search-select" name="world">
+                    <option value="">Any host</option>
+                    {worlds.map((w) => (
+                      <option value={w}>Hosts on bot world {w}</option>
+                    ))}
+                  </select>
+                  <p class="facet__hint">Your host lists the bot worlds it runs. Pick the newest.</p>
+                </fieldset>
+              )}
+              <fieldset class="facet">
+                <legend class="facet__legend">Package size</legend>
+                <label class="visually-hidden" for="browse-size">Package size</label>
+                <select id="browse-size" class="search-select" name="size">
+                  <option value="">Any size</option>
+                  {Object.entries(SIZE_LABEL).map(([v, l]) => (
+                    <option value={v}>{l}</option>
+                  ))}
+                </select>
+              </fieldset>
+              <fieldset class="facet">
+                <legend class="facet__legend">Updated</legend>
+                <label class="visually-hidden" for="browse-recent">Updated within</label>
+                <select id="browse-recent" class="search-select" name="recent">
+                  <option value="">Any time</option>
+                  {RECENT_DAYS.map((d) => (
+                    <option value={d}>In the last {d} days</option>
+                  ))}
+                </select>
+              </fieldset>
+              {pubs.length > 1 && (
+                <fieldset class="facet">
+                  <legend class="facet__legend">Publisher</legend>
+                  <label class="visually-hidden" for="browse-pub">Publisher</label>
+                  <select id="browse-pub" class="search-select" name="pub">
+                    <option value="">Any publisher</option>
+                    {pubs.map(([name, slug]) => (
+                      <option value={slug}>
+                        {name} ({fmt(pubCount(slug))})
+                      </option>
+                    ))}
+                  </select>
+                </fieldset>
+              )}
+              {licences.length > 1 && (
+                <fieldset class="facet">
+                  <legend class="facet__legend">Licence</legend>
+                  <label class="visually-hidden" for="browse-lic">Licence</label>
+                  <select id="browse-lic" class="search-select" name="lic">
+                    <option value="">Any licence</option>
+                    {licences.map((l) => (
+                      <option value={l}>{l}</option>
+                    ))}
+                  </select>
+                </fieldset>
+              )}
+              {perms.length > 0 && (
+                <fieldset class="facet">
+                  <legend class="facet__legend">Permissions</legend>
+                  <Disclosure summary="Asks for" hint={`${perms.length} kinds`}>
+                    <ul class="facet__options" role="list">
+                      {perms.map((o) => (
+                        <li>
+                          <label class="facet__option">
+                            <input type="checkbox" name="perm" value={o.value} />
+                            <span class="facet__label">{o.label}</span>
+                            <span class="facet__count" data-count={`perm:${o.value}`}>{fmt(o.count)}</span><span class="visually-hidden"> bots</span>
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  </Disclosure>
+                </fieldset>
+              )}
+            </form>
+          </details>
+
+          <section class="browse__results" aria-labelledby="results-h">
+            <h2 id="results-h" class="visually-hidden">Bots</h2>
+            <div class="browse__bar">
+              <p class="browse__count" data-browse-count>
+                {total <= PAGE ? `${fmt(total)} ${total === 1 ? 'bot' : 'bots'}, A to Z` : `The first ${PAGE} of ${fmt(total)} bots, A to Z`}
+              </p>
+              <label class="browse__sort browse__js">
+                <span>Sort by</span>
+                <select class="search-select" name="sort" form="browse-facets" data-browse-sort>
+                  <option value="relevance" data-sort-relevance>Best match (A to Z)</option>
+                  <option value="name">Name</option>
+                  <option value="updated">Recently updated</option>
+                  <option value="size">Smallest package</option>
+                </select>
+              </label>
+            </div>
+            <div class="browse__chips browse__js" data-browse-chips hidden>
+              <p class="visually-hidden" id="browse-chips-label">Active filters:</p>
+              <ul class="browse__chip-list" role="list" aria-labelledby="browse-chips-label" />
+              <button type="button" class="btn btn--quiet btn--s" data-browse-clear>Clear all</button>
+            </div>
+            <p class="visually-hidden" role="status" data-browse-status />
+            <ol class="bot-list" role="list" data-browse-list>
+              {first.map((b) => <BotRow bot={b} />)}
+            </ol>
+            <p class="browse__empty browse__js" data-browse-empty hidden />
+            <div class="browse__more browse__js" data-browse-more-box hidden>
+              <Button variant="secondary" data-browse-more>Show more bots</Button>
+            </div>
+
+            <nav class="browse__nojs stack" aria-labelledby="nojs-h">
+              <h2 id="nojs-h" class="h3">Browse by category or publisher</h2>
+              <p class="small muted">
+                {total > PAGE ? `This page lists the first ${PAGE} bots by name. ` : ''}Search and filters need JavaScript. These
+                pages list every bot in one category or from one publisher.
+              </p>
+              {catLinks.length > 0 && (
+                <>
+                  <h3 class="facet__legend">Categories</h3>
+                  <ul class="browse__nojs-links" role="list">
+                    {catLinks.map((c) => (
+                      <li>
+                        <a href={href(`/categories/${c.slug}/`)}>
+                          {categoryLabel(c.slug)} ({fmt(c.bots.length)})
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {pubLinks.length > 0 && (
+                <>
+                  <h3 class="facet__legend">Publishers</h3>
+                  <ul class="browse__nojs-links" role="list">
+                    {pubLinks.map((p) => (
+                      <li>
+                        <a href={href(`/publishers/${p.slug}/`)}>
+                          {p.name} ({fmt(p.bots.length)})
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </nav>
+          </section>
+        </div>
+      )
+    }
+
+    <template id="tpl-row-official"><BotRow bot={sample('official')} /></template>
+    <template id="tpl-row-community"><BotRow bot={sample('community')} /></template>
+    <template id="tpl-row-third_party"><BotRow bot={sample('third_party')} /></template>
+    <template id="tpl-reads-all"><ReachSummary reach={{ network: [], readsAll: true }} /></template>
+    <template id="tpl-reads-mentions"><ReachSummary reach={{ network: [], readsAll: false }} /></template>
+  </div>
+</Base>
+
+<script>
+  import '../../scripts/search/browse';
+</script>

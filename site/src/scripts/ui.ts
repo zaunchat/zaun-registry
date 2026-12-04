@@ -74,6 +74,8 @@ function selectTab(tab: HTMLElement, focus: boolean): void {
     if (panel) panel.toggleAttribute('data-inactive', !on);
   }
   if (focus) tab.focus();
+  // Only the tablist scrolls (container: 'nearest'), so a clipped tab comes into view.
+  tab.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' } as ScrollIntoViewOptions);
 }
 
 document.addEventListener('keydown', (e) => {

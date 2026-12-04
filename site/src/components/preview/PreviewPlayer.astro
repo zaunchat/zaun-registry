@@ -1,0 +1,129 @@
+---
+// A publisher's scripted preview, drawn at build time as a full transcript inside the preview
+// frame (always labelled "Preview: scripted by the publisher, not the running bot"). Without
+// JavaScript the whole transcript shows, a replaced message labelled as updated. The player
+// script (src/scripts/preview.ts) then steps through it: Next, Back, Restart, one polite
+// announcement per step. The script marks the player active itself, so if it never loads the
+// transcript stays readable.
+// Class contract: .pv[data-preview] > figure.chat-frame (> ol.pv-steps > li.pv-step[data-pv-step])
+import '../../styles/preview.css';
+import Avatar from '../ui/Avatar.astro';
+import BotIcon from '../ui/BotIcon.astro';
+import ChatPreviewFrame from '../ui/ChatPreviewFrame.astro';
+import Component from './Component.astro';
+import Embed from './Embed.astro';
+import { renderRestricted } from '../../lib/markdown';
+import type { BotDetail, Preview } from '../../lib/types';
+import { stepViews } from './model';
+
+interface Props {
+  detail: BotDetail;
+  preview: Preview;
+  /** Unique on the page. */
+  id: string;
+}
+const { detail, preview, id } = Astro.props;
+const bot = detail.summary;
+const views = stepViews(preview.steps, bot.name);
+const md = (s: string) => renderRestricted(s, { breaks: true });
+---
+<div class="pv" data-preview id={id}>
+  <ChatPreviewFrame channel="general" title={preview.title}>
+    <ol class="pv-steps" role="list" aria-label={`Transcript: ${preview.title}`}>
+      {views.map((v) => (
+        <li
+          class="pv-step"
+          data-pv-step
+          data-kind={v.step.kind}
+          data-hides={v.hides}
+          data-say={v.say}
+        >
+          {v.step.kind === 'invoke' && (
+            <div class="chat-msg">
+              <Avatar name="You" icon="person" size="m" />
+              <div>
+                <p class="chat-msg__head"><span class="chat-msg__name">You</span></p>
+                <p class="chat-msg__invoke">
+                  used <code class="cmd">/{v.step.command}</code>
+                  {(v.step.options ?? []).map((o) => (
+                    <span class="pv-opt"><span class="pv-opt__name">{o.name}</span> {o.value}</span>
+                  ))}
+                </p>
+              </div>
+            </div>
+          )}
+          {v.step.kind === 'user_message' && (
+            <div class="chat-msg">
+              <Avatar name="You" icon="person" size="m" />
+              <div>
+                <p class="chat-msg__head"><span class="chat-msg__name">You</span></p>
+                <div class="pv-md" set:html={md(v.step.content)} />
+              </div>
+            </div>
+          )}
+          {v.step.kind === 'bot_message' && (
+            <div class="chat-msg" data-ephemeral={(v.step.message.flags ?? 0) & 64 ? '' : undefined}>
+              <BotIcon name={bot.name} appId={bot.appId} src={bot.icon} size="s" />
+              <div class="pv-msg">
+                <p class="chat-msg__head">
+                  <span class="chat-msg__name">{bot.name}</span><span class="chat-msg__badge">Bot</span>
+                  {v.replaces !== undefined && <span class="chat-msg__invoke">updated its message</span>}
+                </p>
+                {v.step.message.content && <div class="pv-md" set:html={md(v.step.message.content)} />}
+                {(v.step.message.embeds ?? []).map((e) => <Embed e={e} detail={detail} />)}
+                {(v.step.message.components ?? []).length > 0 && (
+                  <div class="pv-components">
+                    {(v.step.message.components ?? []).map((c) => <Component c={c} detail={detail} />)}
+                  </div>
+                )}
+                {(v.step.message.flags ?? 0) & 64 ? <p class="pv-note">Only you can see this.</p> : null}
+              </div>
+            </div>
+          )}
+          {(v.step.kind === 'click' || v.step.kind === 'select') && (
+            <p class="pv-action">
+              <span class="pv-action__who">You</span> {v.step.kind === 'click' ? 'click' : 'choose'}
+              {(v.picked ?? []).map((p) => <span class="chat-btn">{p}</span>)}
+            </p>
+          )}
+          {v.step.kind === 'modal' && (
+            <div class="pv-modal" role="group" aria-label={`Form from ${bot.name}: ${v.step.modal.title}`}>
+              <p class="pv-modal__from">{bot.name} opens a form</p>
+              <p class="pv-modal__title">{v.step.modal.title}</p>
+              <div class="pv-modal__fields">
+                {v.step.modal.components.map((c) => <Component c={c} detail={detail} />)}
+              </div>
+              <p class="pv-modal__actions" aria-hidden="true">
+                <span class="chat-btn">Cancel</span><span class="chat-btn" data-style="1">Submit</span>
+              </p>
+            </div>
+          )}
+          {v.step.kind === 'submit' && (
+            <div class="pv-action">
+              <p><span class="pv-action__who">You</span> send the form</p>
+              {(v.submitted ?? []).length > 0 && (
+                <dl class="pv-sent">
+                  {(v.submitted ?? []).map((s) => (
+                    <div><dt>{s.label}</dt><dd>{s.value}</dd></div>
+                  ))}
+                </dl>
+              )}
+            </div>
+          )}
+        </li>
+      ))}
+    </ol>
+    <Fragment slot="controls">
+      <span class="pv-controls" data-pv-controls hidden>
+        <button type="button" class="btn btn--quiet btn--s" data-pv="back"><span class="btn__label">Back</span></button>
+        <button type="button" class="btn btn--secondary btn--s" data-pv="next"><span class="btn__label">Next step</span></button>
+        <button type="button" class="btn btn--quiet btn--s" data-pv="restart"><span class="btn__label">Restart</span></button>
+        <span class="pv-count" aria-hidden="true" data-pv-count></span>
+      </span>
+      <span class="visually-hidden" role="status" data-pv-status></span>
+    </Fragment>
+  </ChatPreviewFrame>
+</div>
+<script>
+  import '../../scripts/preview';
+</script>

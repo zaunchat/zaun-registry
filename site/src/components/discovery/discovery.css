@@ -1,0 +1,528 @@
+/*
+ * Discovery pages: home, categories, collections, publishers, registries, trust, advisories,
+ * publish, 404. Page structure only; every listing, badge, trust row and control is a design
+ * system primitive (components.css). Tokens only: no raw colours.
+ */
+
+/* ---------- Page intro ---------- */
+.page-intro {
+  display: grid;
+  gap: var(--space-m);
+  justify-items: start;
+  padding-block-end: var(--space-xl);
+
+  & > h1 {
+    max-inline-size: 22ch;
+  }
+}
+
+/* ---------- Sections: a rail with posts opens each major section ---------- */
+.disc-section {
+  margin-block-start: var(--space-3xl);
+}
+
+.disc-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-l);
+  padding-block: var(--space-l) var(--space-m);
+}
+
+.disc-section__intro {
+  max-inline-size: var(--measure);
+  margin-block-end: var(--space-l);
+  color: var(--color-text-muted);
+}
+
+/* A spotlight with nothing in its preview column takes the full width. */
+.spotlight:not(:has(.spotlight__preview > *)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---------- Empty states ---------- */
+.empty-note {
+  display: grid;
+  gap: var(--space-s);
+  justify-items: start;
+  max-inline-size: var(--measure);
+  padding-block: var(--space-l);
+  border-block: var(--border) solid var(--color-line);
+}
+
+.empty-note__title {
+  font-size: var(--step-1);
+  font-weight: 700;
+}
+
+/* How registries work: three steps, each standing on a numbered post cap. */
+.how-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-l) var(--space-xl);
+  padding: 0;
+  list-style: none;
+  counter-reset: how;
+
+  & > li {
+    position: relative;
+    display: grid;
+    gap: var(--space-xs);
+    align-content: start;
+    padding-inline-start: var(--space-m);
+    counter-increment: how;
+  }
+}
+
+.how-steps__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  font-weight: 700;
+
+  &::before {
+    content: counter(how);
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    inline-size: 1.75rem;
+    block-size: 1.75rem;
+    font-variant-numeric: tabular-nums;
+    border: var(--border-strong) solid var(--color-text);
+    border-radius: var(--radius-xs);
+  }
+}
+
+/* ---------- Topic rows (categories) ---------- */
+.topic-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  column-gap: var(--space-xl);
+  padding: 0;
+  list-style: none;
+  border-block-start: var(--border) solid var(--color-line);
+}
+
+.topic {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2xs) var(--space-m);
+  align-items: baseline;
+  padding-block: var(--space-m);
+  border-block-end: var(--border) solid var(--color-line);
+}
+
+.topic__name {
+  font-size: var(--step-2);
+}
+
+.topic__link {
+  color: inherit;
+  text-decoration-line: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  &:hover {
+    text-decoration-line: underline;
+    text-decoration-thickness: 2px;
+  }
+}
+
+.topic:has(.topic__link:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+
+  & .topic__link:focus-visible {
+    outline: none;
+  }
+}
+
+.topic__blurb {
+  grid-column: 1;
+  color: var(--color-text-muted);
+}
+
+.topic__count {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--color-text-muted);
+  font-size: var(--step--1);
+}
+
+.topic[data-empty] .topic__name {
+  color: var(--color-text-muted);
+}
+
+/* ---------- Collections ---------- */
+.collection-list {
+  padding: 0;
+  list-style: none;
+  border-block-start: var(--border) solid var(--color-line);
+}
+
+.collection {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: var(--space-m) var(--space-2xl);
+  padding-block: var(--space-l);
+  border-block-end: var(--border) solid var(--color-line);
+}
+
+.collection__text {
+  display: grid;
+  gap: var(--space-xs);
+  justify-items: start;
+  align-content: start;
+}
+
+.collection__title {
+  font-size: var(--step-3);
+}
+
+.collection__desc {
+  color: var(--color-text-muted);
+}
+
+@media (width < 50rem) {
+  .collection {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Facts: label, value, state (publisher identity, registries) ---------- */
+.facts {
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr);
+  gap: 0;
+  max-inline-size: 60rem;
+  border-block-start: var(--border) solid var(--color-line);
+
+  & > dt,
+  & > dd {
+    padding-block: var(--space-s);
+    border-block-end: var(--border) solid var(--color-line);
+  }
+  & > dt {
+    padding-inline-end: var(--space-l);
+    color: var(--color-text-muted);
+  }
+  & > dd {
+    min-inline-size: 0;
+  }
+}
+
+@media (width < 36rem) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+
+    & > dt {
+      padding-block-end: 0;
+      border-block-end: 0;
+      font-size: var(--step--1);
+    }
+    & > dd {
+      padding-block-start: var(--space-2xs);
+    }
+  }
+}
+
+/* A list of checked facts, each with its state in words. Absent is muted, never red. */
+.check-list {
+  display: grid;
+  padding: 0;
+  list-style: none;
+  border-block-start: var(--border) solid var(--color-line);
+}
+
+.check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2xs) var(--space-m);
+  align-items: baseline;
+  padding-block: var(--space-s);
+  border-block-end: var(--border) solid var(--color-line);
+}
+
+.check__title {
+  font-weight: 650;
+}
+
+.check__note {
+  grid-column: 1;
+  font-size: var(--step--1);
+  color: var(--color-text-muted);
+}
+
+.check__state {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: var(--step--1);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.check[data-state='absent'] {
+  & .check__title,
+  & .check__state {
+    font-weight: var(--weight-text);
+    color: var(--color-text-muted);
+  }
+}
+
+/* Tables of keys and pinned registries. */
+.data-table {
+  inline-size: 100%;
+  font-size: var(--step--1);
+
+  & th,
+  & td {
+    padding: var(--space-xs) var(--space-s) var(--space-xs) 0;
+    text-align: start;
+    vertical-align: top;
+    border-block-end: var(--border) solid var(--color-line);
+  }
+  & tbody th {
+    font-weight: var(--weight-text);
+  }
+  & thead th {
+    color: var(--color-text-muted);
+    font-weight: 650;
+    border-block-end-color: var(--color-line-strong);
+  }
+}
+
+.table-scroll {
+  overflow-x: auto;
+  max-inline-size: 100%;
+}
+
+/* ---------- Two columns: main text and a side column ---------- */
+.split-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+  gap: var(--space-2xl);
+  align-items: start;
+}
+
+@media (width < 56rem) {
+  .split-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Entries with anchors (trust signals, advisories) ---------- */
+.entry-list {
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  display: grid;
+  gap: var(--space-s);
+  padding-block: var(--space-xl);
+  border-block-end: var(--border) solid var(--color-line);
+  scroll-margin-block-start: calc(var(--header-offset) + var(--space-m));
+
+  &:target {
+    box-shadow: inset 4px 0 0 0 var(--color-sulphur);
+    padding-inline-start: var(--space-m);
+  }
+}
+
+.entry > p,
+.entry > .stack {
+  max-inline-size: 60rem;
+}
+
+.entry__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-m);
+}
+
+.entry__title {
+  font-size: var(--step-3);
+}
+
+.entry__mark {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border: var(--border-strong) solid var(--color-text);
+  border-radius: var(--radius-xs);
+}
+
+.entry__label {
+  font-weight: 650;
+}
+
+.entry .facts {
+  margin-block-start: var(--space-xs);
+}
+
+/* ---------- Advisories (here, on bot pages and on publisher pages) ---------- */
+.advisory {
+  scroll-margin-block-start: calc(var(--header-offset) + var(--space-m));
+}
+
+.advisory__title {
+  font-size: var(--step-1);
+}
+
+.advisory__body {
+  --stack-space: var(--space-xs);
+  min-inline-size: 0;
+}
+
+.advisory__details {
+  max-inline-size: var(--measure);
+  overflow-wrap: anywhere;
+
+  & > * + * {
+    margin-block-start: 0.6em;
+  }
+}
+
+/* ---------- Numbered steps (publish, add a registry) ---------- */
+.step-list {
+  display: grid;
+  gap: var(--space-l);
+  max-inline-size: calc(var(--measure) + 3.5rem);
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+
+  & > li {
+    display: grid;
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    gap: var(--space-xs) var(--space-m);
+    counter-increment: step;
+
+    &::before {
+      content: counter(step);
+      grid-row: 1 / span 9;
+      display: grid;
+      place-items: center;
+      inline-size: 2.25rem;
+      block-size: 2.25rem;
+      font-family: var(--font-display);
+      font-weight: 760;
+      font-variant-numeric: tabular-nums;
+      border: var(--border-strong) solid var(--color-text);
+      border-radius: var(--radius-xs);
+    }
+    & > * {
+      grid-column: 2;
+      min-inline-size: 0;
+    }
+    /* Inside a step, blocks sit a little apart, and a copy field gets room for its label. */
+    & > * + * {
+      margin-block-start: var(--space-2xs);
+    }
+    & > .copyfield {
+      margin-block-start: var(--space-s);
+    }
+  }
+}
+
+/* A copy field that follows prose is a separate thing to read. */
+:is(p, .stack, ul, ol) + .copyfield {
+  margin-block-start: var(--space-m);
+}
+
+.step__title {
+  font-size: var(--step-2);
+  align-self: center;
+}
+
+/* ---------- Home ---------- */
+.home-hero {
+  display: grid;
+  gap: var(--space-l);
+  padding-block: var(--space-xl) var(--space-l);
+
+  & .display {
+    max-inline-size: 14em;
+  }
+  & .lede {
+    max-inline-size: var(--measure);
+  }
+}
+
+.home-cta {
+  display: grid;
+  gap: var(--space-m);
+  justify-items: start;
+  max-inline-size: var(--measure);
+}
+
+/* ---------- Not found ---------- */
+.not-found {
+  display: grid;
+  gap: var(--space-l);
+  justify-items: start;
+  padding-block: var(--space-2xl);
+}
+
+@media (forced-colors: active) {
+  .how-steps__title::before,
+  .step-list > li::before,
+  .entry__mark {
+    border-color: CanvasText;
+  }
+  .entry:target {
+    outline: 2px solid Highlight;
+  }
+  .topic:has(.topic__link:focus-visible) {
+    outline-color: Highlight;
+  }
+}
+
+/* Badges and other links in a topic row sit above the row's stretched link. */
+.topic .source-badge,
+.topic a:not(.topic__link) {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- Static pages of a long list ---------- */
+.pager {
+  display: grid;
+  gap: var(--space-2xs);
+  margin-block-start: var(--space-xl);
+}
+
+.pager__list {
+  padding: 0;
+  list-style: none;
+  --cluster-gap: var(--space-s);
+}
+
+/* Each page number is a 2rem target (WCAG 2.5.8). */
+.pager__list :is(a, .pager__current) {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 2rem;
+  min-block-size: 2rem;
+  padding-inline: var(--space-3xs);
+}
+
+.pager__current {
+  font-weight: 700;
+  border-block-end: 3px solid var(--color-text);
+}
+
+/* A group of plain links in a row: a visible gap, so they never read as one link. */
+.cluster.cluster--links {
+  padding: 0;
+  list-style: none;
+  column-gap: var(--space-l);
+  row-gap: var(--space-2xs);
+}

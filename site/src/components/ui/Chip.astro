@@ -21,7 +21,7 @@ const { label, kind, removable = false, mono = false, removeAttrs = {} } = Astro
   <span class="chip__label">{label}</span>
   {
     removable && (
-      <button type="button" class="chip__remove" aria-label={`Remove filter: ${kind ? `${kind} ` : ''}${label}`} {...removeAttrs}>
+      <button type="button" class="chip__remove" aria-label={`Remove filter: ${kind ? `${kind}: ` : ''}${label}`} {...removeAttrs}>
         <Icon name="x" size={14} />
       </button>
     )

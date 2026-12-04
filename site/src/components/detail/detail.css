@@ -1,0 +1,466 @@
+/* =====================================================================================
+ * Bot detail and versions pages (pages/bots/[app_id]/**, components/detail/*)
+ * Rows on hairlines and sections opened by a rail with posts; one panel (install) and one
+ * window (the preview). Tokens only.
+ * ===================================================================================== */
+
+.bd {
+  display: grid;
+  gap: var(--space-2xl);
+  min-inline-size: 0;
+}
+
+/* ---------- Head: identity beside the install panel ---------- */
+.bd-head {
+  display: grid;
+  gap: var(--space-xl);
+  align-items: start;
+
+  @media (width >= 62rem) {
+    grid-template-columns: minmax(0, 1.4fr) minmax(20rem, 1fr);
+    gap: var(--space-2xl);
+  }
+}
+
+.bd-identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-m) var(--space-l);
+  align-items: start;
+
+  @media (width < 36rem) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.bd-identity__text {
+  display: grid;
+  gap: var(--space-s);
+  justify-items: start;
+  min-inline-size: 0;
+}
+
+.bd-identity__name {
+  font-size: var(--step-5);
+  font-stretch: var(--stretch-display);
+  line-height: 0.98;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.bd-identity__by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-s);
+  color: var(--color-text-muted);
+}
+
+.bd-identity__summary {
+  max-inline-size: var(--measure);
+}
+
+.bd-identity__desc {
+  max-inline-size: var(--measure);
+  color: var(--color-text-muted);
+}
+
+.bd-meta {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3xs) var(--space-m);
+  font-size: var(--step--1);
+  color: var(--color-text-muted);
+
+  & strong {
+    color: var(--color-text);
+  }
+}
+
+.bd-appid {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.bd-links {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-m);
+}
+
+.bd-install {
+  display: grid;
+  gap: var(--space-s);
+  padding: var(--space-l);
+  background: var(--color-surface);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-m);
+  min-inline-size: 0;
+
+  @media (width < 36rem) {
+    padding: var(--space-m);
+  }
+}
+
+.bd-install__panel {
+  --stack-space: var(--space-s);
+}
+
+/* Three tabs fit the panel at phone width without scrolling (from 360px; narrower, the
+   list scrolls and the selected tab is scrolled into view). */
+@media (width < 36rem) {
+  .bd-install .tabs__list {
+    gap: 0;
+  }
+  .bd-install .tabs__tab {
+    flex: 1 0 auto;
+    padding-inline: var(--space-xs);
+  }
+}
+
+.bd-break {
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Sections ---------- */
+.bd-section {
+  display: grid;
+  gap: var(--space-m);
+  min-inline-size: 0;
+  scroll-margin-block-start: var(--header-offset);
+}
+
+.bd-section__intro {
+  max-inline-size: var(--measure);
+  color: var(--color-text-muted);
+}
+
+.bd-section > h2 {
+  margin-block-start: var(--space-s);
+}
+
+.bd-split {
+  display: grid;
+  gap: var(--space-2xl);
+  align-items: start;
+  min-inline-size: 0;
+
+  @media (width >= 62rem) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  & > * {
+    display: grid;
+    gap: var(--space-m);
+    align-content: start;
+    min-inline-size: 0;
+  }
+}
+
+.bd-can {
+  max-inline-size: var(--measure);
+}
+
+.bd-can__note {
+  margin-block-start: var(--space-s);
+}
+
+.bd-tag {
+  display: inline-block;
+  margin-inline-start: var(--space-xs);
+  padding: 0 0.45em;
+  font-size: var(--step--2);
+  font-weight: 650;
+  line-height: 1.6;
+  color: var(--color-text);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-xs);
+  vertical-align: 0.1em;
+}
+
+.bd-settings {
+  display: grid;
+  gap: var(--space-xs);
+  margin-block-start: var(--space-l);
+}
+
+.bd-settings__list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-xs);
+}
+
+/* ---------- Commands ---------- */
+.bd-commands {
+  border-block-start: var(--border) solid var(--color-line);
+}
+
+.bd-command {
+  display: grid;
+  grid-template-columns: minmax(7rem, auto) minmax(0, 1fr);
+  gap: var(--space-2xs) var(--space-m);
+  padding-block: var(--space-s);
+  border-block-end: var(--border) solid var(--color-line);
+
+  @media (width < 36rem) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  & dd {
+    margin: 0;
+  }
+}
+
+.bd-command__options {
+  list-style: none;
+  padding: 0;
+  margin-block-start: var(--space-2xs);
+  font-size: var(--step--1);
+
+  & code {
+    font-family: var(--font-mono);
+  }
+}
+
+/* ---------- Screenshots ---------- */
+.bd-shots {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-m);
+}
+
+.bd-shot__link {
+  display: block;
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+
+  & img {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+  }
+}
+
+/* ---------- Trust, resources ---------- */
+.bd-trust__checked {
+  max-inline-size: var(--measure);
+}
+
+.bd-facts-list,
+.bd-tech {
+  border-block-start: var(--border) solid var(--color-line);
+
+  & > div {
+    display: grid;
+    grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr);
+    gap: var(--space-2xs) var(--space-m);
+    padding-block: var(--space-xs);
+    border-block-end: var(--border) solid var(--color-line);
+
+    @media (width < 36rem) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  & dt {
+    color: var(--color-text-muted);
+  }
+  & dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.bd-tech {
+  font-size: var(--step--1);
+
+  & code {
+    font-family: var(--font-mono);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }
+}
+
+.bd-tech__label {
+  margin-block: var(--space-m) var(--space-xs);
+  font-weight: 650;
+}
+
+.bd-tech__json {
+  max-block-size: 28rem;
+  overflow: auto;
+  padding: var(--space-s) var(--space-m);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  background: var(--color-sunk);
+  border-radius: var(--radius-s);
+}
+
+/* ---------- Versions ---------- */
+.bd-versions {
+  list-style: none;
+  padding: 0;
+  border-block-start: var(--border) solid var(--color-line);
+}
+
+.bd-version {
+  display: grid;
+  gap: var(--space-xs);
+  padding-block: var(--space-m);
+  border-block-end: var(--border) solid var(--color-line);
+  scroll-margin-block-start: var(--header-offset);
+}
+
+.bd-version__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2xs) var(--space-s);
+
+  & .bd-tag {
+    margin-inline-start: 0;
+  }
+}
+
+.bd-version__title {
+  font-family: var(--font-mono);
+  font-size: var(--step-1);
+  font-stretch: normal;
+  letter-spacing: 0;
+}
+
+.bd-delta {
+  & ul,
+  &:is(ul) {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    gap: var(--space-3xs);
+    margin-block-start: var(--space-2xs);
+  }
+  & li {
+    padding-inline-start: var(--space-m);
+    position: relative;
+  }
+  & li::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: var(--space-2xs);
+    inset-block-start: 0.6em;
+    inline-size: 0.35em;
+    block-size: 0.35em;
+    background: var(--color-text);
+  }
+}
+
+.bd-md {
+  max-inline-size: var(--measure);
+  overflow-wrap: anywhere;
+
+  & > * + * {
+    margin-block-start: 0.6em;
+  }
+  & :is(ul, ol) {
+    padding-inline-start: 1.25em;
+  }
+}
+
+.bd-changelog {
+  font-size: var(--step--1);
+}
+
+.bd-advisory {
+  --stack-space: var(--space-xs);
+  min-inline-size: 0;
+}
+
+.bd-refs {
+  list-style: none;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- README ----------
+   The publisher's own words, set apart from what this site checked: a bounded region behind
+   a post, on the sunk surface, at reading measure, closed by a muted end line. Deep nesting is
+   indented only a few levels, so a hostile README cannot widen the page. */
+.bd-readme-region {
+  position: relative;
+  max-inline-size: calc(var(--measure) + 2 * var(--space-l));
+  padding: var(--space-l) var(--space-l) var(--space-m);
+  padding-inline-start: calc(var(--space-l) + 4px);
+  background: var(--color-sunk);
+  border-radius: var(--radius-s);
+  min-inline-size: 0;
+}
+
+.bd-readme {
+  overflow-wrap: anywhere;
+  min-inline-size: 0;
+
+  & img {
+    max-inline-size: 100%;
+    block-size: auto;
+    border: var(--border) solid var(--color-line);
+    border-radius: var(--radius-s);
+  }
+  & pre {
+    max-inline-size: 100%;
+  }
+  & .md-dropped {
+    font-style: italic;
+    color: var(--color-text-muted);
+  }
+  & .md-host {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+    color: var(--color-text-muted);
+    unicode-bidi: isolate;
+  }
+  & :is(blockquote, ul, ol) :is(blockquote, ul, ol) :is(blockquote, ul, ol) :is(blockquote, ul, ol) {
+    padding-inline-start: 0;
+    margin-inline-start: 0;
+  }
+  & .md-more {
+    font-style: italic;
+    color: var(--color-text-muted);
+  }
+}
+
+.bd-readme__end {
+  margin-block-start: var(--space-m);
+  padding-block-start: var(--space-s);
+  border-block-start: var(--border) solid var(--color-line);
+}
+
+.md-raw {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+}
+
+/* ---------- Previews ---------- */
+.bd-previews {
+  display: grid;
+  gap: var(--space-xl);
+  min-inline-size: 0;
+}
+
+@media (forced-colors: active) {
+  .bd-install,
+  .bd-shot__link,
+  .bd-tag {
+    border-color: CanvasText;
+  }
+  .bd-delta li::before {
+    background: CanvasText;
+  }
+}

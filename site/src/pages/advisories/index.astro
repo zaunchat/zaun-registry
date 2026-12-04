@@ -1,0 +1,44 @@
+---
+// Every advisory of every registry this site shows, newest first. Each has an anchor that bot
+// and publisher pages link to.
+import AdvisoryEntry from '../../components/discovery/AdvisoryEntry.astro';
+import EmptyNote from '../../components/discovery/EmptyNote.astro';
+import PageIntro from '../../components/discovery/PageIntro.astro';
+import Base from '../../layouts/Base.astro';
+import { advisories, hasData } from '../../lib/data';
+import { href } from '../../lib/url';
+
+const rows = [...advisories()].sort(
+  (a, b) => (b.advisory.updated ?? b.advisory.published).localeCompare(a.advisory.updated ?? a.advisory.published) || a.advisory.id.localeCompare(b.advisory.id),
+);
+const active = rows.filter((r) => !r.advisory.withdrawn);
+const withdrawn = rows.filter((r) => r.advisory.withdrawn);
+---
+<Base title="Advisories" description="Known problems in listed Zaun bots, published by their registries.">
+  <div class="page">
+    <PageIntro
+      title="Advisories"
+      lede="A registry publishes an advisory when it learns of a problem in a bot it lists. Your host shows the ones that cover a version you run. It does not turn the bot off: you decide."
+    />
+    {
+      rows.length === 0 && (
+        <EmptyNote
+          title="No advisories"
+          text={hasData() ? 'None of the registries this site shows has published an advisory.' : 'This site was built without any registry data, so it shows no advisories.'}
+        >
+          <p><a href={href('/trust/#advisories')}>How advisories and yanked releases work</a></p>
+        </EmptyNote>
+      )
+    }
+    {active.length > 0 && <ul class="entry-list" role="list">{active.map((r) => <AdvisoryEntry row={r} />)}</ul>}
+    {
+      withdrawn.length > 0 && (
+        <section class="disc-section" aria-labelledby="withdrawn-h">
+          <h2 id="withdrawn-h">Withdrawn</h2>
+          <p class="muted">Published in error. They stay listed so you can see they were withdrawn.</p>
+          <ul class="entry-list" role="list">{withdrawn.map((r) => <AdvisoryEntry row={r} level={3} />)}</ul>
+        </section>
+      )
+    }
+  </div>
+</Base>

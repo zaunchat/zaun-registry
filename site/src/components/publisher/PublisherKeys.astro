@@ -1,0 +1,47 @@
+---
+// A publisher's signing keys: full key id, when it was added, and its status. A key the
+// registry revoked (it is in the catalog's revoked_keys) says so; releases it signed are
+// treated as yanked.
+import '../discovery/discovery.css';
+import { formatDate } from '../discovery/lists';
+import type { CatalogPublisher, RegistryRow } from '../../lib/types';
+import { href } from '../../lib/url';
+
+interface Props {
+  publisher: CatalogPublisher;
+  registry?: RegistryRow;
+}
+const { publisher, registry } = Astro.props;
+const revoked = new Map((registry?.revokedKeys ?? []).map((k) => [k.id, k]));
+const STATUS = { active: 'Active', retired: 'Retired', revoked: 'Revoked' } as const;
+---
+<p class="small muted">
+  Every release is signed with one of these keys. A key id names a key; it does not say who
+  holds it. <a href={href('/trust/#publisher-signature')}>What “Publisher signature” means</a>
+</p>
+<div class="table-scroll" tabindex="0" role="region" aria-labelledby={`keys-caption-${publisher.handle}`}>
+  <table class="data-table">
+    <caption class="visually-hidden" id={`keys-caption-${publisher.handle}`}>Signing keys of {publisher.publisher.name}</caption>
+    <thead>
+      <tr><th scope="col">Key id</th><th scope="col">Added</th><th scope="col">Status</th></tr>
+    </thead>
+    <tbody>
+      {
+        publisher.publisher.keys.map((k) => {
+          const r = revoked.get(k.id);
+          return (
+            <tr>
+              <th scope="row"><span class="token">{k.id}</span></th>
+              <td class="num"><time datetime={k.added}>{formatDate(k.added)}</time></td>
+              <td>
+                {STATUS[k.status]}
+                {k.revoked && <> on <time datetime={k.revoked}>{formatDate(k.revoked)}</time></>}
+                {r && <><br /><span class="muted">Revoked by the registry; its releases count as yanked.</span></>}
+              </td>
+            </tr>
+          );
+        })
+      }
+    </tbody>
+  </table>
+</div>

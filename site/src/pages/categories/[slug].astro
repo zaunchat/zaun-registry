@@ -1,0 +1,10 @@
+---
+// A category's first page (CategoryPage draws it; later pages are /categories/<slug>/page/<n>/).
+import type { GetStaticPaths } from 'astro';
+import CategoryPage from '../../components/discovery/CategoryPage.astro';
+import { CATEGORIES } from '../../lib/data';
+import type { Category } from '../../lib/types';
+
+export const getStaticPaths = (() => CATEGORIES.map((c) => ({ params: { slug: c.slug } }))) satisfies GetStaticPaths;
+---
+<CategoryPage slug={Astro.params.slug as Category} page={1} />

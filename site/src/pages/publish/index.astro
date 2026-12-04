@@ -1,0 +1,129 @@
+---
+// Publish: the steps from a built bot to a listing, with copyable commands, and the listing.toml
+// builder. The commands are zbot's (zaun-bot docs/publishing.md); the builder's limits are
+// checked here against the generated listing schema, so the build fails if they drift.
+import '../../components/discovery/discovery.css';
+import PageIntro from '../../components/discovery/PageIntro.astro';
+import Section from '../../components/discovery/Section.astro';
+import ListingGenerator from '../../components/publisher/ListingGenerator.astro';
+import CopyField from '../../components/ui/CopyField.astro';
+import Base from '../../layouts/Base.astro';
+import { CATEGORY_SLUGS, LIMITS } from '../../scripts/publish-listing';
+import { href } from '../../lib/url';
+import { UGC_REL } from '../../components/discovery/lists';
+import schema from '../../../../schemas/listing.schema.json';
+
+// The builder mirrors the listing format: fail the build if the schema says otherwise.
+const d = schema.$defs;
+const expect: [string, unknown, unknown][] = [
+  ['summary', [schema.properties.summary.minLength, schema.properties.summary.maxLength], LIMITS.summary],
+  ['categories', [schema.properties.categories.minItems, schema.properties.categories.maxItems], LIMITS.categories],
+  ['tags', schema.properties.tags.maxItems, LIMITS.tagsMax],
+  ['tag', [d.Tag.minLength, d.Tag.maxLength], LIMITS.tag],
+  ['handle', [d.Handle.minLength, d.Handle.maxLength], LIMITS.handle],
+  ['license', [d.Spdx.minLength, d.Spdx.maxLength], LIMITS.license],
+  ['link', d.HttpsUrl.maxLength, LIMITS.linkBytes],
+  ['commands', schema.properties.commands.maxItems, LIMITS.commandsMax],
+  ['command name', [d.CommandName.minLength, d.CommandName.maxLength], LIMITS.commandName],
+  ['command description', [d.DeclaredCommand.properties.description.minLength, d.DeclaredCommand.properties.description.maxLength], LIMITS.commandDescription],
+  ['why text', [schema.properties.why.patternProperties['^([a-z_]+|[A-Z_]+)$'].minLength, schema.properties.why.patternProperties['^([a-z_]+|[A-Z_]+)$'].maxLength], LIMITS.whyText],
+  ['categories list', d.Category.oneOf.map((c) => c.const), CATEGORY_SLUGS],
+];
+for (const [what, fromSchema, ours] of expect) {
+  if (JSON.stringify(fromSchema) !== JSON.stringify(ours)) {
+    throw new Error(`publish: the listing builder's ${what} limit ${JSON.stringify(ours)} differs from schemas/listing.schema.json (${JSON.stringify(fromSchema)}). Update src/scripts/publish-listing.ts.`);
+  }
+}
+
+const guide = 'https://github.com/zaunchat/zaun-bot/blob/main/docs/publishing.md';
+const workflow = 'https://github.com/zaunchat/zaun-bot/blob/main/docs/publishing.md#or-let-github-actions-do-it';
+const community = 'https://github.com/zaunchat/community-bots';
+const catalog = 'https://zaunchat.github.io/official-bots/catalog.json';
+const url = 'https://github.com/alice/zaun-weather/releases/download/v0.1.0/io.github.alice.weather-0.1.0.zbot';
+---
+<Base title="Publish a bot" description="How to publish a Zaun bot: sign it, release it, and submit it to a registry with a pull request." section="/publish/">
+  <div class="page">
+    <PageIntro
+      title="Publish a bot"
+      lede="Sign your bot with your own key, upload it to a GitHub release, and add it to a registry with a pull request. No accounts and no tokens. A maintainer reviews each change before it is listed."
+    >
+      <p class="small muted">
+        The community and official registries are not live yet. The commands below work today;
+        the addresses are where the registries will be. The examples use the GitHub account
+        <span class="token">alice</span> and the repository <span class="token">alice/zaun-weather</span>: use your own.
+      </p>
+      <p class="cluster">
+        <a class="link-external" href={guide} rel={UGC_REL}>The full publishing guide</a>
+        <a href="#listing">Build your listing.toml</a>
+      </p>
+    </PageIntro>
+
+    <Section id="steps" title="From a built bot to a listing" intro="You need a bot that builds, a public GitHub repository with its source, zbot, and the GitHub command-line tool gh.">
+      <ol class="step-list" role="list">
+        <li>
+          <h3 class="step__title">Make your publisher key, once</h3>
+          <p>The key id it prints is your publisher id. Back up the secret key offline: hosts accept updates only when they are signed by the same key, so a lost key means people must reinstall your bots.</p>
+          <CopyField id="cmd-keygen" name="key command" prompt="$" value="zbot keygen" />
+        </li>
+        <li>
+          <h3 class="step__title">Pick your app id</h3>
+          <p>
+            It must sit under a name you hold. Use <span class="token">io.github.‹your login›</span>, like
+            <span class="token">io.github.alice.weather</span>. For a domain you own, serve its
+            <span class="token">/.well-known/zaun-publisher.txt</span> with your key id. Then check the
+            manifest with the rules a host uses.
+          </p>
+          <CopyField id="cmd-check" name="check command" prompt="$" value="zbot check" />
+        </li>
+        <li>
+          <h3 class="step__title">Release a version</h3>
+          <p>Push the commit first. <code>zbot release</code> packs and signs the bot, and runs every check a registry runs on the file.</p>
+          <CopyField id="cmd-release" name="release command" prompt="$" wrap value={'zbot build && zbot release --source-repo alice/zaun-weather --source-rev "$(git rev-parse HEAD)" --repo-id "$(gh api repos/alice/zaun-weather --jq .id)"'} />
+        </li>
+        <li>
+          <h3 class="step__title">Upload it to a GitHub release</h3>
+          <p>Tag the released commit and attach both files from <code>dist/</code>. Never replace the file after you submit it. Or let <a class="link-external" href={workflow} rel={UGC_REL}>the release workflow</a> build, sign and attest it for you.</p>
+          <CopyField id="cmd-upload" name="upload command" prompt="$" wrap value={'git tag v0.1.0 && git push origin v0.1.0 && gh release create v0.1.0 dist/io.github.alice.weather-0.1.0.zbot dist/io.github.alice.weather-0.1.0.release.toml --verify-tag --title v0.1.0 --notes "Signed Zaun bot package."'} />
+        </li>
+        <li>
+          <h3 class="step__title">Write your listing</h3>
+          <p>The listing is how your bot is presented: its summary, categories, licence, links, commands and why it asks for each permission. <a href="#listing">Build it below</a> and save it as <code>bots/‹app id›/listing.toml</code> in your fork. <code>zbot submit</code> keeps a listing that is already there, and writes a starter when there is none.</p>
+        </li>
+        <li>
+          <h3 class="step__title">Submit it to your fork</h3>
+          <p>Fork <a class="link-external" href={community} rel={UGC_REL}>community-bots</a> and clone it. Download the official catalog next to your fork, so <code>zbot submit</code> can check your app id is not taken. The first time, add your GitHub login and numeric account id (<code>gh api users/alice --jq .id</code>).</p>
+          <CopyField id="cmd-catalog" name="catalog download command" prompt="$" wrap value={`curl -fsSL -o ../catalog.json ${catalog} && curl -fsSL -o ../catalog.json.sig ${catalog}.sig`} />
+          <CopyField id="cmd-submit" name="submit command" prompt="$" wrap value={`zbot submit --registry . --package ../zaun-weather/dist/io.github.alice.weather-0.1.0.zbot --url ${url} --publisher alice --github-login alice --github-id 583231`} />
+          <p class="small muted">It refuses until every line marked <code>TODO(zbot)</code> is filled in, then checks the whole registry, like CI. Run it again after each fix.</p>
+        </li>
+        <li>
+          <h3 class="step__title">Open the pull requests</h3>
+          <p>A key cannot sign a release in the pull request that adds it. So a new publisher opens two: first the publisher file alone, then, after it merges, the bot. <code>zbot submit</code> prints the exact Git commands.</p>
+          <CopyField id="cmd-pr1" name="first pull request commands" prompt="$" wrap value={'git switch -c publisher-alice && git add publishers/alice.toml && git commit -m "Add publisher alice" && git push -u origin publisher-alice && gh pr create --fill'} />
+          <CopyField id="cmd-pr2" name="second pull request commands" prompt="$" wrap value={'git switch -c io.github.alice.weather-0.1.0 && git add bots/io.github.alice.weather && git commit -m "io.github.alice.weather 0.1.0" && git push -u origin io.github.alice.weather-0.1.0 && gh pr create --fill'} />
+        </li>
+        <li>
+          <h3 class="step__title">Review, then it is listed</h3>
+          <p>
+            The registry check downloads your package and checks it again, then posts what the
+            release asks for. A maintainer reviews and approves it. After the merge the registry
+            keeps its own copy of the file and signs a new catalog, and this site lists your bot.
+            <a href={href('/trust/#review')}>What review checks, and what it does not</a>
+          </p>
+        </li>
+      </ol>
+    </Section>
+
+    <Section id="listing" title="Build your listing.toml" intro="Fill in the form; the file updates as you type. It is checked by the same rules a registry uses, in your browser. Nothing you type leaves this page.">
+      <h3 class="visually-hidden" id="generator-h">Listing builder</h3>
+      <ListingGenerator />
+    </Section>
+
+    <Section id="updates" title="Updates">
+      <div class="prose">
+        <p>A new version goes through the same steps, with a new release row: release, upload, <code>zbot submit</code> with only <code>--registry</code>, <code>--package</code>, <code>--url</code> and <code>--publisher</code>, and one pull request. Download the official catalog again when it is older than about a month.</p>
+        <p>Reviewers look hardest at what a version adds: new permissions, capabilities and internet hosts. Say why in your listing’s reasons and your changelog.</p>
+      </div>
+    </Section>
+  </div>
+</Base>

@@ -21,12 +21,14 @@ interface Props {
 }
 const { id, value, label, name, prompt, wrap = false } = Astro.props;
 const what = (label ?? name ?? 'value').toLowerCase();
+// A command's flags ("--registry") never split across lines; the copied text is unchanged.
+const parts = value.split(/( +)/);
 ---
 <div class:list={['copyfield', { 'copyfield--wrap': wrap }]}>
   {label && <span class="copyfield__label" id={`${id}-label`}>{label}</span>}
   <div class="copyfield__row">
     {prompt && <span class="copyfield__prompt" aria-hidden="true">{prompt}</span>}
-    <code class="copyfield__code" id={id}>{value}</code>
+    <code class="copyfield__code" id={id}>{parts.map((p) => (/^--?[A-Za-z]/.test(p) ? <span class="copyfield__flag">{p}</span> : p))}</code>
     <span class="copy">
       <button type="button" class="copy__btn" data-copy={id} aria-label={`Copy ${what}`}>
         <Icon name="copy" size={18} class="copy__icon-copy" />

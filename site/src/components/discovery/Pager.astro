@@ -1,0 +1,30 @@
+---
+// Static pages of a long list, so every bot stays reachable without JavaScript and no page
+// grows past the HTML budget. Page 1 is `base`; page n is `base` + "page/n/".
+// Class contract: nav.pager > ol.pager__list > li > a[aria-current?]
+import './discovery.css';
+import { href } from '../../lib/url';
+
+interface Props {
+  /** Page 1's path, with a trailing slash ("/categories/fun/"). */
+  base: string;
+  current: number;
+  total: number;
+  /** What the pages hold, for the landmark's name ("Pages of fun bots"). */
+  label: string;
+}
+const { base, current, total, label } = Astro.props;
+const at = (n: number) => href(n === 1 ? base : `${base}page/${n}/`);
+---
+{total > 1 && (
+  <nav class="pager" aria-label={label}>
+    <p class="small muted">Page {current} of {total}</p>
+    <ol class="pager__list cluster" role="list">
+      {current > 1 && <li><a href={at(current - 1)} rel="prev">Previous</a></li>}
+      {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
+        <li>{n === current ? <span class="pager__current" aria-current="page">{n}</span> : <a href={at(n)}>{n}</a>}</li>
+      ))}
+      {current < total && <li><a href={at(current + 1)} rel="next">Next</a></li>}
+    </ol>
+  </nav>
+)}

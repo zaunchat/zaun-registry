@@ -1,0 +1,86 @@
+---
+// Three ways to install the shown release: the Zaun app, the host's command line, or the file
+// itself. Each says that the host checks the file again (the Integrity signal lives here, as
+// a step of installing, not as a badge). Nothing here is trusted by the app or the host: they
+// look the bot up in the catalog they verify themselves.
+import Icon from '../Icon.astro';
+import Button from '../ui/Button.astro';
+import CopyField from '../ui/CopyField.astro';
+import Tabs from '../ui/Tabs.astro';
+import { httpsHost } from '../../lib/markdown';
+import { bytesText } from '../../lib/perms';
+import { INSTALL_CHECK } from '../../lib/trust';
+import type { BotRow, CatalogRelease, RegistryRow } from '../../lib/types';
+import { href } from '../../lib/url';
+import { appOrigin, hostCommand, hostRegistryName, installPath } from './install';
+
+interface Props {
+  bot: BotRow;
+  release: CatalogRelease;
+  registry?: RegistryRow;
+}
+const { bot, release, registry } = Astro.props;
+const app = appOrigin();
+const path = installPath(bot);
+const reg = hostRegistryName(bot);
+const thirdParty = bot.origin === 'third_party';
+const fileHost = httpsHost(release.url);
+---
+<section class="bd-install" aria-labelledby="install-h">
+  <h2 id="install-h" class="h3">Install {bot.name} {bot.version}</h2>
+  {bot.channel === 'prerelease' && (
+    <p class="small">This is a prerelease: its publisher marks it as not ready for everyone.</p>
+  )}
+  <Tabs id="install" label={`How to install ${bot.name}`} tabs={['Zaun app', 'Host command', 'Download']} selected={app ? 0 : 1}>
+    <div slot="panel-0" class="stack bd-install__panel">
+      {app ? (
+        <>
+          <p>Opens your Zaun app. It checks the registry’s signature itself, then asks which community to add {bot.name} to.</p>
+          <Button variant="primary" icon="download" href={`${app}${path}`} rel="noopener nofollow ugc">Install {bot.name}</Button>
+        </>
+      ) : (
+        <>
+          <p>The Zaun app cannot install bots from this site yet. Use the host command for now. When the app can, this is the address it opens, after your app’s own address:</p>
+          <CopyField id="install-link" label="Install link" value={path} wrap />
+        </>
+      )}
+      <p class="small muted">
+        This link names a bot and the key of the registry that signed it. Your app installs only from registries it already trusts. It takes the file, its digest and its permissions from that registry’s signed catalog, and shows you what the bot asks for first. Anyone can make a link like this. It cannot add a registry or change the file.
+      </p>
+      {thirdParty && (
+        <p class="small">
+          Your app needs this registry first. In its settings, add the catalog {registry?.catalogUrl && <code class="bd-break">{registry.catalogUrl}</code>} and check that its key id is exactly <code class="bd-break">{bot.registry.id}</code>.
+        </p>
+      )}
+      <p class="install-check"><Icon name="file-check" size={18} /><span><strong>File checked at install.</strong> {INSTALL_CHECK}</span></p>
+    </div>
+    <div slot="panel-1" class="stack bd-install__panel">
+      <CopyField id="install-cmd" label="Host command" prompt="$" value={hostCommand(bot)} wrap />
+      <p class="small muted">
+        Replace COMMUNITY_ID with your community’s id. Your host downloads the file, checks it against the signed catalog, and shows what the bot asks for before it installs.
+      </p>
+      {reg && (
+        <p class="small">
+          {thirdParty
+            ? <>Your host’s configuration must list this registry as <code>{reg}</code>, with its catalog address and its key, whose id is exactly <code class="bd-break">{bot.registry.id}</code>.</>
+            : <>This assumes your host lists the community registry as <code>{reg}</code>.</>}
+        </p>
+      )}
+      <p class="install-check"><Icon name="file-check" size={18} /><span><strong>File checked at install.</strong> {INSTALL_CHECK}</span></p>
+    </div>
+    <div slot="panel-2" class="stack bd-install__panel">
+      {fileHost && (
+        <p>
+          <a class="link-external" href={release.url} rel="noopener nofollow ugc">Download {bot.appId}-{release.version}.zbot</a>
+          {' '}<span class="md-host">({fileHost})</span>
+          <span class="small muted"> · {bytesText(release.size)}</span>
+        </p>
+      )}
+      <CopyField id="install-sha3" label="SHA3-256" value={release.sha3} wrap />
+      <p class="small muted">
+        Your host compares this digest again before it installs the file. To look inside a file first, <a href={href('/verify/')}>check it on this site</a>; it never leaves your browser.
+      </p>
+      <p class="install-check"><Icon name="file-check" size={18} /><span><strong>File checked at install.</strong> {INSTALL_CHECK}</span></p>
+    </div>
+  </Tabs>
+</section>

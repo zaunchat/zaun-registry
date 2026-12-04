@@ -1,0 +1,34 @@
+---
+// Every curated collection, from every registry this site shows.
+import CollectionList from '../../components/discovery/CollectionList.astro';
+import EmptyNote from '../../components/discovery/EmptyNote.astro';
+import PageIntro from '../../components/discovery/PageIntro.astro';
+import Base from '../../layouts/Base.astro';
+import { collections } from '../../lib/data';
+import { href } from '../../lib/url';
+
+const all = collections();
+---
+<Base title="Collections" description="Small sets of Zaun bots chosen by registry maintainers.">
+  <div class="page">
+    <PageIntro
+      title="Collections"
+      lede="Small sets of bots chosen by a registry’s maintainers. A collection says what they picked, not that the bots are safe."
+    />
+    {
+      all.length > 0 ? (
+        <CollectionList collections={all} level={2} />
+      ) : (
+        <EmptyNote
+          title="No collections yet"
+          text="A registry’s maintainers can group bots into collections in its signed catalog. None of the registries this site shows has one yet."
+        >
+          <p class="cluster cluster--links">
+            <a href={href('/categories/')}>Browse by category</a>
+            <a href={href('/registries/')}>How registries work</a>
+          </p>
+        </EmptyNote>
+      )
+    }
+  </div>
+</Base>

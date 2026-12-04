@@ -1,0 +1,16 @@
+---
+// A calm empty state: what is not here, why, and the next step. Never an error.
+// Slot: the next step (links or a button).
+import './discovery.css';
+
+interface Props {
+  title: string;
+  text?: string;
+}
+const { title, text } = Astro.props;
+---
+<div class="empty-note">
+  <p class="empty-note__title">{title}</p>
+  {text && <p>{text}</p>}
+  <slot />
+</div>

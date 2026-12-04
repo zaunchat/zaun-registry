@@ -414,6 +414,77 @@ lifetime and the clock. An expired catalog is an error.
 catalog.json: registry UwqWfJyIVpyozEltqOUzu_-gWEpMhMs6ryv1kNjQBIs (Acme Bots), serial 1796381869, issued 1796381869, expires 1798973869, 1 bots: ok
 ```
 
+### `zreg aggregate --source NAME=CATALOG#KEY [--source …] [--kind NAME=KIND …] --out DIR`
+
+Builds the marketplace's data from one or more registries. The site reads only this output,
+so it shows nothing that was not verified.
+
+For each source, zreg checks:
+
+1. the catalog signature under the pinned key, and everything `zreg verify` checks;
+2. that the catalog has not expired;
+3. every history file of a shown bot, against the hash in the catalog;
+4. every listing file (README, icon, screenshots, previews), against the size and SHA3-256 in
+   the catalog, before it is copied. Pictures must also be real PNG or WebP files, and
+   previews must be valid preview scripts.
+
+If any source fails, nothing is written and the exit code is 1. `--out` is replaced only when
+zreg aggregate wrote it (it has our `manifest.json`), or when it is new or empty.
+
+| Option | Meaning |
+|---|---|
+| `--source NAME=CATALOG#KEY` | `NAME` is your short name for it (`a-z`, `0-9`, `-`). `CATALOG` is `catalog.json`, a file or an https URL; its `.sig`, `history/` and `bots/` are next to it. `KEY` is the pinned registry key, a `.pub` file or base64url. |
+| `--kind NAME=official\|community\|third_party` | what you say the source is. Without it, a source is third party. |
+| `--out DIR` | where to write |
+| `--seen FILE` | keeps the highest serial seen for each registry, and refuses an older catalog |
+| `--allow-expired` | development only: show an expired catalog, with a warning |
+| `--now UNIX` | the time to check against (default: now) |
+
+**Official, Community and third party.** A source is Official only when you labelled it
+`official` and its catalog says `profile = "official"`. Community works the same way.
+Anything else is third party, shown as "From ⟨registry name⟩ · key ⟨first 8 characters⟩".
+A catalog whose profile does not match its label is shown as third party, with a warning.
+Only one source can be labelled official, and one community. Two sources cannot share a key.
+
+**One page per app id.** When several registries list the same app id, the site shows one:
+official first, then community, then the others in `--source` order. The rest are dropped
+with a warning. A bot with no installable release is left out too.
+
+Publisher handles and collection slugs are unique only inside one registry. On the site, a
+later registry's clashing name gets `-<NAME>` added. Advisories and revoked keys apply only to
+the bots of the registry that published them.
+
+```
+zreg aggregate \
+  --source official=https://zaunchat.github.io/official-bots/catalog.json#official.key.pub \
+  --source community=https://zaunchat.github.io/community-bots/catalog.json#community.key.pub \
+  --kind official=official --kind community=community \
+  --out site/src/data/generated
+```
+
+**Output.** All JSON, two-space indented, keys in a fixed order. Objects zreg writes are
+camelCase. Objects copied from a catalog (listing, release, manifest, delta, advisory,
+publisher file, preview) keep their snake_case form. `site/src/lib/types.ts` has a type for
+every file.
+
+| File | Holds |
+|---|---|
+| `manifest.json` | `spec` (1), `generatedBy`, `generatedAt`, each source's `registryId`, `serial` and catalog `sha3`, and the warnings |
+| `registries.json` | one row per source: `source`, `name`, `id`, `origin`, `label`, `profile`, `catalogUrl`, `homepage`, `serial`, `issuedAt`, `expires`, `expired`, `bots` (how many are shown), `revokedKeys` |
+| `bots.json` | one row per shown bot, ordered by app id: name, summary, description, publisher, origin and registry, shown version, channel and date, icon, commands, reach (internet hosts, reads all messages), categories, tags, licence, permission names, capability flags, local network, storage, events, memory and CPU, package size, world, latest version per channel, trust signals and covering advisories |
+| `bots/<app_id>.json` | `summary` (the same row), `listing`, `publisher`, `files` (each with its `media` path), `readme`, `previews`, `releases` (every release with its delta, permission names, capability flags, `revoked` and covering advisory ids, highest first) and `advisories` |
+| `publishers.json` | one row per publisher with a shown bot: `slug`, `handle`, `name`, `registry`, the publisher file and its verified namespaces, and its bots |
+| `categories.json` | each category with a bot, in the specification's order, with its bots |
+| `collections.json` | each collection with a shown bot: `slug`, `registry`, `title`, `description`, `bots` |
+| `advisories.json` | every advisory with its `registry` and the shown bots it lists |
+| `media/<registry id>/<app_id>/<path>` | the verified files |
+
+The trust signals of a row are separate fields: `signature` (publisher and key, and
+`keyChanged`), `github` (maintainers' last-known logins), `namespace` (or `null`),
+`provenance` (or `null`) and `source` (repository and commit). `origin` gives the Official or
+Community mark. Integrity is not there, because only the host can check the file it downloads.
+No field adds the signals up.
+
 ## Day-to-day maintenance
 
 - **Review** a pull request by reading the review comment and following its compare link.

@@ -4,10 +4,12 @@
 // - no resources loaded from another origin (scripts, styles, images, fonts, frames);
 // - every page carries a Content-Security-Policy <meta>, before any script, link or style;
 // - JavaScript per page within the budget (40 KB, uncompressed, excluding wasm);
-// - no raw hex colours in src/styles outside tokens.css.
+// - no raw hex colours in src/styles outside tokens.css;
+// - the performance and CSP budgets in perf-budget.mjs (HTML size, search index, verifier).
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { createHash } from 'node:crypto';
+import { checkBudgets } from './perf-budget.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const DIST = join(ROOT, 'dist');
@@ -42,6 +44,24 @@ function localFile(url) {
   return null;
 }
 
+// `import … from "./x.js"` and `import "./x.js"` (not `import(`), in minified module output.
+const STATIC_IMPORT = /\bimport\s*(?:[\w$*{}\s,]+?\s*from\s*)?["'`]([^"'`]+\.js)["'`]/g;
+const importsOf = new Map();
+
+/** Adds `file` and everything it imports statically, transitively, to `seen`. */
+function staticImports(file, seen) {
+  if (!file || seen.has(file)) return;
+  seen.add(file);
+  if (!importsOf.has(file)) {
+    const text = readFileSync(file, 'utf8');
+    importsOf.set(
+      file,
+      [...text.matchAll(STATIC_IMPORT)].map((m) => (m[1].startsWith('.') ? join(file, '..', m[1]) : localFile(m[1]))).filter((f) => f && existsSync(f)),
+    );
+  }
+  for (const dep of importsOf.get(file)) staticImports(dep, seen);
+}
+
 for (const page of pages) {
   const html = readFileSync(page, 'utf8');
   const rel = relative(DIST, page);
@@ -59,6 +79,9 @@ for (const page of pages) {
   if (cspAt < 0) problems.push(`${rel}: no CSP meta`);
   else {
     // The policy covers only what comes after it: nothing loadable may precede it.
+    const policyText = html.slice(cspAt, html.indexOf('>', cspAt));
+    if (!policyText.includes("base-uri 'none'")) problems.push(`${rel}: CSP lacks base-uri 'none'`);
+    if (!/^verify[\\/]index\.html$/.test(rel) && !policyText.includes("require-trusted-types-for 'script'")) problems.push(`${rel}: CSP lacks Trusted Types`);
     const first = html.search(/<(script|link|style)\b/i);
     if (first >= 0 && first < cspAt) problems.push(`${rel}: ${html.slice(first, first + 40)}… comes before the CSP meta`);
     // Every inline script must be allowed by hash, or the browser blocks it.
@@ -69,20 +92,24 @@ for (const page of pages) {
     }
   }
 
-  let js = 0;
-  for (const m of html.matchAll(/<script\b[^>]*\ssrc="([^"]+)"[^>]*>/gi)) {
-    const f = localFile(m[1]);
-    if (f) js += statSync(f).size;
+  // Every script the page loads at start: its own scripts, modulepreloads, and every module
+  // they import statically (Astro splits shared chunks). Dynamic import() is lazy: not counted.
+  const loaded = new Set();
+  for (const m of html.matchAll(/<script\b[^>]*\ssrc="([^"]+)"[^>]*>/gi)) staticImports(localFile(m[1]), loaded);
+  for (const m of html.matchAll(/<link\b[^>]*rel="modulepreload"[^>]*href="([^"]+)"/gi)) staticImports(localFile(m[1]), loaded);
+  let inline = 0;
+  for (const m of html.matchAll(/<script\b(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
+    inline += Buffer.byteLength(m[1]);
+    for (const i of m[1].matchAll(STATIC_IMPORT)) staticImports(localFile(i[1]), loaded);
   }
-  for (const m of html.matchAll(/<script\b(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/gi)) js += Buffer.byteLength(m[1]);
-  // Modules a script imports (Astro may split shared chunks).
-  for (const m of html.matchAll(/<link\b[^>]*rel="modulepreload"[^>]*href="([^"]+)"/gi)) {
-    const f = localFile(m[1]);
-    if (f) js += statSync(f).size;
-  }
+  const js = inline + [...loaded].reduce((n, f) => n + statSync(f).size, 0);
   report.push([rel, js]);
   if (js > BUDGET) problems.push(`${rel}: ${js} bytes of JS (budget ${BUDGET})`);
 }
+
+// Performance and CSP budgets (perf-budget.mjs, PERFORMANCE.md).
+const budgets = checkBudgets({ root: ROOT, dist: DIST, pages, files, localFile });
+problems.push(...budgets.problems);
 
 // No raw hex colours outside tokens.css.
 const styles = join(ROOT, 'src');
@@ -99,7 +126,10 @@ for (const f of walk(styles)) {
 }
 
 console.log('JS per page (bytes, uncompressed):');
-for (const [p, n] of report.sort((a, b) => b[1] - a[1])) console.log(`  ${String(n).padStart(7)}  ${p}`);
+for (const [p, n] of report.sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`  ${String(n).padStart(7)}  ${p}`);
+if (report.length > 25) console.log(`  … and ${report.length - 25} more pages`);
+for (const [what, value] of budgets.report) console.log(`${what}: ${value}`);
+for (const w of budgets.warnings) console.warn(`warning: ${w}`);
 
 if (problems.length) {
   console.error(`\n${problems.length} problem(s):`);

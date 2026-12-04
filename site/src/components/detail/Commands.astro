@@ -1,0 +1,35 @@
+---
+// The commands the publisher says the bot has. They exist only when the bot runs, so nothing
+// has checked them: always labelled as declared.
+import type { DeclaredCommand } from '../../lib/types';
+
+interface Props {
+  commands: DeclaredCommand[];
+}
+const { commands } = Astro.props;
+---
+<p class="small muted">Declared by the publisher. Commands exist only when the bot runs, so nobody has checked them.</p>
+{commands.length === 0 ? (
+  <p>The publisher declared no commands.</p>
+) : (
+  <dl class="bd-commands">
+    {commands.map((c) => (
+      <div class="bd-command">
+        <dt><code class="cmd">/{c.name}</code></dt>
+        <dd>
+          <p>{c.description}</p>
+          {c.options && c.options.length > 0 && (
+            <ul class="bd-command__options" role="list">
+              {c.options.map((o) => (
+                <li>
+                  <code>{o.name}</code>{o.required && <span class="bd-tag">Required</span>}
+                  <span class="muted"> {o.description}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </dd>
+      </div>
+    ))}
+  </dl>
+)}

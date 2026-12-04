@@ -1,0 +1,252 @@
+/*
+ * Publisher-facing pieces: the listing.toml builder's form on /publish/. The design system has
+ * no form fields yet, so they are defined here from tokens: 4px radius (fields), a 3:1 edge
+ * (--color-line-strong), Iron focus, problems in words with an icon, not colour alone.
+ */
+
+.listing-gen {
+  display: grid;
+  gap: var(--space-xl);
+  align-items: start;
+}
+
+.listing-gen__fields {
+  display: grid;
+  gap: var(--space-xl);
+  min-inline-size: 0;
+}
+
+@media (width >= 64rem) {
+  .listing-gen {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+  }
+  .listing-gen__output {
+    position: sticky;
+    inset-block-start: calc(var(--header-offset) + var(--space-m));
+  }
+}
+
+/* Without JS the builder cannot work: show the hand-edited starter instead. */
+html:not(.js) .listing-gen,
+html.js .listing-gen-nojs {
+  display: none;
+}
+
+.form-group {
+  display: grid;
+  gap: var(--space-l);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-l) 0 0;
+  border: 0;
+  border-block-start: var(--border) solid var(--color-line);
+
+  & > legend {
+    float: inline-start;
+    inline-size: 100%;
+    font-family: var(--font-display);
+    font-size: var(--step-2);
+    font-weight: 700;
+    font-stretch: var(--stretch-heading);
+    padding: 0;
+  }
+  & > legend + * {
+    clear: both;
+  }
+}
+
+.form-field {
+  display: grid;
+  gap: var(--space-2xs);
+  justify-items: start;
+  min-inline-size: 0;
+  max-inline-size: 40rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  & > label,
+  & > legend {
+    font-weight: 650;
+    padding: 0;
+  }
+  & input:not([type='checkbox']) {
+    inline-size: 100%;
+    min-block-size: 2.75rem;
+    padding: var(--space-xs) var(--space-s);
+    font-size: max(1rem, 1em);
+    background: var(--color-surface);
+    border: var(--border) solid var(--color-line-strong);
+    border-radius: var(--radius-s);
+  }
+  & input::placeholder {
+    color: var(--color-text-faint);
+  }
+  & input[aria-invalid='true'] {
+    border-color: var(--color-danger);
+    border-width: 2px;
+  }
+}
+
+.form-field__hint {
+  font-size: var(--step--1);
+  color: var(--color-text-muted);
+  max-inline-size: var(--measure);
+}
+
+.form-field__error {
+  display: flex;
+  gap: var(--space-2xs);
+  font-size: var(--step--1);
+  font-weight: 650;
+  color: var(--color-danger);
+
+  &::before {
+    content: '';
+    content: '' / '';
+    flex: none;
+    inline-size: 1em;
+    block-size: 1em;
+    margin-block-start: 0.15em;
+    background: currentColor;
+    mask: var(--glyph-alert) no-repeat center / contain;
+  }
+}
+
+:root {
+  --glyph-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3 2 20.5h20zM12 9.5v5M12 17.2v.01' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E");
+}
+
+.form-choices__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--space-2xs) var(--space-m);
+  inline-size: 100%;
+}
+
+.form-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-block-size: 2.75rem;
+  cursor: pointer;
+
+  & input {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    accent-color: var(--color-text);
+  }
+}
+
+.form-rows {
+  display: grid;
+  gap: var(--space-m);
+  padding: 0;
+  list-style: none;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 5fr) auto;
+  gap: var(--space-s);
+  align-items: start;
+  padding-block-end: var(--space-m);
+  border-block-end: var(--border) solid var(--color-line);
+
+  & > .icon-btn {
+    margin-block-start: 1.75rem;
+  }
+}
+
+@media (width < 40rem) {
+  .form-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    & > .form-field:nth-child(2) {
+      grid-row: 2;
+    }
+    & > .icon-btn {
+      grid-column: 2;
+      grid-row: 1;
+    }
+  }
+}
+
+.listing-gen__summary {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-m);
+  background: var(--color-danger-wash);
+  border: var(--border) solid var(--color-danger);
+  border-inline-start-width: 4px;
+  border-radius: var(--radius-s);
+
+  & ul {
+    padding-inline-start: var(--space-l);
+  }
+}
+
+.listing-gen__summary-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-weight: 700;
+
+  & .icon {
+    color: var(--color-danger);
+  }
+}
+
+.listing-gen__output {
+  display: grid;
+  gap: var(--space-s);
+  min-inline-size: 0;
+}
+
+.listing-gen__output-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+
+  & .copy__btn {
+    display: inline-grid;
+    grid-template-columns: auto auto;
+    gap: var(--space-2xs);
+    padding-inline: var(--space-s);
+    border-inline-start: 0;
+    border-radius: var(--radius-s);
+
+    & > .icon {
+      grid-area: 1 / 1;
+    }
+    & > .btn__label {
+      grid-area: 1 / 2;
+    }
+  }
+}
+
+.listing-gen__pre {
+  max-block-size: 28rem;
+  overflow: auto;
+  font-size: var(--step--1);
+  white-space: pre;
+}
+
+@media (forced-colors: active) {
+  .form-field input[aria-invalid='true'],
+  .listing-gen__summary {
+    border-color: CanvasText;
+  }
+  .form-field__error::before {
+    background: CanvasText;
+  }
+}
+
+.form-group > .btn {
+  justify-self: start;
+}

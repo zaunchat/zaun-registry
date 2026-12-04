@@ -1,0 +1,50 @@
+---
+// Curated collections as rows: title, the registry that curates it, its description, and the
+// first few bots as compact rows. A collection is a registry's choice, shown as theirs.
+import './discovery.css';
+import type { CollectionRow } from '../../lib/types';
+import { botsByIds } from '../../lib/data';
+import { href } from '../../lib/url';
+import BotRowCompact from '../ui/BotRowCompact.astro';
+import SourceBadge from '../ui/SourceBadge.astro';
+import { plural } from './lists';
+
+interface Props {
+  collections: CollectionRow[];
+  /** How many bots to show per collection. */
+  preview?: number;
+  level?: 2 | 3;
+}
+const { collections, preview = 4, level = 3 } = Astro.props;
+const H = `h${level}` as 'h2' | 'h3';
+---
+<ul class="collection-list" role="list">
+  {
+    collections.map((c) => {
+      const rows = botsByIds(c.bots);
+      const shown = rows.slice(0, preview);
+      return (
+        <li class="collection">
+          <div class="collection__text">
+            <H class="collection__title">
+              <a class="link-quiet" href={href(`/collections/${c.slug}/`)}>{c.title}</a>
+            </H>
+            <p class="small muted">
+              Chosen by the maintainers of <strong>{c.registry.name}</strong> · {plural(rows.length, 'bot')}
+            </p>
+            <SourceBadge origin={c.registry.origin} registry={c.registry.name} registryId={c.registry.id} size="s" />
+            {c.description && <p class="collection__desc">{c.description}</p>}
+            {rows.length > shown.length && (
+              <a href={href(`/collections/${c.slug}/`)}>
+                See all {rows.length}<span class="visually-hidden"> bots in {c.title}</span>
+              </a>
+            )}
+          </div>
+          <ul class="bot-compact-list" role="list" aria-label={`Bots in ${c.title}`}>
+            {shown.map((b) => <BotRowCompact bot={b} hideSource />)}
+          </ul>
+        </li>
+      );
+    })
+  }
+</ul>

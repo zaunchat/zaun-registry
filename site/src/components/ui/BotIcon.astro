@@ -10,10 +10,13 @@ interface Props {
   appId: string;
   src?: string;
   size?: 'xs' | 's' | 'm' | 'l' | 'xl';
+  /** Above the fold (a bot's own page): load it at once, not lazily. */
+  eager?: boolean;
 }
-const { name, appId, src, size = 'm' } = Astro.props;
+const { name, appId, src, size = 'm', eager = false } = Astro.props;
+// Icons are 256 px squares; the box fixes the shown size, the attributes reserve the ratio.
 ---
 <span class:list={['boticon', `boticon--${size}`]} data-tint={tintOf(appId)}>
   <span class="boticon__mono" aria-hidden="true">{initials(name)}</span>
-  {src && <img class="boticon__img" src={src} alt="" loading="lazy" decoding="async" />}
+  {src && <img class="boticon__img" src={src} alt="" width="256" height="256" loading={eager ? 'eager' : 'lazy'} decoding="async" />}
 </span>

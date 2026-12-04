@@ -1,0 +1,479 @@
+/* Search: the command palette and the browse page. Tokens only (no raw colours). Global
+ * classes, because the palette and browse scripts clone and insert this markup. */
+
+/* ---------- Header trigger: the "/" hint follows the setting ---------- */
+html[data-search-noslash] .search-trigger__hint {
+  display: none;
+}
+
+/* =====================================================================================
+ * Palette
+ * ===================================================================================== */
+.palette {
+  inline-size: min(44rem, 100% - 2 * var(--gutter));
+  max-inline-size: none;
+  max-block-size: min(40rem, 100dvh - 2 * var(--space-2xl));
+  margin-block: var(--space-2xl) auto;
+  margin-inline: auto;
+  padding: 0;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+}
+
+.palette[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+/* The page behind must not scroll while the palette is open. */
+.palette:modal {
+  overscroll-behavior: contain;
+}
+
+.palette::backdrop {
+  /* Iron ink in light, the dark ink that sits on Iron in dark: a dim scrim in both. */
+  background: light-dark(
+    color-mix(in oklch, var(--color-iron) 45%, transparent),
+    color-mix(in oklch, var(--color-on-iron) 70%, transparent)
+  );
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.palette__head {
+  position: relative;
+  border-block-end: var(--border) solid var(--color-line);
+}
+
+/* After the field and its chips in the tab order, but drawn at the field's end. */
+.palette__close {
+  position: absolute;
+  inset-block-start: calc((3.5rem - 2.5rem) / 2);
+  inset-inline-end: var(--space-xs);
+}
+
+.palette__form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-inline: var(--space-m) calc(2.5rem + var(--space-s));
+  color: var(--color-text-muted);
+}
+
+.palette__input {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 3.5rem;
+  font-size: var(--step-1);
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+
+  &::placeholder {
+    color: var(--color-text-faint);
+  }
+  /* The dialog's edge is the field's boundary; the ring would sit on top of it. */
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+/* Focus stays visible: the form shows the ring the field gave up. */
+.palette__form:has(.palette__input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+}
+
+.palette__chips {
+  padding: 0 var(--space-m) var(--space-s);
+}
+
+.palette__chip-list,
+.browse__chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-xs);
+  list-style: none;
+  padding: 0;
+}
+
+.palette__body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-s);
+}
+
+.palette__label {
+  padding: var(--space-xs) var(--space-s);
+  font-size: var(--step--1);
+  font-weight: 650;
+  color: var(--color-text-muted);
+}
+
+.palette__start {
+  padding-block-end: var(--space-s);
+  border-block-end: var(--border) solid var(--color-line);
+  margin-block-end: var(--space-xs);
+}
+
+.palette__examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  padding-inline: var(--space-s);
+  list-style: none;
+}
+
+.palette__example {
+  min-block-size: 2rem;
+  padding-inline: var(--space-s);
+  font-size: var(--step--1);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-s);
+
+  &:hover {
+    border-color: var(--color-text);
+  }
+}
+
+.palette__note {
+  padding: var(--space-xs) var(--space-s) 0;
+}
+
+.palette__message {
+  padding: var(--space-m) var(--space-s);
+  color: var(--color-text-muted);
+}
+
+/* Options are rows on hairlines, like every listing; the active one gets the Iron edge. */
+.palette__list .bot-compact {
+  cursor: pointer;
+}
+
+.palette__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-m);
+  padding: var(--space-xs) var(--space-m);
+  background: var(--color-surface);
+  border-block-start: var(--border) solid var(--color-line);
+}
+
+.palette__keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-s);
+  margin-inline-end: auto;
+}
+
+.palette__all,
+.palette__trust {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 1.5rem;
+}
+
+.palette__switch,
+.facet__option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-block-size: 1.5rem;
+  cursor: pointer;
+}
+
+.palette__switch input,
+.facet__option input {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin: 0;
+  accent-color: var(--color-text);
+}
+
+@media (width < 40rem) {
+  .palette {
+    inline-size: 100%;
+    max-block-size: 100dvh;
+    margin-block-start: 0;
+    border-radius: 0;
+    border-inline: 0;
+    border-block-start: 0;
+  }
+  .palette__form:has(.palette__input:focus-visible) {
+    border-radius: 0;
+  }
+  .palette__keys {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .palette[open] {
+    animation: palette-in var(--dur-2) var(--ease-out);
+  }
+}
+
+@keyframes palette-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+/* =====================================================================================
+ * Browse
+ * ===================================================================================== */
+.browse__intro {
+  display: grid;
+  /* One column that may shrink below the search field's natural width (reflow at 320px). */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-s);
+  margin-block-end: var(--space-l);
+}
+
+.browse__search {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-xs);
+  max-inline-size: 44rem;
+}
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex: 1;
+  min-inline-size: 0;
+  padding-inline: var(--space-s);
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-s);
+
+  &:has(input:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  &:hover {
+    border-color: var(--color-text);
+  }
+}
+
+.search-field__input {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+
+  &::placeholder {
+    color: var(--color-text-faint);
+  }
+  &:focus-visible {
+    outline: none;
+  }
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
+}
+
+.search-field__prefix {
+  font-family: var(--font-mono);
+  color: var(--color-text-muted);
+}
+
+.search-select {
+  inline-size: 100%;
+  min-block-size: 2.5rem;
+  padding-inline: var(--space-xs);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-s);
+
+  &:hover {
+    border-color: var(--color-text);
+  }
+}
+
+.browse {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-l) var(--space-2xl);
+  align-items: start;
+}
+
+@media (width >= 60rem) {
+  /* The filter column exists only with JavaScript; without it the list takes the width. */
+  html.js .browse {
+    grid-template-columns: 16rem minmax(0, 1fr);
+  }
+  .browse__filters > summary {
+    display: none;
+  }
+  /* The filter column runs with the page: a capped scroll box hid its last filters. */
+  .browse__filters {
+    padding-inline-end: var(--space-xs);
+  }
+}
+
+.browse__filters {
+  border-block-start: 2px solid var(--color-text);
+}
+
+.facet {
+  margin: 0;
+  padding: var(--space-s) 0 var(--space-m);
+  border: 0;
+  border-block-end: var(--border) solid var(--color-line);
+  min-inline-size: 0;
+}
+
+.facet__legend {
+  padding: 0;
+  margin-block-end: var(--space-xs);
+  font-weight: 650;
+}
+
+.facet__options {
+  display: grid;
+  gap: var(--space-2xs);
+  list-style: none;
+  padding: 0;
+}
+
+.facet__option {
+  inline-size: 100%;
+  font-size: var(--step--1);
+}
+
+.facet__label {
+  flex: 1;
+}
+
+.facet__count {
+  font-size: var(--step--2);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.facet__option:has(input:disabled) {
+  color: var(--color-text-faint);
+  cursor: default;
+}
+
+.facet__hint {
+  margin-block-start: var(--space-2xs);
+  font-size: var(--step--2);
+  color: var(--color-text-muted);
+}
+
+.facet .disclosure__summary {
+  padding-block: var(--space-2xs);
+  font-size: var(--step--1);
+}
+
+.browse__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-m);
+  min-block-size: 2.75rem;
+  margin-block-end: var(--space-s);
+}
+
+.browse__count {
+  font-weight: 650;
+}
+
+.browse__sort {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--step--1);
+
+  & .search-select {
+    inline-size: auto;
+  }
+}
+
+/* Reserve a line for chips so adding the first one does not move the results. */
+.browse__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  min-block-size: 2rem;
+  margin-block-end: var(--space-s);
+}
+
+.browse__results {
+  min-block-size: 60vh;
+}
+
+/* A shared link with a query: hide the unfiltered first page until the filtered one is drawn,
+   so the wrong list never flashes. The space stays reserved. */
+html[data-browse-pending] .browse__results .bot-list {
+  visibility: hidden;
+}
+
+.browse__more {
+  display: flex;
+  justify-content: center;
+  padding-block: var(--space-l);
+}
+
+.browse__empty {
+  padding-block: var(--space-xl);
+  max-inline-size: var(--measure);
+}
+
+/* Without JavaScript: links instead of live filters. */
+html:not(.js) .browse__js,
+html.js .browse__nojs {
+  display: none;
+}
+
+.browse__nojs-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-m);
+  list-style: none;
+  padding: 0;
+}
+
+.browse__nojs .facet__legend {
+  margin-block-start: var(--space-s);
+}
+
+@media (forced-colors: active) {
+  .palette {
+    border: 1px solid CanvasText;
+  }
+  .palette__form:has(.palette__input:focus-visible),
+  .search-field:has(input:focus-visible) {
+    outline-color: Highlight;
+  }
+}
+
+/* A palette option is not a link (no links inside options); it still follows a click. */
+.palette [role='option'][data-href] {
+  cursor: pointer;
+}
+
+/* Short viewports (400% zoom): the footer's hints give their room to the results. */
+@media (height < 30rem) {
+  .palette__foot {
+    display: none;
+  }
+}

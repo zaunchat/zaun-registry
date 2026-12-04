@@ -28,6 +28,11 @@ function cspFirst() {
             const hash = `'sha256-${createHash('sha256').update(body).digest('base64')}'`;
             if (!policy.includes(hash)) policy = policy.replace(/script-src([^;"]*)/, (d) => `${d} ${hash}`);
           }
+          // Trusted Types everywhere but /verify/, whose worker needs a script URL: no page
+          // writes HTML from a string, so no policy is allowed at all.
+          if (!/(^|[\\/])verify[\\/]index\.html$/.test(file)) {
+            policy = policy.replace(/content="([^"]*)"/, (_m, c) => `content="${c.replace(/;\s*$/, '')}; require-trusted-types-for 'script'; trusted-types 'none'"`);
+          }
           const moved = html.replace(csp, '').replace(charset, charset + policy);
           if (moved !== html) await writeFile(file, moved);
         }
@@ -68,7 +73,7 @@ export default defineConfig({
         "font-src 'self'",
         "connect-src 'self'",
         "object-src 'none'",
-        "base-uri 'self'",
+        "base-uri 'none'",
         "form-action 'self'",
         "worker-src 'self'",
         "manifest-src 'self'",

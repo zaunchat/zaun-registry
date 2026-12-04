@@ -13,6 +13,8 @@ interface Props {
 }
 const { id, label, tabs, selected = 0 } = Astro.props;
 const slots = await Promise.all(tabs.map((_, i) => Astro.slots.render(`panel-${i}`)));
+// A panel takes focus itself only when nothing inside it can (an extra Tab stop otherwise).
+const focusable = (html: string) => /<(a\s[^>]*href|button|input|select|textarea|summary)\b|tabindex="0"/i.test(html);
 ---
 <div class="tabs" data-tabs id={id}>
   <div class="tabs__list" role="tablist" aria-label={label}>
@@ -39,7 +41,7 @@ const slots = await Promise.all(tabs.map((_, i) => Astro.slots.render(`panel-${i
         role="tabpanel"
         id={`${id}-panel-${i}`}
         aria-labelledby={`${id}-tab-${i}`}
-        tabindex="0"
+        tabindex={focusable(slots[i]) ? undefined : '0'}
         data-inactive={i === selected ? undefined : ''}
       >
         <p class="tabs__nojs-title">{t}</p>

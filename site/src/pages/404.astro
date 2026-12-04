@@ -1,0 +1,27 @@
+---
+// Not found: say so plainly and offer the ways back.
+import '../components/discovery/discovery.css';
+import Button from '../components/ui/Button.astro';
+import Base from '../layouts/Base.astro';
+import { href } from '../lib/url';
+---
+<Base title="Page not found" description="This page does not exist on Zaun Bots.">
+  <div class="page">
+    <div class="not-found">
+      <h1>This page is not here</h1>
+      <p class="lede">
+        The link may be old, or the bot may no longer be listed. A registry can remove a bot, and
+        this site shows only what the registries list today.
+      </p>
+      <div class="cluster">
+        <Button variant="primary" href="/" icon="arrow">Go to the home page</Button>
+        <Button variant="secondary" href="/bots/" icon="search">Browse all bots</Button>
+      </div>
+      <ul class="cluster" role="list">
+        <li><a href={href('/categories/')}>Categories</a></li>
+        <li><a href={href('/advisories/')}>Advisories</a></li>
+        <li><a href={href('/publish/')}>Publish a bot</a></li>
+      </ul>
+    </div>
+  </div>
+</Base>

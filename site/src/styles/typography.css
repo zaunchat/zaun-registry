@@ -158,7 +158,12 @@ a {
 }
 
 /* A link that leaves the site: an arrow-out-of-box glyph after it. Where CSS alternative text
-   is supported, screen readers hear ", external site". */
+   is supported, screen readers hear ", external site". Isolated, so publisher text around it
+   can never reorder it. */
+.link-external {
+  unicode-bidi: isolate;
+}
+
 .link-external::after {
   content: '';
   content: '' / ', external site';

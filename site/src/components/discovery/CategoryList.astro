@@ -1,0 +1,31 @@
+---
+// Every marketplace category as a row: its name (the link), one line about it, and how many
+// shown bots it holds. Categories with no bot stay listed, muted, so the set is complete.
+import './discovery.css';
+import { CATEGORIES, categories } from '../../lib/data';
+import { href } from '../../lib/url';
+import { plural } from './lists';
+
+interface Props {
+  level?: 2 | 3;
+}
+const { level = 3 } = Astro.props;
+const H = `h${level}` as 'h2' | 'h3';
+const counts = new Map(categories().map((c) => [c.slug, c.bots.length]));
+---
+<ul class="topic-list" role="list">
+  {
+    CATEGORIES.map((c) => {
+      const n = counts.get(c.slug) ?? 0;
+      return (
+        <li class="topic" data-empty={n === 0 ? '' : undefined}>
+          <H class="topic__name">
+            <a class="topic__link" href={href(`/categories/${c.slug}/`)}>{c.label}</a>
+          </H>
+          <span class="topic__count num">{n === 0 ? 'No bots yet' : plural(n, 'bot')}</span>
+          <p class="topic__blurb">{c.blurb}</p>
+        </li>
+      );
+    })
+  }
+</ul>

@@ -1,0 +1,168 @@
+---
+// Registries: how official, community and third-party registries differ, the registries this
+// site shows (with their ids and catalog addresses), how to add one to a host or the app, and
+// how to run your own, public or private.
+import '../../components/discovery/discovery.css';
+import EmptyNote from '../../components/discovery/EmptyNote.astro';
+import PageIntro from '../../components/discovery/PageIntro.astro';
+import Section from '../../components/discovery/Section.astro';
+import { REGISTRY_DEFINITION, UGC_REL, formatUnix, hostOf, isHttps, isoDay } from '../../components/discovery/lists';
+import CopyField from '../../components/ui/CopyField.astro';
+import SourceBadge from '../../components/ui/SourceBadge.astro';
+import Base from '../../layouts/Base.astro';
+import { manifest, registries, warnings } from '../../lib/data';
+import { href } from '../../lib/url';
+
+const regs = registries();
+const notes = warnings();
+const built = manifest();
+const KIND = {
+  official: 'Official: signed by the pinned official registry key.',
+  community: 'Community: signed by the pinned community registry key.',
+  third_party: 'Another registry: its key was added for this site, so it is shown with its name and key.',
+} as const;
+const zregDocs = 'https://github.com/zaunchat/zaun-registry/blob/main/crates/zreg/README.md';
+---
+<Base title="Registries" description="How Zaun bot registries work, the registries this site lists, and how to add or run your own.">
+  <div class="page">
+    <PageIntro
+      title="Registries"
+      lede={`${REGISTRY_DEFINITION} Your host and the Zaun app trust a registry only after its key is added to them.`}
+    />
+
+    <Section id="kinds" title="Three kinds of registry">
+      <dl class="facts">
+        <dt><SourceBadge origin="official" /></dt>
+        <dd>The Zaun project’s own registry, for bots it publishes. Only it may use app ids under <span class="token">chat.zaun</span> and <span class="token">org.zaun</span>. Hosts and the app will carry its key built in.</dd>
+        <dt><SourceBadge origin="community" /></dt>
+        <dd>The Zaun project’s reviewed registry, open to anyone. A maintainer reviews every change. It refuses any app id the official registry lists. Its key will be built in too.</dd>
+        <dt><SourceBadge origin="third_party" registry="Example Bots" short /></dt>
+        <dd>Anyone can run one, with the same tools and formats. It is trusted only where someone added its key. It never shows Official or Community, and its advisories and revoked keys apply only to its own bots.</dd>
+      </dl>
+      <p class="disc-section__intro"><a href={href('/trust/')}>What each mark means, and what it does not</a></p>
+    </Section>
+
+    <Section
+      id="listed"
+      title="Registries on this site"
+      intro={built ? `This site checked each catalog’s signature against its key when it was built, on ${formatUnix(built.generatedAt)}. Compare the ids below with the keys you add.` : undefined}
+    >
+      {
+        regs.length === 0 ? (
+          <EmptyNote
+            title="No registry is listed yet"
+            text="This site was built without any registry catalog, so it lists no bots. When it is built with one, the registry’s id and catalog address appear here."
+          />
+        ) : (
+          <ul class="entry-list" role="list">
+            {regs.map((r, i) => (
+              <li class="entry" id={`registry-${r.source}`}>
+                <div class="entry__head">
+                  <h3 class="entry__title">{r.name}</h3>
+                  <SourceBadge origin={r.origin} registry={r.name} registryId={r.id} />
+                </div>
+                <dl class="facts">
+                  <dt>Shown as</dt>
+                  <dd>
+                    {KIND[r.origin]}
+                    {(r.origin === 'third_party' || r.profile !== r.origin) && (
+                      <span class="muted"> Its catalog calls itself “{r.profile}”; that is a claim, never a mark.</span>
+                    )}
+                  </dd>
+                  <dt>Registry id</dt>
+                  <dd><CopyField id={`reg-id-${i}`} value={r.id} name={`${r.name} registry id`} wrap /></dd>
+                  <dt>Catalog</dt>
+                  <dd><CopyField id={`reg-url-${i}`} value={r.catalogUrl} name={`${r.name} catalog address`} wrap /></dd>
+                  {isHttps(r.homepage) && (
+                    <>
+                      <dt>Homepage</dt>
+                      <dd><a class="link-external" href={r.homepage} rel={UGC_REL}>{hostOf(r.homepage)}</a></dd>
+                    </>
+                  )}
+                  <dt>Catalog signed</dt>
+                  <dd>
+                    <time datetime={isoDay(r.issuedAt)}>{formatUnix(r.issuedAt)}</time>, serial <span class="num">{r.serial}</span>.
+                    {r.expired ? (
+                      <strong> Expired on <time datetime={isoDay(r.expires)}>{formatUnix(r.expires)}</time>: hosts refuse to install from it until it is signed again.</strong>
+                    ) : (
+                      <> Valid until <time datetime={isoDay(r.expires)}>{formatUnix(r.expires)}</time>.</>
+                    )}
+                  </dd>
+                  <dt>Bots shown</dt>
+                  <dd class="num">{r.bots}</dd>
+                  <dt>Revoked keys</dt>
+                  <dd>
+                    {r.revokedKeys.length === 0 ? (
+                      <span class="muted">None</span>
+                    ) : (
+                      <ul class="plain">
+                        {r.revokedKeys.map((k) => (
+                          <li><span class="token">{k.id}</span> <span class="muted">since {k.revoked}</span></li>
+                        ))}
+                      </ul>
+                    )}
+                  </dd>
+                </dl>
+              </li>
+            ))}
+          </ul>
+        )
+      }
+      {
+        notes.length > 0 && (
+          <div class="stack disc-section__intro">
+            <h3 class="h4">Notes from the last check</h3>
+            <ul class="stack">
+              {notes.map((n) => <li>{n.message} <span class="muted">{n.hint}</span></li>)}
+            </ul>
+          </div>
+        )
+      }
+    </Section>
+
+    <Section id="add" title="Add a registry to your host or the app">
+      <div class="prose">
+        <p>To add a registry you need two things from its operator: the address of its catalog and its public key. Your host computes the registry id from the key. Compare that id with the one the operator publishes before you rely on it.</p>
+        <p>Installing from a registry in a host or the Zaun app is not available yet; it is being built. When it is, the official and community registries will be built in, and you will add others with their catalog address and key. Until then, this site and <code>zreg verify</code> show what a registry lists.</p>
+      </div>
+      <CopyField id="verify-cmd" label="Check a catalog yourself" prompt="$" value="zreg verify --key registry.key.pub https://example.org/bots/catalog.json" />
+    </Section>
+
+    <Section id="run" title="Run your own registry" intro="Your own registry uses the same formats, tools and workflows as the Zaun project’s, with your own rules and maintainers.">
+      <ol class="step-list" role="list">
+        <li>
+          <h3 class="step__title">Make the registry key</h3>
+          <p>Keep the secret key outside every Git repository, and back it up. A lost key means a new registry id, and everyone who added yours must change their settings.</p>
+          <CopyField id="run-keygen" name="key command" prompt="$" value="zreg keygen ~/zaun-keys/my-bots.key" />
+        </li>
+        <li>
+          <h3 class="step__title">Create the repository</h3>
+          <p>A registry anyone runs uses the profile <span class="token">private</span>, whether it is public or not.</p>
+          <CopyField id="run-init" name="init command" prompt="$" value='zreg init my-bots --profile private --name "My Bots" --url https://me.github.io/my-bots --key ~/zaun-keys/my-bots.key.pub' wrap />
+        </li>
+        <li>
+          <h3 class="step__title">Check it</h3>
+          <p>The same check runs on every pull request to your registry.</p>
+          <CopyField id="run-validate" name="validate command" prompt="$" value="zreg validate" />
+        </li>
+        <li>
+          <h3 class="step__title">Publish and share</h3>
+          <p>The publish workflow signs the catalog and serves it from GitHub Pages. Then publish your catalog address, public key and registry id, so people can add and compare them.</p>
+          <p><a class="link-external" href={zregDocs} rel={UGC_REL}>Every step, in the zreg guide</a></p>
+        </li>
+      </ol>
+    </Section>
+
+    <Section id="private" title="Private registries">
+      <div class="prose">
+        <p>A private registry is one only your own hosts know. It works like any other registry: a catalog address and a key, added where you want it.</p>
+        <ul>
+          <li>It can live on an internal network under a DNS name with at least one dot, like <span class="token">bots.corp.example</span>. Addresses and ports are not allowed. The hosts that use it must be set to allow private network addresses.</li>
+          <li>It never shows Official or Community, and cannot use the <span class="token">chat.zaun</span> or <span class="token">org.zaun</span> names.</li>
+          <li>Its advisories and revoked keys apply only to bots installed from it.</li>
+          <li>The Zaun project cannot remove a bot from it, and it cannot remove one from the Zaun project’s registries.</li>
+        </ul>
+      </div>
+    </Section>
+  </div>
+</Base>

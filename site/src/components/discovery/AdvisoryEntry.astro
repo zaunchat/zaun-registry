@@ -1,0 +1,120 @@
+---
+// One advisory, drawn the same way everywhere it appears (/advisories/, a bot's page, a
+// publisher's page): "ID · Low severity" as a real heading, the summary, dates, the details as
+// restricted Markdown, then the facts. Garnet only when it covers a version this site shows
+// right now; a fixed, withdrawn or unlisted one is a plain note, so nobody reads it as a
+// warning about a release they can install. A withdrawn advisory stays listed, plainly marked.
+// Slot: what it means for one bot (bot pages), after the details.
+import './discovery.css';
+import { advisoryAnchor, formatDate, hostOf, isHttps, severityLabel } from './lists';
+import type { Advisory, AdvisoryRow, RegistryRef } from '../../lib/types';
+import { bot as botRow } from '../../lib/data';
+import { renderRestricted } from '../../lib/markdown';
+import { href } from '../../lib/url';
+import Icon from '../Icon.astro';
+import SourceBadge from '../ui/SourceBadge.astro';
+
+type Props = {
+  level?: 2 | 3;
+} & (
+  | { row: AdvisoryRow; advisory?: never; registry?: never; id?: never; covers?: never; forBot?: never }
+  | {
+      row?: never;
+      advisory: Advisory;
+      registry: RegistryRef;
+      /** The anchor on this page. */
+      id: string;
+      /** It covers the version this page shows. */
+      covers: boolean;
+      /** A bot's own page: leave out "From" and "Affected", which the page already says. */
+      forBot: true;
+    }
+);
+const { level = 2 } = Astro.props;
+const a: Advisory = Astro.props.row ? Astro.props.row.advisory : Astro.props.advisory;
+const registry: RegistryRef = Astro.props.row ? Astro.props.row.registry : Astro.props.registry;
+const forBot = Astro.props.forBot === true;
+const id = Astro.props.row ? advisoryAnchor(Astro.props.row) : Astro.props.id;
+// On /advisories/: it covers a version shown here when a listed bot's shown release is covered.
+const covers =
+  !a.withdrawn &&
+  (Astro.props.row ? Astro.props.row.bots.some((appId) => botRow(appId)?.advisories.some((x) => x.id === a.id)) : Astro.props.covers === true);
+const Tag = forBot ? 'article' : 'li';
+const H = `h${level}` as 'h2' | 'h3';
+const refs = (a.references ?? []).filter(isHttps);
+const range = (r: { introduced?: string; fixed?: string }) =>
+  r.introduced && r.fixed
+    ? `${r.introduced} up to, not including, ${r.fixed}`
+    : r.fixed
+      ? `every version before ${r.fixed}`
+      : r.introduced
+        ? `${r.introduced} and later; no fix yet`
+        : 'every version; no fix yet';
+---
+<Tag class:list={['advisory', { entry: !forBot }]} id={id} aria-labelledby={`${id}-h`}>
+  <div class:list={['callout', { 'callout--danger': covers }]}>
+    <Icon name={covers ? 'alert' : 'info'} size={20} />
+    <div class="stack advisory__body">
+      <H class="advisory__title" id={`${id}-h`}>{a.id} · {a.withdrawn ? 'Withdrawn' : severityLabel(a.severity)}</H>
+      <p class="callout__title">{a.summary}</p>
+      <p class="small muted">
+        Published <time datetime={a.published}>{formatDate(a.published)}</time>
+        {a.updated && <> · updated <time datetime={a.updated}>{formatDate(a.updated)}</time></>}
+        {a.withdrawn && <> · withdrawn <time datetime={a.withdrawn}>{formatDate(a.withdrawn)}</time>. It was published in error and affects nothing.</>}
+      </p>
+      {a.details && <div class="advisory__details small" set:html={renderRestricted(a.details, { links: true })} />}
+      <slot />
+      {(!forBot || refs.length > 0 || (a.revoked_keys ?? []).length > 0) && (
+      <dl class="facts">
+        {!forBot && (
+          <>
+            <dt>From</dt>
+            <dd><SourceBadge origin={registry.origin} registry={registry.name} registryId={registry.id} size="s" /> <span class="small muted">Applies only to bots from this registry.</span></dd>
+          </>
+        )}
+        {!forBot && (a.affected ?? []).length > 0 && (
+          <>
+            <dt>Affected</dt>
+            <dd>
+              <ul class="plain stack">
+                {(a.affected ?? []).map((r) => {
+                  const b = botRow(r.app_id);
+                  return (
+                    <li>
+                      {b ? <a href={href(`/bots/${r.app_id}/`)}>{b.name}</a> : <span>Not listed here</span>}{' '}
+                      <span class="token">{r.app_id}</span>: {r.delisted ? 'removed from the catalog' : range(r)}
+                    </li>
+                  );
+                })}
+              </ul>
+            </dd>
+          </>
+        )}
+        {(a.revoked_keys ?? []).length > 0 && (
+          <>
+            <dt>Revoked keys</dt>
+            <dd>
+              <ul class="plain">
+                {(a.revoked_keys ?? []).map((k) => <li><span class="token">{k}</span></li>)}
+              </ul>
+              <span class="small muted">Releases signed by these keys count as yanked.</span>
+            </dd>
+          </>
+        )}
+        {refs.length > 0 && (
+          <>
+            <dt>References</dt>
+            <dd>
+              <ul class="plain">
+                {refs.map((u) => (
+                  <li><a class="link-external" href={u} rel="noopener nofollow ugc">{u.replace(/^https:\/\//, '')}</a></li>
+                ))}
+              </ul>
+            </dd>
+          </>
+        )}
+      </dl>
+      )}
+    </div>
+  </div>
+</Tag>

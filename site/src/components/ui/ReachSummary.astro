@@ -3,6 +3,7 @@
 // Class contract: ul.reach > li.reach__item[data-level] > svg + span
 import type { BotSummary } from '../../lib/types';
 import Icon from '../Icon.astro';
+import { NO_INTERNET, READS_ADDRESSED, READS_ALL, reachesMany } from '../../lib/reach';
 
 interface Props {
   reach: BotSummary['reach'];
@@ -10,20 +11,15 @@ interface Props {
 }
 const { reach, compact = false } = Astro.props;
 const hosts = reach.network;
-const netText =
-  hosts.length === 0
-    ? 'No internet access'
-    : hosts.length === 1
-      ? `Reaches ${hosts[0]}`
-      : `Reaches ${hosts.length} internet hosts`;
+
 ---
 <ul class:list={['reach', { 'reach--compact': compact }]} role="list">
   <li class="reach__item" data-level={reach.readsAll ? 'sensitive' : 'ordinary'}>
     <Icon name={reach.readsAll ? 'eye' : 'mention'} size={16} />
-    <span>{reach.readsAll ? 'Reads every message' : 'Reads mentions and commands'}</span>
+    <span>{reach.readsAll ? READS_ALL.short : READS_ADDRESSED.short}</span>
   </li>
   <li class="reach__item" data-level={hosts.length ? 'sensitive' : 'ordinary'}>
     <Icon name="globe" size={16} />
-    <span>{netText}</span>
+    <span>{hosts.length === 0 ? NO_INTERNET : hosts.length === 1 ? <>Reaches <span class="token">{hosts[0]}</span></> : reachesMany(hosts.length)}</span>
   </li>
 </ul>

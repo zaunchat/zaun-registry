@@ -1,0 +1,141 @@
+---
+// A bot's page: who and what it is, how to install it, what it can do, a scripted preview,
+// its declared commands and screenshots, each trust signal on its own, what it asks of the
+// host, its versions, advisories, README and the technical details. Built only from data that
+// zreg aggregate verified; one page per shown bot (none when there is no data).
+import Icon from '../../../components/Icon.astro';
+import Advisories from '../../../components/detail/Advisories.astro';
+import Commands from '../../../components/detail/Commands.astro';
+import Identity from '../../../components/detail/Identity.astro';
+import InstallPanel from '../../../components/detail/InstallPanel.astro';
+import Readme from '../../../components/detail/Readme.astro';
+import Resources from '../../../components/detail/Resources.astro';
+import Screenshots from '../../../components/detail/Screenshots.astro';
+import TechnicalDetails from '../../../components/detail/TechnicalDetails.astro';
+import TrustPanel from '../../../components/detail/TrustPanel.astro';
+import VersionList from '../../../components/detail/VersionList.astro';
+import WhatItCanDo from '../../../components/detail/WhatItCanDo.astro';
+import '../../../components/detail/detail.css';
+import PreviewPlayer from '../../../components/preview/PreviewPlayer.astro';
+import Base from '../../../layouts/Base.astro';
+import Crumbs from '../../../components/ui/Crumbs.astro';
+import { botDetail, botIds, registry } from '../../../lib/data';
+import { href } from '../../../lib/url';
+
+export function getStaticPaths() {
+  return botIds().map((app_id) => ({ params: { app_id } }));
+}
+
+const { app_id } = Astro.params;
+const detail = botDetail(app_id);
+if (!detail) throw new Error(`bot page: no detail for ${app_id}`);
+const bot = detail.summary;
+const shown = detail.releases.find((r) => r.release.version === bot.version)?.release;
+if (!shown) throw new Error(`bot page: ${app_id} has no release ${bot.version}`);
+const reg = registry(bot.registry.id);
+const LATEST = 3;
+const more = detail.releases.length - LATEST;
+---
+<Base title={bot.name} description={bot.summary} section="/bots/">
+  <div class="page bd">
+    <Crumbs trail={[{ href: '/bots/', label: 'Bots' }]} current={bot.name} />
+
+    {bot.advisories.length > 0 && (
+      <div class="callout callout--danger" role="note">
+        <Icon name="alert" />
+        <div>
+          <p class="callout__title">
+            {bot.advisories.length === 1 ? 'An advisory covers' : `${bot.advisories.length} advisories cover`} version {bot.version}
+          </p>
+          {bot.advisories.map((a) => (
+            <p class="small">{a.summary} <a href={`#advisory-${a.id}`}>Read {a.id}</a></p>
+          ))}
+        </div>
+      </div>
+    )}
+
+    <header class="bd-head">
+      <Identity detail={detail} />
+      <InstallPanel bot={bot} release={shown} registry={reg} />
+    </header>
+
+    <div class="bd-section">
+      <hr class="rail rail--posts" />
+      <div class="bd-split">
+        <section aria-labelledby="can-h" id="what-it-can-do">
+          <h2 id="can-h">What it can do</h2>
+          <WhatItCanDo release={shown} why={detail.listing.why} />
+        </section>
+        <section aria-labelledby="preview-h" id="preview">
+          <h2 id="preview-h">Preview</h2>
+          {detail.previews.length > 0 ? (
+            <>
+              <p class="small muted">
+                The publisher wrote {detail.previews.length === 1 ? 'this conversation' : 'these conversations'} to show what {bot.name} does. Nothing here runs the bot.
+              </p>
+              <div class="bd-previews">
+                {detail.previews.map((p, i) => <PreviewPlayer detail={detail} preview={p.preview} id={`preview-${i}`} />)}
+              </div>
+            </>
+          ) : (
+            <p class="muted">The publisher has not written a preview.</p>
+          )}
+        </section>
+      </div>
+    </div>
+
+    <div class="bd-section">
+      <hr class="rail rail--posts" />
+      <div class="bd-split">
+        <section aria-labelledby="commands-h" id="commands">
+          <h2 id="commands-h">Commands</h2>
+          <Commands commands={detail.listing.commands ?? []} />
+        </section>
+        <section aria-labelledby="shots-h" id="screenshots">
+          <h2 id="shots-h">Screenshots</h2>
+          {(detail.listing.screenshots ?? []).length > 0 ? <Screenshots detail={detail} /> : <p class="muted">The publisher has not added screenshots.</p>}
+        </section>
+      </div>
+    </div>
+
+    <div class="bd-section">
+      <hr class="rail rail--posts" />
+      <div class="bd-split">
+        <section aria-labelledby="trust-h" id="trust">
+          <h2 id="trust-h">Trust and provenance</h2>
+          <p class="small muted bd-section__intro">
+            Each fact on its own, as this site found it. None of them means the bot is safe. <a href={href('/trust/')}>What these mean</a>.
+          </p>
+          <TrustPanel bot={bot} registry={reg} />
+        </section>
+        <section aria-labelledby="resources-h" id="resources">
+          <h2 id="resources-h">Resources</h2>
+          <Resources bot={bot} />
+        </section>
+      </div>
+    </div>
+
+    <section class="bd-section" aria-labelledby="versions-h" id="versions">
+      <hr class="rail rail--posts" />
+      <h2 id="versions-h">Versions</h2>
+      <VersionList releases={detail.releases} limit={LATEST} shown={bot.version} />
+      <p><a href={href(`/bots/${bot.appId}/versions/`)}>{more > 0 ? `All ${detail.releases.length} versions` : 'Versions page'}</a></p>
+    </section>
+
+    <section class="bd-section" aria-labelledby="advisories-h" id="advisories">
+      <hr class="rail rail--posts" />
+      <h2 id="advisories-h">Advisories</h2>
+      <Advisories detail={detail} />
+    </section>
+
+    <section class="bd-section" aria-labelledby="readme-h" id="readme">
+      <hr class="rail rail--posts" />
+      <h2 id="readme-h">From the publisher’s README</h2>
+      <Readme detail={detail} />
+    </section>
+
+    <section class="bd-section" aria-label="Technical details" id="technical">
+      <TechnicalDetails bot={bot} release={shown} registry={reg} />
+    </section>
+  </div>
+</Base>

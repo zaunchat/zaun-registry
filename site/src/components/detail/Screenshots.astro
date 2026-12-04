@@ -1,0 +1,27 @@
+---
+// The listing's screenshots, from its own verified files only, with the publisher's alt text.
+// A screenshot whose file is missing or not a served picture is named, not hidden.
+import type { BotDetail } from '../../lib/types';
+import { pictureOf } from './pictures';
+
+interface Props {
+  detail: BotDetail;
+}
+const { detail } = Astro.props;
+const shots = (detail.listing.screenshots ?? []).map((s) => ({ ...s, pic: pictureOf(detail, s.path) }));
+---
+<ul class="bd-shots" role="list">
+  {shots.map((s) => (
+    <li class="bd-shot">
+      {s.pic ? (
+        <a class="bd-shot__link" href={s.pic.src}>
+          <img src={s.pic.src} width={s.pic.width} height={s.pic.height} alt={s.alt} loading="lazy" decoding="async" />
+          <span class="visually-hidden"> (full size)</span>
+        </a>
+      ) : (
+        <p class="pv-missing">{s.alt}</p>
+      )}
+    </li>
+  ))}
+</ul>
+<p class="small muted">Pictures the publisher supplied. They may not match the bot exactly.</p>

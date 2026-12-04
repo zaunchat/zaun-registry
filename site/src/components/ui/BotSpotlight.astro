@@ -25,7 +25,7 @@ const H = `h${level}` as 'h2' | 'h3' | 'h4';
       <div>
         <H class="spotlight__name">{bot.name}</H>
         <p class="spotlight__by">
-          by <a href={href(`/publishers/${bot.publisher.handle}/`)}>{bot.publisher.name}</a>
+          by <a href={href(`/publishers/${bot.publisher.slug ?? bot.publisher.handle}/`)}>{bot.publisher.name}</a>
         </p>
       </div>
     </div>

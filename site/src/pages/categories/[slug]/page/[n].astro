@@ -1,0 +1,14 @@
+---
+// Pages 2 and later of a long category.
+import type { GetStaticPaths } from 'astro';
+import CategoryPage from '../../../../components/discovery/CategoryPage.astro';
+import { pageCount } from '../../../../components/discovery/lists';
+import { CATEGORIES, botsInCategory } from '../../../../lib/data';
+import type { Category } from '../../../../lib/types';
+
+export const getStaticPaths = (() =>
+  CATEGORIES.flatMap((c) =>
+    Array.from({ length: pageCount(botsInCategory(c.slug).length) - 1 }, (_, i) => ({ params: { slug: c.slug, n: String(i + 2) } })),
+  )) satisfies GetStaticPaths;
+---
+<CategoryPage slug={Astro.params.slug as Category} page={Number(Astro.params.n)} />

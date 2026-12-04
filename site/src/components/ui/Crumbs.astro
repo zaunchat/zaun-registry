@@ -1,0 +1,19 @@
+---
+// The trail back up from a page: one breadcrumb for the whole site. The last item is this
+// page, marked aria-current. Class contract: nav.crumbs[aria-label=Breadcrumb] > ol > li
+import { href } from '../../lib/url';
+
+interface Props {
+  /** Pages above this one, outermost first (site paths, without the base). */
+  trail: { href: string; label: string }[];
+  /** This page's name. */
+  current: string;
+}
+const { trail, current } = Astro.props;
+---
+<nav class="crumbs" aria-label="Breadcrumb">
+  <ol role="list">
+    {trail.map((t) => <li><a href={href(t.href)}>{t.label}</a></li>)}
+    <li><span aria-current="page">{current}</span></li>
+  </ol>
+</nav>

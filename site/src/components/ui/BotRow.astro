@@ -14,8 +14,12 @@ interface Props {
   bot: BotSummary;
   /** Heading level for the name (default 3). */
   level?: 2 | 3 | 4;
+  /** Leave out the source badge where the page already says it (one registry's collection). */
+  hideSource?: boolean;
+  /** Leave out "by …" where the page is the publisher's own. */
+  hidePublisher?: boolean;
 }
-const { bot, level = 3 } = Astro.props;
+const { bot, level = 3, hideSource = false, hidePublisher = false } = Astro.props;
 const H = `h${level}` as "h2" | "h3" | "h4";
 const shown = bot.commands.slice(0, 4);
 const more = bot.commands.length - shown.length;
@@ -29,7 +33,7 @@ const dateText = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'shor
   <div class="bot-row__main">
     <div class="bot-row__head">
       <H class="bot-row__name"><a class="bot-row__link" href={href(`/bots/${bot.appId}/`)}>{bot.name}</a></H>
-      <SourceBadge origin={bot.origin} registry={bot.registry?.name} registryId={bot.registry?.id} size="s" />
+      {!hideSource && <SourceBadge origin={bot.origin} registry={bot.registry?.name} registryId={bot.registry?.id} size="s" />}
     </div>
     <p class="bot-row__summary">{bot.summary}</p>
     {
@@ -43,7 +47,7 @@ const dateText = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'shor
       )
     }
     <p class="bot-row__meta">
-      <span>by {bot.publisher.name}</span>
+      {!hidePublisher && <span>by {bot.publisher.name}</span>}
       <span class="num">v{bot.version}</span>
       <span>updated <time datetime={bot.updated}>{dateText}</time></span>
     </p>

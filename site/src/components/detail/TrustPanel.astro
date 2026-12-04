@@ -1,0 +1,60 @@
+---
+// Trust and provenance: one TrustRow per signal, in the spec's order, each on its own. A
+// missing signal is named and muted. Official and Community follow only from which pinned key
+// signed the catalog (`origin`); a third-party bot gets "does not apply" for both.
+// Integrity is not here: it is the "File checked" line of the install panel.
+import TrustRow from '../ui/TrustRow.astro';
+import { httpsHost } from '../../lib/markdown';
+import { SIGNAL_ORDER, signedBy, type RowSignalKey, type SignalState } from '../../lib/trust';
+import type { BotRow, RegistryRow } from '../../lib/types';
+
+interface Props {
+  bot: BotRow;
+  registry?: RegistryRow;
+}
+const { bot, registry } = Astro.props;
+const t = bot.trust;
+const repoName = (url: string) => (httpsHost(url) === 'github.com' ? new URL(url).pathname.replace(/^\//, '') : url.replace(/^https:\/\//, ''));
+const day = (unix: number) => new Date(unix * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+type Row = { state: SignalState; title?: string; note?: string; link?: { href: string; label: string } };
+const rows: Record<RowSignalKey, Row> = {
+  signature: {
+    state: 'present',
+    title: signedBy(t.signature.publisher, t.signature.key),
+    note: t.signature.keyChanged
+      ? 'Signed with a new key. A registry maintainer approved the change from the previous key.'
+      : undefined,
+  },
+  github: t.github.length
+    ? { state: 'present', title: `Maintained by ${t.github.map((g) => `@${g.login}`).join(', ')}` }
+    : { state: 'absent' },
+  namespace: t.namespace
+    ? {
+        state: 'present',
+        title: `Namespace verified: ${t.namespace.namespace}${
+          t.namespace.domain ? ` (${t.namespace.domain})` : t.namespace.login ? ` (GitHub account @${t.namespace.login})` : ''
+        }`,
+      }
+    : { state: 'absent' },
+  provenance: t.provenance
+    ? { state: 'present', title: `Built by ${repoName(t.provenance.repo)} workflow ${t.provenance.workflow}` }
+    : { state: 'absent' },
+  source: {
+    state: 'present',
+    title: `Source: ${repoName(t.source.repo)} at ${t.source.rev.slice(0, 7)}`,
+    link: t.source.commitUrl && httpsHost(t.source.commitUrl) ? { href: t.source.commitUrl, label: 'View commit' } : undefined,
+  },
+  community: { state: t.origin === 'community' ? 'present' : 'na' },
+  official: { state: t.origin === 'official' ? 'present' : 'na' },
+};
+---
+<ul class="trust-list" role="list">
+  {SIGNAL_ORDER.map((s) => <TrustRow signal={s} {...rows[s]} />)}
+</ul>
+{registry && (
+  <p class="small muted bd-trust__checked">
+    This site checked the catalog of <strong>{registry.name}</strong> (key <code>{registry.id.slice(0, 8)}</code>) against its pinned key. That catalog was issued on {day(registry.issuedAt)} and expires on {day(registry.expires)}.
+    {registry.expired && <strong> It has expired; this page was built from it for testing only.</strong>}
+  </p>
+)}

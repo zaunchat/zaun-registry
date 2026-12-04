@@ -1,0 +1,23 @@
+---
+// The publisher's README, sanitized at build time: no raw HTML, pictures only from the bot's
+// own verified files, https links only, each with its host. Drawn as a bounded region behind a
+// post and closed with an end line, so nobody takes the publisher's claims for facts this site
+// checked.
+import { renderReadme } from '../../lib/markdown';
+import type { BotDetail } from '../../lib/types';
+import { pictureOf } from './pictures';
+
+interface Props {
+  detail: BotDetail;
+}
+const { detail } = Astro.props;
+const html = detail.readme ? renderReadme(detail.readme, { picture: (p) => pictureOf(detail, p), topLevel: 3 }) : '';
+---
+{html ? (
+  <div class="bd-readme-region post-divider">
+    <div class="prose bd-readme" set:html={html} />
+    <p class="small muted bd-readme__end">End of the publisher’s README.</p>
+  </div>
+) : (
+  <p class="muted">The publisher has not written a README.</p>
+)}

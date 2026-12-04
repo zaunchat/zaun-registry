@@ -1,0 +1,31 @@
+---
+// One collection: who chose it, why, and its bots in the order the registry gave.
+import type { GetStaticPaths } from 'astro';
+import PageIntro from '../../components/discovery/PageIntro.astro';
+import { plural } from '../../components/discovery/lists';
+import BotRow from '../../components/ui/BotRow.astro';
+import SourceBadge from '../../components/ui/SourceBadge.astro';
+import Base from '../../layouts/Base.astro';
+import { botsByIds, collection, collections } from '../../lib/data';
+import { href } from '../../lib/url';
+
+export const getStaticPaths = (() => collections().map((c) => ({ params: { slug: c.slug } }))) satisfies GetStaticPaths;
+
+const c = collection(Astro.params.slug)!;
+const rows = botsByIds(c.bots);
+---
+<Base title={c.title} description={c.description ?? `${c.title}: a collection of Zaun bots.`}>
+  <div class="page">
+    <PageIntro title={c.title} lede={c.description} trail={[{ href: '/collections/', label: 'Collections' }]}>
+      {c.description && <p class="small muted">The registry maintainers’ own words.</p>}
+      <p class="muted">
+        Chosen by the maintainers of <strong>{c.registry.name}</strong> · {plural(rows.length, 'bot')}, in their order.
+        <a href={href('/registries/')}>About this registry</a>
+      </p>
+      <SourceBadge origin={c.registry.origin} registry={c.registry.name} registryId={c.registry.id} />
+    </PageIntro>
+    <ol class="bot-list" role="list">
+      {rows.map((b) => <BotRow bot={b} level={2} hideSource />)}
+    </ol>
+  </div>
+</Base>

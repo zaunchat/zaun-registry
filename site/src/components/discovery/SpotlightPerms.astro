@@ -1,0 +1,54 @@
+---
+// The few facts a spotlight shows under "What it can do": what it reads, what it reaches,
+// and any administrator or member-removal permission, in plain words, each with the
+// publisher's reason when the listing gives one. The bot's own page has the full list.
+import type { BotRow, Listing } from '../../lib/types';
+import PermissionItem from '../ui/PermissionItem.astro';
+import { NO_INTERNET, READS_ADDRESSED, READS_ALL } from '../../lib/reach';
+
+interface Props {
+  bot: BotRow;
+  why?: Listing['why'];
+}
+const { bot, why = {} } = Astro.props;
+const hosts = bot.reach.network;
+const strong: [string, string][] = [
+  ['ADMINISTRATOR', 'Has every permission in the community'],
+  ['BAN_MEMBERS', 'Can ban members'],
+  ['KICK_MEMBERS', 'Can remove members'],
+  ['MANAGE_ROLES', 'Can change roles'],
+];
+const powers = strong.filter(([p]) => bot.permissions.includes(p));
+---
+{
+  bot.reach.readsAll ? (
+    <PermissionItem icon="eye" level="sensitive" why={why.message_content}>
+      {READS_ALL.long}
+    </PermissionItem>
+  ) : (
+    <PermissionItem icon="mention">{READS_ADDRESSED.long}</PermissionItem>
+  )
+}
+{
+  hosts.length > 0 ? (
+    <PermissionItem icon="globe" level="sensitive" why={why.network}>
+      Reaches {hosts.map((h, i) => <>{i > 0 && ', '}<span class="token">{h}</span></>)}. The sites it contacts see your host’s network address.
+    </PermissionItem>
+  ) : (
+    <PermissionItem icon="globe">{NO_INTERNET}</PermissionItem>
+  )
+}
+{
+  bot.localNetwork.length > 0 && (
+    <PermissionItem icon="lan" level="sensitive" why={why.local_network}>
+      Reaches your local network: {bot.localNetwork.map((h, i) => <>{i > 0 && ', '}<span class="token">{h}</span></>)}
+    </PermissionItem>
+  )
+}
+{
+  powers.map(([p, text]) => (
+    <PermissionItem icon={p === 'ADMINISTRATOR' ? 'admin' : 'moderate'} level="sensitive" why={why[p]}>
+      {text}
+    </PermissionItem>
+  ))
+}

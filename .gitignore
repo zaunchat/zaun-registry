@@ -2,3 +2,5 @@
 node_modules/
 dist/
 site/src/data/generated/
+site/public/media/
+site/public/wasm/

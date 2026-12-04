@@ -1,0 +1,120 @@
+---
+// One component of a preview message or form, drawn, not live: buttons, menus and fields are
+// pictures of the bot's controls (never focusable, never link-coloured). Pictures come only
+// from the listing's own verified files; a URL is shown with its host and never opened.
+// Recursive (rows, sections, containers, labels).
+import Icon from '../Icon.astro';
+import { pictureOf } from '../detail/pictures';
+import { httpsHost, renderRestricted } from '../../lib/markdown';
+import type { BotDetail, PreviewComponent } from '../../lib/types';
+import { accentOf, as, children, type Btn, type Check, type Choice, type Input, type Labelled, type Opt, type Sel } from './model';
+
+interface Props {
+  c: PreviewComponent;
+  detail: BotDetail;
+}
+const { c, detail } = Astro.props;
+const kids = children(c);
+const t = c.type;
+const btn = t === 2 ? as<Btn>(c) : undefined;
+const sel = [3, 5, 6, 7, 8].includes(t) ? as<Sel>(c) : undefined;
+const input = t === 4 ? as<Input>(c) : undefined;
+const field = t === 18 ? as<Labelled>(c) : undefined;
+const choice = t === 21 || t === 22 ? as<Choice>(c) : undefined;
+const check = t === 23 ? as<Check>(c) : undefined;
+const ENTITY: Record<number, string> = { 5: 'Choose a member', 6: 'Choose a role', 7: 'Choose a member or role', 8: 'Choose a channel' };
+const optText = (o: Opt) => [o.emoji, o.label].filter(Boolean).join(' ');
+const pic = (path: unknown) => (typeof path === 'string' ? pictureOf(detail, path) : undefined);
+const alt = (x: unknown) => (typeof x === 'string' ? x : '');
+const items = t === 12 && Array.isArray(c.items) ? (c.items as { media: string; description?: string }[]) : [];
+const thumb = t === 11 ? pic(c.media) : undefined;
+const hasButtons = t === 1 && kids.some((k) => k.type === 2);
+const linkHost = btn?.style === 5 && btn.url ? httpsHost(btn.url) : null;
+---
+{t === 1 && (
+  <div class="pv-row">
+    {hasButtons && <span class="visually-hidden">Buttons: </span>}
+    {kids.map((k) => <Astro.self c={k} detail={detail} />)}
+  </div>
+)}
+{btn && (
+  <span class="chat-btn pv-btn" data-style={btn.style} data-disabled={btn.disabled ? '' : undefined}>
+    {btn.emoji && <span class="pv-emoji">{btn.emoji}</span>}
+    {btn.label && <span>{btn.label}</span>}
+    {btn.style === 5 && (
+      <>
+        <Icon name="external" size={14} />
+        {linkHost && <span class="pv-host">({linkHost})</span>}
+      </>
+    )}
+    {btn.disabled && <span class="visually-hidden"> (not available)</span>}
+  </span>
+)}
+{sel && (
+  <span class="pv-select">
+    <span class="pv-select__text">{sel.placeholder ?? (sel.type === 3 ? 'Make a selection' : ENTITY[sel.type])}</span>
+    <Icon name="chevron-down" size={16} />
+    {sel.type === 3 && sel.options && (
+      <span class="visually-hidden">. A menu with these choices: {sel.options.map(optText).join(', ')}.</span>
+    )}
+  </span>
+)}
+{input && (
+  <span class="pv-input" data-style={input.style}>
+    {input.value ? <span>{input.value}</span> : <span class="pv-input__placeholder">{input.placeholder ?? ''}</span>}
+  </span>
+)}
+{t === 9 && (
+  <div class="pv-section">
+    <div class="pv-section__text">{kids.map((k) => <Astro.self c={k} detail={detail} />)}</div>
+    {c.accessory ? <div class="pv-section__accessory"><Astro.self c={c.accessory as PreviewComponent} detail={detail} /></div> : null}
+  </div>
+)}
+{t === 10 && <div class="pv-text pv-md" set:html={renderRestricted(String(c.content ?? ''), { breaks: true })} />}
+{t === 11 && (thumb ? (
+  <img class="pv-thumb" src={thumb.src} width={thumb.width} height={thumb.height} alt={alt(c.description)} loading="lazy" decoding="async" />
+) : (
+  <span class="pv-missing">{alt(c.description) || 'Picture'}</span>
+))}
+{t === 12 && (
+  <div class="pv-gallery" data-count={Math.min(items.length, 4)}>
+    {items.map((i) => {
+      const p = pic(i.media);
+      return p ? (
+        <img src={p.src} width={p.width} height={p.height} alt={alt(i.description)} loading="lazy" decoding="async" />
+      ) : (
+        <span class="pv-missing">{alt(i.description) || 'Picture'}</span>
+      );
+    })}
+  </div>
+)}
+{t === 14 && <hr class="pv-sep" data-divider={c.divider === false ? 'none' : 'line'} data-spacing={c.spacing === 2 ? 'large' : 'small'} />}
+{t === 17 && (
+  <div class="pv-container" data-accent={accentOf(c.accent_color)}>
+    {c.spoiler ? <p class="pv-spoiler">Marked as a spoiler</p> : null}
+    {kids.map((k) => <Astro.self c={k} detail={detail} />)}
+  </div>
+)}
+{field && (
+  <div class="pv-field">
+    <span class="pv-field__label">{field.label}</span>
+    {field.description && <span class="pv-field__hint">{field.description}</span>}
+    <Astro.self c={field.component} detail={detail} />
+  </div>
+)}
+{choice && (
+  <ul class="pv-choices" role="list">
+    {choice.options.map((o) => (
+      <li class="pv-choice">
+        <span class="pv-mark" data-shape={t === 21 ? 'round' : 'square'} data-on={o.default ? '' : undefined} aria-hidden="true"></span>
+        <span>{optText(o)}{o.default && <span class="visually-hidden"> (chosen)</span>}</span>
+      </li>
+    ))}
+  </ul>
+)}
+{check && (
+  <span class="pv-choice">
+    <span class="pv-mark" data-shape="square" data-on={check.default ? '' : undefined} aria-hidden="true"></span>
+    <span class="visually-hidden">{check.default ? 'Ticked' : 'Not ticked'}</span>
+  </span>
+)}

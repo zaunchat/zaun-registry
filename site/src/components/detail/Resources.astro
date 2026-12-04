@@ -1,0 +1,33 @@
+---
+// What the shown release asks of the host: memory, CPU time and storage, and the package size.
+// Unset limits fall back to the host's own defaults, which the operator chooses.
+import { worldVersion } from '../../lib/search/model.ts';
+import { bytesText } from '../../lib/perms';
+import type { BotRow } from '../../lib/types';
+
+interface Props {
+  bot: BotRow;
+}
+const { bot } = Astro.props;
+const rows: [string, string][] = [
+  ['Memory', bot.memoryBytes ? `Up to ${bytesText(bot.memoryBytes)}` : 'Your host’s default'],
+  ['CPU time limit', bot.cpuMs ? `${bot.cpuMs} ms` : 'Your host’s default'],
+  ['Storage', bot.storageBytes ? `Up to ${bytesText(bot.storageBytes)}` : 'Keeps no data of its own'],
+  ['Package size', bytesText(bot.size)],
+];
+// The world in the same words search uses; the raw id is in the technical details.
+const world = worldVersion(bot.world);
+---
+<dl class="bd-facts-list">
+  {rows.map(([k, v]) => (
+    <div>
+      <dt>{k}</dt>
+      <dd>{v}</dd>
+    </div>
+  ))}
+  <div>
+    <dt>Works with</dt>
+    <dd>{world ? <>Bot world {world.join('.')} hosts</> : <code>{bot.world}</code>}</dd>
+  </div>
+</dl>
+<p class="small muted">What the publisher asks for. A limit they did not set is your host’s own default.</p>

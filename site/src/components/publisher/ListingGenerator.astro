@@ -1,0 +1,182 @@
+---
+// The starter listing.toml generator on /publish/. A form whose rules mirror the listing format
+// (src/scripts/publish-listing.ts); it runs in the browser only and sends nothing anywhere.
+// Without JS it is hidden and a starter to edit by hand shows instead.
+// Behaviour: src/scripts/publish-form.ts. Field ids are the problem keys validate() returns.
+import './publisher.css';
+import Icon from '../Icon.astro';
+import Button from '../ui/Button.astro';
+import { CATEGORIES } from '../../lib/data';
+import { CAPABILITY_NAMES, LIMITS, PERMISSION_NAMES } from '../../scripts/publish-listing';
+
+const LICENSES = ['MIT', 'Apache-2.0', 'MIT OR Apache-2.0', 'MPL-2.0', 'GPL-3.0-only', 'AGPL-3.0-only', 'BSD-3-Clause', 'ISC', 'Unlicense'];
+const STARTER = `publisher = "your-handle"
+summary = "One line about what the bot does."
+categories = ["utility"]
+license = "MIT"
+
+[source]
+repo = "https://github.com/you/your-bot"
+`;
+---
+<div class="listing-gen-nojs stack">
+  <p>The listing builder needs JavaScript. Here is a starter to edit by hand instead:</p>
+  <pre><code>{STARTER}</code></pre>
+</div>
+
+<form class="listing-gen" id="listing-form" novalidate aria-labelledby="generator-h" data-listing-form>
+  <div class="listing-gen__fields">
+  <div class="listing-gen__summary" id="listing-problems" tabindex="-1" hidden>
+    <p class="listing-gen__summary-title"><Icon name="alert" size={18} /> <span data-problem-count></span></p>
+    <ul data-problem-list></ul>
+  </div>
+
+  <fieldset class="form-group">
+    <legend>About the bot</legend>
+    <div class="form-field">
+      <label for="appId">App id <span class="muted">(optional)</span></label>
+      <input id="appId" name="appId" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="io.github.alice.weather" aria-describedby="appId-hint" />
+      <p class="form-field__hint" id="appId-hint">From your zaun-bot.toml. It only names the folder, <code>bots/‹app id›/</code>; it is not written into the file.</p>
+      <p class="form-field__error" id="appId-error" hidden></p>
+    </div>
+    <div class="form-field">
+      <label for="publisher">Publisher handle <span aria-hidden="true">*</span></label>
+      <input id="publisher" name="publisher" type="text" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="publisher-hint" />
+      <p class="form-field__hint" id="publisher-hint">The name of your file in <code>publishers/</code>: {LIMITS.handle[0]}–{LIMITS.handle[1]} lowercase letters, digits and single hyphens.</p>
+      <p class="form-field__error" id="publisher-error" hidden></p>
+    </div>
+    <div class="form-field">
+      <label for="summary">Summary <span aria-hidden="true">*</span></label>
+      <input id="summary" name="summary" type="text" required autocomplete="off" aria-describedby="summary-hint summary-count" />
+      <p class="form-field__hint"><span id="summary-hint">One line about what the bot does.</span> <span id="summary-count" class="num" data-count-for="summary" data-max={LIMITS.summary[1]}>0 of {LIMITS.summary[1]} characters</span></p>
+      <p class="form-field__error" id="summary-error" hidden></p>
+    </div>
+    <fieldset class="form-field form-choices" id="categories" aria-describedby="categories-hint">
+      <legend>Categories <span aria-hidden="true">*</span></legend>
+      <p class="form-field__hint" id="categories-hint">Choose one to three.</p>
+      <div class="form-choices__grid">
+        {
+          CATEGORIES.map((c) => (
+            <label class="form-check">
+              <input type="checkbox" name="categories" value={c.slug} />
+              <span>{c.label}</span>
+            </label>
+          ))
+        }
+      </div>
+      <p class="form-field__error" id="categories-error" hidden></p>
+    </fieldset>
+    <div class="form-field">
+      <label for="tags">Tags <span class="muted">(optional)</span></label>
+      <input id="tags" name="tags" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="weather, forecast" aria-describedby="tags-hint" />
+      <p class="form-field__hint" id="tags-hint">Words people might search for, separated by commas. At most {LIMITS.tagsMax}, each {LIMITS.tag[0]}–{LIMITS.tag[1]} lowercase letters, digits and hyphens.</p>
+      <p class="form-field__error" id="tags-error" hidden></p>
+    </div>
+    <div class="form-field">
+      <label for="license">Licence <span aria-hidden="true">*</span></label>
+      <input id="license" name="license" type="text" required list="license-list" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="license-hint" />
+      <datalist id="license-list">{LICENSES.map((l) => <option value={l} />)}</datalist>
+      <p class="form-field__hint" id="license-hint">An SPDX expression, like <code>MIT</code> or <code>MIT OR Apache-2.0</code>. <code>zreg validate</code> checks the identifiers.</p>
+      <p class="form-field__error" id="license-error" hidden></p>
+    </div>
+  </fieldset>
+
+  <fieldset class="form-group">
+    <legend>Links</legend>
+    <div class="form-field">
+      <label for="repo">Source repository <span aria-hidden="true">*</span></label>
+      <input id="repo" name="repo" type="url" required autocomplete="url" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="https://github.com/alice/zaun-weather" aria-describedby="repo-hint" />
+      <p class="form-field__hint" id="repo-hint">The repository your releases are built from, with no trailing <code>/</code> or <code>.git</code>.</p>
+      <p class="form-field__error" id="repo-error" hidden></p>
+    </div>
+    {
+      [
+        ['homepage', 'Homepage', 'A page about the bot.'],
+        ['docs', 'Documentation', 'How to use it.'],
+        ['support', 'Support', 'Where people ask for help or report a problem.'],
+      ].map(([id, label, hint]) => (
+        <div class="form-field">
+          <label for={id}>{label} <span class="muted">(optional)</span></label>
+          <input id={id} name={id} type="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="https://" aria-describedby={`${id}-hint`} />
+          <p class="form-field__hint" id={`${id}-hint`}>{hint} An https link.</p>
+          <p class="form-field__error" id={`${id}-error`} hidden></p>
+        </div>
+      ))
+    }
+  </fieldset>
+
+  <fieldset class="form-group" id="commands" aria-describedby="commands-hint">
+    <legend>Commands <span class="muted">(optional)</span></legend>
+    <p class="form-field__hint" id="commands-hint">The slash commands your bot registers. People see them labelled as declared by you: nothing checks them against the bot. Add options by hand later if you need them.</p>
+    <ol class="form-rows" data-rows="command" role="list"></ol>
+    <p class="form-field__error" id="commands-error" hidden></p>
+    <Button variant="secondary" size="s" icon="plus" data-add-row="command">Add a command</Button>
+  </fieldset>
+
+  <fieldset class="form-group" id="why" aria-describedby="why-hint">
+    <legend>Why it asks <span class="muted">(optional)</span></legend>
+    <p class="form-field__hint" id="why-hint">For each permission or capability your bot asks for, one sentence on why. People see it next to the permission, quoted as yours.</p>
+    <ol class="form-rows" data-rows="why" role="list"></ol>
+    <p class="form-field__error" id="why-error" hidden></p>
+    <Button variant="secondary" size="s" icon="plus" data-add-row="why">Add a reason</Button>
+    <datalist id="why-keys">{[...CAPABILITY_NAMES, ...PERMISSION_NAMES].map((k) => <option value={k} />)}</datalist>
+  </fieldset>
+
+  <template id="row-command">
+    <li class="form-row">
+      <div class="form-field">
+        <label data-for="command-name">Command name</label>
+        <input data-id="command-name" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="weather" />
+        <p class="form-field__error" data-id="command-name-error" hidden></p>
+      </div>
+      <div class="form-field">
+        <label data-for="command-description">What it does</label>
+        <input data-id="command-description" type="text" autocomplete="off" />
+        <p class="form-field__error" data-id="command-description-error" hidden></p>
+      </div>
+      <button type="button" class="icon-btn" data-remove-row><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg><span class="visually-hidden" data-remove-label>Remove this command</span></button>
+    </li>
+  </template>
+  <template id="row-why">
+    <li class="form-row">
+      <div class="form-field">
+        <label data-for="why-key">Permission or capability</label>
+        <input data-id="why-key" type="text" list="why-keys" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="SEND_MESSAGES" />
+        <p class="form-field__error" data-id="why-key-error" hidden></p>
+      </div>
+      <div class="form-field">
+        <label data-for="why-text">Why it needs it</label>
+        <input data-id="why-text" type="text" autocomplete="off" />
+        <p class="form-field__error" data-id="why-text-error" hidden></p>
+      </div>
+      <button type="button" class="icon-btn" data-remove-row><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg><span class="visually-hidden" data-remove-label>Remove this reason</span></button>
+    </li>
+  </template>
+
+  </div>
+
+  <div class="listing-gen__output">
+    <div class="listing-gen__output-head">
+      <h3 class="h4" id="listing-out-h">Your listing.toml</h3>
+      <span class="copy">
+        <button type="button" class="btn btn--quiet btn--s copy__btn" data-copy="listing-out">
+          <Icon name="copy" size={16} class="copy__icon-copy" />
+          <Icon name="check" size={16} class="copy__icon-done" />
+          <span class="btn__label">Copy</span>
+        </button>
+        <span class="copy__tip" role="status"></span>
+      </span>
+    </div>
+    <pre class="listing-gen__pre" role="region" aria-labelledby="listing-out-h" tabindex="0"><code id="listing-out" data-listing-out># Fill in the fields marked *.</code></pre>
+    <div class="cluster">
+      <Button variant="primary" type="submit" icon="download">Download listing.toml</Button>
+      <span class="small muted" data-save-path>Save it as <code>bots/‹app id›/listing.toml</code> in your fork of the registry.</span>
+    </div>
+    <p class="visually-hidden" aria-live="polite" data-announcer></p>
+  </div>
+</form>
+
+<script>
+  import { start } from '../../scripts/publish-form';
+  start();
+</script>

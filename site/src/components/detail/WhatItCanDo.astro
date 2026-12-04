@@ -1,0 +1,43 @@
+---
+// "What it can do": everything the shown release's manifest asks for, as sentences a member
+// can judge, sensitive lines first, each with the publisher's reason when they gave one, and
+// what this release added freshly painted. Always followed by the requested-versus-granted
+// note, and by the settings the owner fills in.
+import PermissionItem from '../ui/PermissionItem.astro';
+import { settingsOf, whatItCanDo } from '../../lib/perms';
+import type { CatalogRelease } from '../../lib/types';
+
+interface Props {
+  release: CatalogRelease;
+  why?: Record<string, string>;
+}
+const { release, why = {} } = Astro.props;
+const lines = whatItCanDo(release, why);
+const settings = settingsOf(release.manifest);
+---
+<div class="bd-can">
+  <ul class="perm-list" role="list">
+    {lines.map((l) => (
+      <PermissionItem icon={l.icon} level={l.level} why={l.why} newIn={l.newIn}>
+        {l.text}{l.tokens && l.tokens.map((t, i) => <>{i > 0 && ', '}<span class="token">{t}</span></>)}{l.tail}
+      </PermissionItem>
+    ))}
+  </ul>
+  <p class="small muted bd-can__note">
+    These are what the bot asks for. You approve them, or fewer, when you add it to a community, and your host enforces what you approved.
+  </p>
+  {settings.length > 0 && (
+    <div class="bd-settings">
+      <h3 class="h4">Settings you fill in</h3>
+      <ul class="bd-settings__list" role="list">
+        {settings.map((s) => (
+          <li>
+            <code class="cmd">{s.key}</code>{s.secret && <span class="bd-tag">Secret</span>}
+            <span class="small"> {s.description}{s.default !== undefined && !s.secret && <> (default <code>{s.default}</code>)</>}</span>
+          </li>
+        ))}
+      </ul>
+      <p class="small muted">Your host keeps secret values to itself and never shows them again.</p>
+    </div>
+  )}
+</div>

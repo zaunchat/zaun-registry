@@ -1,0 +1,242 @@
+---
+// What every mark and trust row means: one entry per signal, with the anchors badges and trust
+// rows link to (SourceBadge: #official, #community, #third-party; TrustRow: SIGNALS[*].anchor).
+// It says plainly that no mark means "safe", what review checks and what it does not.
+import '../../components/discovery/discovery.css';
+import Icon from '../../components/Icon.astro';
+import PageIntro from '../../components/discovery/PageIntro.astro';
+import Section from '../../components/discovery/Section.astro';
+import SourceBadge from '../../components/ui/SourceBadge.astro';
+import TrustRow from '../../components/ui/TrustRow.astro';
+import Base from '../../layouts/Base.astro';
+import type { IconName } from '../../lib/icons';
+import { INSTALL_CHECK, SIGNALS, type RowSignalKey, type SignalKey } from '../../lib/trust';
+import { href } from '../../lib/url';
+
+interface Entry {
+  key: SignalKey;
+  icon: IconName;
+  from: string;
+  notMeaning: string;
+  /** A sample "present as" title. */
+  sample?: string;
+}
+
+// What each signal is derived from and what it does not mean, in plain words (from the trust
+// signal specification). Names and one-line meanings come from src/lib/trust.ts.
+const ENTRIES: Entry[] = [
+  {
+    key: 'signature',
+    icon: 'key',
+    from: 'The package’s signature checks out, and the key that made it is one the publisher registered. Registries refuse unsigned packages.',
+    notMeaning: 'That the publisher is who they say they are in the real world, or that their key is still safe. A release signed with a new key after an approved change of key says so next to this signal.',
+    sample: 'Signed by Example · key p3VQhJ8V',
+  },
+  {
+    key: 'github',
+    icon: 'person',
+    from: 'The publisher file lists the GitHub accounts that may change its listings. Registry CI checks each change’s author by numeric account id, and checks each login when it is added.',
+    notMeaning: 'That GitHub or anyone else vouches for the people. Logins can be renamed; the account id is what is checked.',
+    sample: 'Maintained by @alice',
+  },
+  {
+    key: 'namespace',
+    icon: 'namespace',
+    from: 'The bot’s app id sits under a name the publisher proved: an io.github.‹login› name proved by that GitHub account, or a domain whose /.well-known/zaun-publisher.txt lists the publisher’s key.',
+    notMeaning: 'That the domain’s owner is trustworthy, or that the bot is connected to any organisation the name suggests.',
+    sample: 'Namespace verified: example.org',
+  },
+  {
+    key: 'provenance',
+    icon: 'build',
+    from: 'A GitHub build attestation, made by a workflow in the listed source repository for this exact file, which registry CI verified. It is optional.',
+    notMeaning: 'That the source code is safe, or that the build can be reproduced. It says which repository’s workflow built the file.',
+    sample: 'Built by example/zaun-ping release.yml',
+  },
+  {
+    key: 'source',
+    icon: 'code',
+    from: 'The release names a source repository and the full commit it was built from.',
+    notMeaning: 'That anyone has read the code, that it matches the package (that is build provenance), or that the bot is safe. Without build provenance, the commit is the publisher’s claim.',
+    sample: 'Source: example/zaun-ping at 3f2a9c1',
+  },
+];
+
+const rowKey = (k: SignalKey): RowSignalKey | undefined => (k === 'integrity' ? undefined : k);
+---
+<Base
+  title="What the marks mean"
+  description="What each trust mark on Zaun Bots means, what it does not mean, and why none of them means a bot is safe."
+  section="/trust/"
+>
+  <div class="page">
+    <PageIntro
+      title="What the marks mean"
+      lede="None of these marks means a bot is safe. Each mark answers one narrow question about where a bot came from. A bot runs in a sandbox with only the permissions its owner approves; the marks help you decide what to approve."
+    >
+      <ul class="stack">
+        <li>Each mark stands on its own, in words. There is no “verified” mark and no score.</li>
+        <li>A missing mark is named, like “No build provenance”, and never hidden.</li>
+        <li>Only facts this site and your host check set a mark. Nothing a publisher writes can set one.</li>
+      </ul>
+    </PageIntro>
+
+    <Section id="origin" title="Where a bot comes from" intro="These marks come only from which registry key signed the catalog a bot is listed in. Your host and the Zaun app pin those keys.">
+      <ul class="entry-list" role="list">
+        <li class="entry" id="official">
+          <div class="entry__head">
+            <h3 class="entry__title">Official</h3>
+            <SourceBadge origin="official" />
+          </div>
+          <p>{SIGNALS.official.meaning}</p>
+          <dl class="facts">
+            <dt>Comes from</dt>
+            <dd>The catalog was signed by the official registry key pinned in your host or app. Nothing else sets it: not a field in the listing, not the bot’s name, not the registry’s own description of itself.</dd>
+            <dt>Does not mean</dt>
+            <dd>That the bot cannot misbehave.</dd>
+          </dl>
+        </li>
+        <li class="entry" id="community">
+          <div class="entry__head">
+            <h3 class="entry__title" id="community-reviewed">Community reviewed</h3>
+            <SourceBadge origin="community" />
+          </div>
+          <p>{SIGNALS.community.meaning}</p>
+          <dl class="facts">
+            <dt>Comes from</dt>
+            <dd>The catalog was signed by the community registry key pinned in your host or app.</dd>
+            <dt>Does not mean</dt>
+            <dd>A security audit. A maintainer read the change, the permissions it adds and its source link before merging. <a href="#review">What review checks</a></dd>
+          </dl>
+        </li>
+        <li class="entry" id="third-party">
+          <div class="entry__head">
+            <h3 class="entry__title">From another registry</h3>
+            <SourceBadge origin="third_party" registry="Example Bots" registryId="ExAmPlE0registryid" />
+            <span class="small muted">An example</span>
+          </div>
+          <p>
+            Anyone can run a registry. A bot from one shows the registry’s name, which is its own
+            claim, and the first 8 characters of its key id, which you can compare with the key
+            you added. It can never show Official or Community.
+          </p>
+          <dl class="facts">
+            <dt>Comes from</dt>
+            <dd>A key that you, or your host’s operator, chose to add. <a href={href('/registries/')}>How registries work</a></dd>
+            <dt>Does not mean</dt>
+            <dd>That the Zaun project knows the registry or reviewed its bots. Its own maintainers set its rules.</dd>
+          </dl>
+        </li>
+        <li class="entry" id="direct">
+          <div class="entry__head">
+            <h3 class="entry__title">From a file or a link</h3>
+            <span class="muted">No mark</span>
+          </div>
+          <p>
+            A bot installed from a file or a bare web address has no registry behind it, so it
+            shows no mark. Your host still checks its signature and asks you to approve what it
+            asks for.
+          </p>
+        </li>
+      </ul>
+    </Section>
+
+    <Section id="signals" title="Trust signals" intro="A bot’s page lists these in its trust panel, one row each, present or not.">
+      <ul class="entry-list" role="list">
+        {
+          ENTRIES.map((e) => {
+            const info = SIGNALS[e.key];
+            const k = rowKey(e.key);
+            return (
+              <li class="entry" id={info.anchor}>
+                <div class="entry__head">
+                  <span class="entry__mark" aria-hidden="true"><Icon name={e.icon} size={18} /></span>
+                  <h3 class="entry__title">{info.name}</h3>
+                </div>
+                <p>{info.meaning}</p>
+                <dl class="facts">
+                  <dt>Comes from</dt>
+                  <dd>{e.from}</dd>
+                  <dt>Does not mean</dt>
+                  <dd>{e.notMeaning}</dd>
+                  <dt>When it is missing</dt>
+                  <dd>Shown as “{info.absent}”. {info.absentMeaning}</dd>
+                </dl>
+                {k && (
+                  <div class="stack">
+                    <p class="small muted">On a bot’s page, for example:</p>
+                    <ul class="trust-list" role="list">
+                      <TrustRow signal={k} state="present" title={e.sample} />
+                      <TrustRow signal={k} state="absent" />
+                    </ul>
+                  </div>
+                )}
+              </li>
+            );
+          })
+        }
+        <li class="entry" id={SIGNALS.integrity.anchor}>
+          <div class="entry__head">
+            <span class="entry__mark" aria-hidden="true"><Icon name="file-check" size={18} /></span>
+            <h3 class="entry__title">{SIGNALS.integrity.name}</h3>
+          </div>
+          <p>{INSTALL_CHECK}</p>
+          <dl class="facts">
+            <dt>Comes from</dt>
+            <dd>The downloaded file’s size and SHA3-256 digest equal the ones in the signed catalog. Your host checks this; this site never downloads the package, so it shows it as part of installing, not as a mark.</dd>
+            <dt>Does not mean</dt>
+            <dd>That the bot is safe or does what it says. Only that the file is the one the registry listed.</dd>
+          </dl>
+        </li>
+      </ul>
+      <p class="disc-section__intro">
+        Reproducible builds are reserved for a later version: no client can check them yet, so
+        no page shows them.
+      </p>
+    </Section>
+
+    <Section id="review" title="What review checks, and what it does not" intro="Every change to the community registry is a pull request. A merge needs the automated check to pass and a maintainer to approve the latest push.">
+      <div class="split-cols">
+        <div class="stack">
+          <h3 class="h4">The automated check</h3>
+          <ul class="stack">
+            <li>The package is a well-formed, signed file, signed by an active key of its publisher.</li>
+            <li>The key is the same as for earlier releases, unless a maintainer allowed a change of key.</li>
+            <li>The manifest passes the host’s own rules, for a version of the bot interface hosts can run.</li>
+            <li>The release is newer than every earlier one, and released versions are never changed.</li>
+            <li>The author is a maintainer of the publisher, and the app id sits under a name the publisher holds.</li>
+            <li>Text, links, pictures and previews follow the format rules.</li>
+          </ul>
+          <h3 class="h4">What the maintainer reads</h3>
+          <ul class="stack">
+            <li>The permissions, capabilities and internet hosts the release adds since the last one.</li>
+            <li>The source changes since the last release.</li>
+            <li>New publishers, maintainers and keys.</li>
+            <li>New names, and names that look like existing ones.</li>
+            <li>The listing, README and pictures, for misleading or harmful content.</li>
+          </ul>
+        </div>
+        <div class="stack">
+          <h3 class="h4">Review does not prove</h3>
+          <ul class="stack">
+            <li>That the bot is safe or honest. Nobody runs it.</li>
+            <li>That the package was built from the linked source.</li>
+            <li>That the publisher is who they claim to be.</li>
+            <li>That commands, previews, screenshots or reasons are true. They are the publisher’s own words.</li>
+            <li>That a later version behaves like the one reviewed.</li>
+            <li>That the bot is maintained.</li>
+          </ul>
+        </div>
+      </div>
+    </Section>
+
+    <Section id="advisories" title="Advisories and yanked releases" intro="These are not marks, but they are shown next to them.">
+      <ul class="stack">
+        <li>An advisory that covers a version, and is not withdrawn, is shown with its severity when you install, update or check. <a href={href('/advisories/')}>All advisories</a></li>
+        <li>A yanked release is never offered as the latest. Your host installs it only when you name the version and confirm.</li>
+        <li>A release signed by a key its registry revoked counts as yanked.</li>
+        <li>A registry cannot switch a bot off in your community. Your host shows you the advisory, and you decide.</li>
+      </ul>
+    </Section>
+  </div>
+</Base>

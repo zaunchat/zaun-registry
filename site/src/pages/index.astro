@@ -1,19 +1,155 @@
 ---
-// Placeholder home page until the discovery pages land. It links to the design system.
+// Home: what the marketplace is, the fence of real facts, official essentials, curated
+// collections, new and updated bots, categories and the way to publish. Everything listed
+// comes from verified catalogs; with no data the page explains how registries work.
 import ZaunMark from '../components/ZaunMark.astro';
+import CategoryList from '../components/discovery/CategoryList.astro';
+import CollectionList from '../components/discovery/CollectionList.astro';
+import HowRegistriesWork from '../components/discovery/HowRegistriesWork.astro';
+import Section from '../components/discovery/Section.astro';
+import SpotlightPerms from '../components/discovery/SpotlightPerms.astro';
+import { fenceFacts, newestBots, updatedBots } from '../components/discovery/lists';
+import BotRow from '../components/ui/BotRow.astro';
+import BotSpotlight from '../components/ui/BotSpotlight.astro';
 import Button from '../components/ui/Button.astro';
+import HeroFence from '../components/ui/HeroFence.astro';
+import PreviewPlayer from '../components/preview/PreviewPlayer.astro';
 import Base from '../layouts/Base.astro';
+import { botDetail, bots, botsFrom, collections, fileUrl, registries } from '../lib/data';
+import { href } from '../lib/url';
+
+const all = bots();
+const listed = all.length > 0;
+const official = botsFrom('official');
+const featured = official[0];
+const featuredDetail = featured ? botDetail(featured.appId) : undefined;
+const shot = featuredDetail?.listing.screenshots?.[0];
+const shotUrl = featuredDetail && shot ? fileUrl(featuredDetail, shot.path) : undefined;
+const featuredPreview = featuredDetail?.previews[0];
+const moreOfficial = official.slice(1, 5);
+const newest = newestBots(5);
+const updated = updatedBots(5, newest);
+const facts = fenceFacts();
+const regs = registries();
+const showcase = collections().slice(0, 3);
 ---
-<Base title="Zaun Bots">
-  <div class="page stack">
-    <ZaunMark size={72} animate />
-    <h1 class="display">Bots for communities you own.</h1>
-    <p class="lede">
-      Every bot runs in a sandbox inside your own host, with only the permissions you approve.
-      The marketplace is being built.
-    </p>
-    <div class="cluster">
-      <Button variant="primary" href="/brand/">See the design system</Button>
-    </div>
+<Base title="Zaun Bots" section="/">
+  <div class="page">
+    <header class="home-hero">
+      {facts.length < 4 && <ZaunMark size={72} animate />}
+      <h1 class="display">Bots for communities you own.</h1>
+      <p class="lede">
+        Each listing shows what a bot can read and reach, where it came from, and what nobody has
+        checked. Every bot runs in a sandbox in your own host, with only the permissions you approve.
+      </p>
+      {facts.length === 4 && <HeroFence facts={facts} />}
+      <div class="cluster">
+        {
+          listed ? (
+            <Button variant={featured ? 'secondary' : 'primary'} href="/bots/" icon="search">Browse all bots</Button>
+          ) : (
+            <Button variant="primary" href="/registries/">How registries work</Button>
+          )
+        }
+        <a href={href('/trust/')}>What the marks mean</a>
+      </div>
+      {
+        regs.length > 0 && (
+          <p class="small muted">
+            Listed from {regs.map((r, i) => <>{i > 0 && (i === regs.length - 1 ? ' and ' : ', ')}<strong>{r.name}</strong></>)},
+            each checked against its pinned key when this site was built. <a href={href('/registries/')}>About these registries</a>
+          </p>
+        )
+      }
+    </header>
+
+    {
+      !listed && (
+        <Section id="how" title="How it works">
+          <HowRegistriesWork level={3} />
+        </Section>
+      )
+    }
+
+    {
+      featured && (
+        <Section
+          id="official"
+          title="Official essentials"
+          intro="Bots the Zaun project publishes itself. Official means who published it, not that it is safe."
+        >
+          <BotSpotlight bot={featured} level={3}>
+            <SpotlightPerms slot="permissions" bot={featured} why={featuredDetail?.listing.why} />
+            {featuredDetail && featuredPreview ? (
+              <div slot="preview">
+                <PreviewPlayer detail={featuredDetail} preview={featuredPreview.preview} id="home-preview" />
+              </div>
+            ) : shotUrl && shot && (
+              <figure slot="preview" class="stack">
+                <img src={shotUrl} alt={shot.alt} loading="lazy" decoding="async" />
+                <figcaption class="small muted">Screenshot from the publisher.</figcaption>
+              </figure>
+            )}
+          </BotSpotlight>
+          {moreOfficial.length > 0 && (
+            <ol class="bot-list" role="list">
+              {moreOfficial.map((b) => <BotRow bot={b} />)}
+            </ol>
+          )}
+        </Section>
+      )
+    }
+
+    {
+      showcase.length > 0 && (
+        <Section
+          id="collections"
+          title="Collections"
+          intro="Small sets chosen by a registry’s maintainers."
+          more={collections().length > showcase.length ? { href: '/collections/', label: 'All collections' } : undefined}
+        >
+          <CollectionList collections={showcase} />
+        </Section>
+      )
+    }
+
+    {
+      newest.length > 0 && (
+        <Section id="new" title="Recently published" more={{ href: '/bots/', label: 'All bots' }}>
+          <ol class="bot-list" role="list">
+            {newest.map((b) => <BotRow bot={b} />)}
+          </ol>
+        </Section>
+      )
+    }
+
+    {
+      updated.length > 0 && (
+        <Section id="updated" title="Recently updated" intro="New versions of bots that were already listed.">
+          <ol class="bot-list" role="list">
+            {updated.map((b) => <BotRow bot={b} />)}
+          </ol>
+        </Section>
+      )
+    }
+
+    {
+      listed && (
+        <Section id="categories" title="Categories" more={{ href: '/categories/', label: 'All categories' }}>
+          <CategoryList />
+        </Section>
+      )
+    }
+
+    <Section id="publish" title="Publish a bot">
+      <div class="home-cta">
+        <p>
+          Sign your bot with your own key, upload it to a GitHub release, and open a pull request
+          to a registry. No accounts and no tokens. A maintainer reviews each change before it is
+          listed.
+        </p>
+        <Button variant="secondary" href="/publish/" iconEnd="arrow">See how to publish</Button>
+      </div>
+    </Section>
   </div>
 </Base>

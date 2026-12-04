@@ -1,0 +1,60 @@
+---
+// Every publisher with a bot on this site, by name, a page of PUBLISHERS_PAGE_SIZE at a time.
+import EmptyNote from './EmptyNote.astro';
+import PageIntro from './PageIntro.astro';
+import Pager from './Pager.astro';
+import { PUBLISHERS_PAGE_SIZE, pageCount, plural } from './lists';
+import Avatar from '../ui/Avatar.astro';
+import SourceBadge from '../ui/SourceBadge.astro';
+import Base from '../../layouts/Base.astro';
+import { publishers } from '../../lib/data';
+import { href } from '../../lib/url';
+
+interface Props {
+  page: number;
+}
+const { page } = Astro.props;
+const all = [...publishers()].sort((a, b) => a.name.localeCompare(b.name));
+const total = pageCount(all.length, PUBLISHERS_PAGE_SIZE);
+const rows = all.slice((page - 1) * PUBLISHERS_PAGE_SIZE, page * PUBLISHERS_PAGE_SIZE);
+---
+<Base
+  title={page > 1 ? `Publishers, page ${page}` : 'Publishers'}
+  description="The people and teams who publish Zaun bots, with their keys and linked accounts."
+>
+  <div class="page">
+    <PageIntro
+      title="Publishers"
+      lede="The people and teams behind the bots. Each page shows their signing keys, the GitHub accounts that can change their listings, and the namespaces they proved."
+    >
+      {total > 1 && <p class="muted">{plural(all.length, 'publisher')}, by name. Page {page} of {total}.</p>}
+    </PageIntro>
+    {
+      rows.length > 0 ? (
+        <>
+          <ul class="topic-list" role="list">
+            {rows.map((p) => (
+              <li class="topic">
+                <h2 class="topic__name cluster">
+                  <Avatar name={p.name} size="s" />
+                  <a class="topic__link" href={href(`/publishers/${p.slug}/`)}>{p.name}</a>
+                </h2>
+                <span class="topic__count num">{plural(p.bots.length, 'bot')}</span>
+                <p class="topic__blurb">{p.publisher.publisher.description ?? <span class="token">{p.handle}</span>}</p>
+                <p class="topic__blurb"><SourceBadge origin={p.registry.origin} registry={p.registry.name} registryId={p.registry.id} size="s" short /></p>
+              </li>
+            ))}
+          </ul>
+          <Pager base="/publishers/" current={page} total={total} label="Pages of publishers" />
+        </>
+      ) : (
+        <EmptyNote title="No publishers yet" text="This site was built without any registry data, so it lists no publishers.">
+          <p class="cluster cluster--links">
+            <a href={href('/publish/')}>Publish a bot</a>
+            <a href={href('/registries/')}>How registries work</a>
+          </p>
+        </EmptyNote>
+      )
+    }
+  </div>
+</Base>

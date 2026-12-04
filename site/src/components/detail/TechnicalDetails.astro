@@ -1,0 +1,40 @@
+---
+// Everything a careful reader may want to compare by hand: the manifest as signed, digests,
+// world, header hash and key ids. Collapsed by default; find-in-page still reaches it.
+import Disclosure from '../ui/Disclosure.astro';
+import type { BotRow, CatalogRelease, RegistryRow } from '../../lib/types';
+
+interface Props {
+  bot: BotRow;
+  release: CatalogRelease;
+  registry?: RegistryRow;
+}
+const { bot, release, registry } = Astro.props;
+const built = new Date(release.created_at).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
+const rows: [string, string][] = [
+  ['App id', bot.appId],
+  ['Version', release.version],
+  ['World', release.world],
+  ['Package SHA3-256', release.sha3],
+  ['Header hash', release.header_hash],
+  ['Manifest SHA3-256', release.manifest_sha3],
+  ['Publisher key id', release.key],
+  ['Built', built],
+  ['Package address', release.url],
+  ['Source', `${release.source.repo} at ${release.source.rev}`],
+  ['Registry id', bot.registry.id],
+  ...(registry ? ([['Catalog', registry.catalogUrl], ['Catalog serial', String(registry.serial)]] as [string, string][]) : []),
+];
+---
+<Disclosure summary="Technical details" hint="manifest, digests, keys" variant="boxed">
+  <dl class="bd-tech">
+    {rows.map(([k, v]) => (
+      <div>
+        <dt>{k}</dt>
+        <dd><code>{v}</code></dd>
+      </div>
+    ))}
+  </dl>
+  <p class="small bd-tech__label">Manifest of {release.version}, as signed</p>
+  <pre class="bd-tech__json" tabindex="0" aria-label={`Manifest of ${release.version}`}><code>{JSON.stringify(release.manifest, null, 2)}</code></pre>
+</Disclosure>

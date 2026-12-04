@@ -1,0 +1,42 @@
+---
+// Every release of a bot, newest first, with what each added to what the bot asks for, its
+// changelog, and whether it was withdrawn.
+import '../../../../components/detail/detail.css';
+import BotIcon from '../../../../components/ui/BotIcon.astro';
+import SourceBadge from '../../../../components/ui/SourceBadge.astro';
+import VersionList from '../../../../components/detail/VersionList.astro';
+import Base from '../../../../layouts/Base.astro';
+import Crumbs from '../../../../components/ui/Crumbs.astro';
+import { botDetail, botIds } from '../../../../lib/data';
+import { href } from '../../../../lib/url';
+
+export function getStaticPaths() {
+  return botIds().map((app_id) => ({ params: { app_id } }));
+}
+
+const { app_id } = Astro.params;
+const detail = botDetail(app_id);
+if (!detail) throw new Error(`versions page: no detail for ${app_id}`);
+const bot = detail.summary;
+const page = href(`/bots/${bot.appId}/`);
+---
+<Base title={`${bot.name} versions`} description={`Every release of ${bot.name}, with what each one added.`} section="/bots/">
+  <div class="page bd">
+    <Crumbs trail={[{ href: '/bots/', label: 'Bots' }, { href: `/bots/${bot.appId}/`, label: bot.name }]} current="Versions" />
+    <header class="bd-identity">
+      <BotIcon name={bot.name} appId={bot.appId} src={bot.icon} size="l" />
+      <div class="bd-identity__text">
+        <h1>Versions of {bot.name}</h1>
+        <p class="bd-identity__by">
+          <SourceBadge origin={bot.origin} registry={bot.registry.name} registryId={bot.registry.id} />
+          <span>by <a href={href(`/publishers/${bot.publisher.slug}/`)}>{bot.publisher.name}</a></span>
+        </p>
+        <p class="bd-section__intro">
+          Newest first. Each entry says what that release added to what the bot asks for. This site shows version {bot.version}.
+        </p>
+      </div>
+    </header>
+    <VersionList releases={detail.releases} level={2} shown={bot.version} advisoriesAt={page} />
+    <p><a href={page}>Back to {bot.name}</a></p>
+  </div>
+</Base>

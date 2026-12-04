@@ -1,0 +1,72 @@
+---
+// What the registry checked about a publisher, one fact per row with its state in words:
+// each namespace (verified or only claimed) and each GitHub account that may change its
+// listings. A namespace that is only claimed is named and muted, never red.
+// Class contract: ul.check-list > li.check[data-state=present|absent]
+import '../discovery/discovery.css';
+import { UGC_REL } from '../discovery/lists';
+import type { CatalogPublisher } from '../../lib/types';
+import { href } from '../../lib/url';
+
+interface Props {
+  publisher: CatalogPublisher;
+}
+const { publisher } = Astro.props;
+const p = publisher.publisher;
+const verified = new Map(publisher.verified_namespaces.map((v) => [v.namespace, v]));
+const loginOf = (id?: number) => p.maintainers.find((m) => m.github_id === id)?.login;
+const domainOf = (ns: string) => ns.split('.').reverse().join('.');
+// Namespaces the catalog verified, then the publisher file's other claims.
+const names = [...new Set([...publisher.verified_namespaces.map((v) => v.namespace), ...p.namespaces.map((n) => n.name)])];
+---
+<h3 class="h4">Namespaces</h3>
+<p class="small muted">
+  An app id sits under a namespace. <a href={href('/trust/#namespace-verified')}>What “Namespace verified” means</a>
+</p>
+{
+  names.length === 0 ? (
+    <p>This publisher has not claimed a namespace.</p>
+  ) : (
+    <ul class="check-list" role="list">
+      {names.map((ns) => {
+        const v = verified.get(ns);
+        const github = ns.startsWith('io.github.');
+        const login = loginOf(v?.github_id);
+        return (
+          <li class="check" data-state={v ? 'present' : 'absent'}>
+            <span class="check__title"><span class="token">{ns}</span></span>
+            <span class="check__state">{v ? 'Verified' : 'Not verified'}</span>
+            <span class="check__note">
+              {v && github && (
+                <>Proved by GitHub account {v.github_id}{login && <>, last known as @{login}</>}.</>
+              )}
+              {v && !github && (
+                <>Proved by a file at <span class="token">https://{domainOf(ns)}/.well-known/zaun-publisher.txt</span> listing this publisher’s key.</>
+              )}
+              {!v && 'Claimed in the publisher file, but not proved when the catalog was signed. Read it as a label the publisher chose.'}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  )
+}
+
+<h3 class="h4">Linked GitHub accounts</h3>
+<p class="small muted">
+  Only these accounts can change this publisher’s listings. The registry checks the numeric
+  account id; a login is the last one known. <a href={href('/trust/#github-linked-publisher')}>What “GitHub-linked publisher” means</a>
+</p>
+<ul class="check-list" role="list">
+  {
+    p.maintainers.map((m) => (
+      <li class="check" data-state="present">
+        <span class="check__title">
+          <a class="link-external" href={`https://github.com/${m.login}`} rel={UGC_REL}>@{m.login}</a>
+        </span>
+        <span class="check__state">Maintainer</span>
+        <span class="check__note">GitHub account <span class="num">{m.github_id}</span></span>
+      </li>
+    ))
+  }
+</ul>

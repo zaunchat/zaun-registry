@@ -1,0 +1,306 @@
+/* /verify/ only. Global (not scoped), because src/scripts/verify.ts builds the reports at run
+ * time. Tokens only: no raw colours. Prefix vf- so nothing collides with the shared system. */
+
+.vf {
+  --stack-space: var(--space-l);
+}
+
+/* Each section opens with a rail at the same distance as on every other page. */
+.vf > .vf__section {
+  margin-block-start: var(--space-3xl);
+}
+
+.vf-measure,
+.vf-proves,
+.vf-form,
+.vf-report {
+  max-inline-size: var(--measure);
+}
+
+/* ---------- The drop area: a label over a native file input ---------- */
+.vf-drop {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xl) var(--space-m);
+  text-align: center;
+  background: var(--color-surface);
+  border: var(--border-strong) solid var(--color-line-strong);
+  border-radius: var(--radius-l);
+  transition: background var(--dur-1) var(--ease-out);
+
+  &[data-over] {
+    background: var(--color-sulphur-wash);
+    border-color: var(--color-iron);
+  }
+
+  &:has(.vf-drop__input:disabled) {
+    opacity: 0.6;
+  }
+}
+
+.vf-drop__label {
+  display: grid;
+  gap: var(--space-3xs);
+  cursor: pointer;
+}
+
+.vf-drop__title {
+  font-weight: var(--weight-strong);
+  font-size: var(--step-1);
+}
+
+.vf-drop__or {
+  color: var(--color-text-muted);
+}
+
+/* The real input stays in the tab order and is announced; it covers the area for pointer
+ * users, so a click anywhere opens the picker and a drop lands on it. */
+.vf-drop__input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.vf-drop:has(.vf-drop__input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.vf-drop .vf-hint {
+  position: relative;
+}
+
+/* ---------- Fields ---------- */
+.vf-fieldset {
+  --stack-space: var(--space-m);
+  margin: 0;
+  padding: var(--space-m);
+  border: var(--border) solid var(--color-line);
+  border-radius: var(--radius-m);
+  min-inline-size: 0;
+}
+
+.vf-legend {
+  padding-inline: var(--space-2xs);
+  font-weight: var(--weight-strong);
+}
+
+.vf-field {
+  display: grid;
+  gap: var(--space-3xs);
+
+  & > label {
+    font-weight: var(--weight-strong);
+  }
+}
+
+.vf-input {
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding: var(--space-xs) var(--space-s);
+  background: var(--color-surface);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-m);
+
+  &:focus-visible {
+    outline-offset: 1px;
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--color-warning);
+    border-width: var(--border-strong);
+  }
+}
+
+.vf-input--mono {
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+
+.vf-file {
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  font-size: var(--step--1);
+
+  /* Drawn like .btn.btn--secondary.btn--s, so it is clearly the site's own button. */
+  &::file-selector-button {
+    min-block-size: 2rem;
+    margin-inline-end: var(--space-s);
+    padding-inline: var(--space-s);
+    font-family: var(--font-text);
+    font-size: var(--step--1);
+    font-weight: 600;
+    color: var(--color-text);
+    background: transparent;
+    border: var(--border-strong) solid var(--color-line-strong);
+    border-radius: var(--radius-s);
+    cursor: pointer;
+  }
+  &:hover::file-selector-button {
+    border-color: var(--color-text);
+    background: var(--color-hover);
+  }
+}
+
+.vf-or {
+  margin-block: 0;
+}
+
+.vf-form-error {
+  font-weight: var(--weight-strong);
+}
+
+.vf-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+
+  & progress {
+    inline-size: 10rem;
+    accent-color: var(--color-iron);
+  }
+}
+
+/* ---------- What it can and cannot tell you ---------- */
+.vf-proves {
+  display: grid;
+  gap: var(--space-l);
+
+  @media (min-width: 48rem) {
+    grid-template-columns: 1fr 1fr;
+    max-inline-size: none;
+  }
+}
+
+.vf-list {
+  padding-inline-start: 1.2em;
+
+  & > li + li {
+    margin-block-start: var(--space-2xs);
+  }
+}
+
+/* ---------- Reports ---------- */
+.vf-report {
+  --stack-space: var(--space-m);
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.vf-verdict {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-s);
+  align-items: start;
+
+  & h3 {
+    font-size: var(--step-2);
+  }
+
+  & p {
+    margin-block-start: var(--space-3xs);
+  }
+}
+
+.vf-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2xs) var(--space-m);
+  margin: 0;
+
+  @media (min-width: 36rem) {
+    grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr);
+  }
+
+  & dt {
+    color: var(--color-text-muted);
+  }
+
+  & dd {
+    margin: 0 0 var(--space-xs);
+    overflow-wrap: anywhere;
+
+    @media (min-width: 36rem) {
+      margin-block-end: 0;
+    }
+  }
+}
+
+/* "Claimed, not verified": named, never alarming. The dashed edge is the system's mark for a
+ * missing signal. */
+.vf-claimed {
+  display: inline-block;
+  margin-inline-start: var(--space-2xs);
+  padding: 0 var(--space-2xs);
+  font-size: var(--step--1);
+  color: var(--color-text-muted);
+  border: var(--border) dashed var(--color-line-strong);
+  border-radius: var(--radius-xs);
+  white-space: nowrap;
+}
+
+.vf-errors {
+  display: grid;
+  gap: var(--space-s);
+  padding: 0;
+  list-style: none;
+
+  & > li {
+    display: grid;
+    gap: var(--space-3xs);
+    padding-inline-start: var(--space-s);
+    border-inline-start: var(--rail-top) solid var(--color-line-strong);
+  }
+}
+
+.vf-error__code {
+  font-weight: var(--weight-strong);
+}
+
+.vf-error__hint {
+  color: var(--color-text-muted);
+}
+
+.vf-listed {
+  display: grid;
+  gap: var(--space-2xs);
+}
+
+.vf-pre {
+  max-block-size: 24rem;
+  overflow: auto;
+  padding: var(--space-s);
+  font-size: var(--step--1);
+  background: var(--color-sunk);
+  border-radius: var(--radius-m);
+}
+
+@media (forced-colors: active) {
+  .vf-drop,
+  .vf-claimed,
+  .vf-input {
+    border-color: CanvasText;
+  }
+  .vf-drop[data-over] {
+    outline: 2px solid Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vf-drop {
+    transition: none;
+  }
+}

@@ -15,8 +15,10 @@ interface Props {
   /** The command that matched the query, shown at the end. */
   command?: string;
   selected?: boolean;
+  /** Leave out the source badge where the list already says it (one registry's collection). */
+  hideSource?: boolean;
 }
-const { bot, match, command, selected = false } = Astro.props;
+const { bot, match, command, selected = false, hideSource = false } = Astro.props;
 let parts: [string, string, string] = [bot.name, '', ''];
 if (match) {
   const i = bot.name.toLowerCase().indexOf(match.toLowerCase());
@@ -28,7 +30,7 @@ if (match) {
   <a class="bot-compact__name" href={href(`/bots/${bot.appId}/`)}>
     {parts[0]}{parts[1] && <mark>{parts[1]}</mark>}{parts[2]}
   </a>
-  <SourceBadge origin={bot.origin} registry={bot.registry?.name} registryId={bot.registry?.id} size="s" short />
+  {!hideSource && <SourceBadge origin={bot.origin} registry={bot.registry?.name} registryId={bot.registry?.id} size="s" short />}
   <span class="bot-compact__summary">{bot.summary}</span>
   {command && <code class="cmd cmd--match">/{command}</code>}
 </li>

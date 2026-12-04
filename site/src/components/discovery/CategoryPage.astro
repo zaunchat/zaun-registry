@@ -1,0 +1,61 @@
+---
+// One category: its bots as listing rows, by name, a page of PAGE_SIZE at a time. All nine
+// categories always have a page; an empty one says so and points to the others.
+import EmptyNote from './EmptyNote.astro';
+import PageIntro from './PageIntro.astro';
+import Pager from './Pager.astro';
+import { PAGE_SIZE, pageCount, plural } from './lists';
+import BotRow from '../ui/BotRow.astro';
+import Base from '../../layouts/Base.astro';
+import { CATEGORIES, bots, botsInCategory } from '../../lib/data';
+import type { Category } from '../../lib/types';
+import { href } from '../../lib/url';
+
+interface Props {
+  slug: Category;
+  page: number;
+}
+const { slug, page } = Astro.props;
+const cat = CATEGORIES.find((c) => c.slug === slug)!;
+const all = [...botsInCategory(cat.slug)].sort((a, b) => a.name.localeCompare(b.name));
+const total = pageCount(all.length);
+const rows = all.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+const others = CATEGORIES.filter((c) => c.slug !== cat.slug);
+const base = `/categories/${cat.slug}/`;
+---
+<Base
+  title={page > 1 ? `${cat.label} bots, page ${page}` : `${cat.label} bots`}
+  description={`${cat.blurb} Zaun bots in the ${cat.label} category.`}
+>
+  <div class="page">
+    <PageIntro title={cat.label} lede={cat.blurb} trail={[{ href: '/categories/', label: 'Categories' }]}>
+      {all.length > 0 && <p class="muted">{plural(all.length, 'bot')}, by name.{total > 1 && ` Page ${page} of ${total}.`}</p>}
+    </PageIntro>
+    {
+      rows.length > 0 ? (
+        <>
+          <ol class="bot-list" role="list">
+            {rows.map((b) => <BotRow bot={b} level={2} />)}
+          </ol>
+          <Pager base={base} current={page} total={total} label={`Pages of ${cat.label.toLowerCase()} bots`} />
+        </>
+      ) : (
+        <EmptyNote
+          title={`No ${cat.label.toLowerCase()} bots yet`}
+          text={bots().length === 0 ? 'This site was built without any registry data, so no category has bots yet.' : 'No registry this site shows lists a bot in this category yet.'}
+        >
+          <p class="cluster cluster--links">
+            <a href={href('/publish/')}>Publish a bot</a>
+            <a href={href('/registries/')}>How registries work</a>
+          </p>
+        </EmptyNote>
+      )
+    }
+    <nav class="disc-section" aria-labelledby="other-cats">
+      <h2 id="other-cats" class="h4">Other categories</h2>
+      <ul class="cluster cluster--links" role="list">
+        {others.map((c) => <li><a href={href(`/categories/${c.slug}/`)}>{c.label}</a></li>)}
+      </ul>
+    </nav>
+  </div>
+</Base>

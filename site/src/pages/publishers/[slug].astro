@@ -1,0 +1,90 @@
+---
+// A publisher: who they say they are (their words, attributed), what the registry checked
+// (namespaces, linked GitHub accounts, signing keys), their bots, and advisories that name
+// their bots or keys.
+import type { GetStaticPaths } from 'astro';
+import EmptyNote from '../../components/discovery/EmptyNote.astro';
+import PageIntro from '../../components/discovery/PageIntro.astro';
+import Section from '../../components/discovery/Section.astro';
+import { UGC_REL, advisoryAnchor, hostOf, isHttps, plural, severityLabel } from '../../components/discovery/lists';
+import PublisherIdentity from '../../components/publisher/PublisherIdentity.astro';
+import PublisherKeys from '../../components/publisher/PublisherKeys.astro';
+import Avatar from '../../components/ui/Avatar.astro';
+import BotRow from '../../components/ui/BotRow.astro';
+import SourceBadge from '../../components/ui/SourceBadge.astro';
+import Base from '../../layouts/Base.astro';
+import { advisories, botsByPublisher, publisher, publishers, registry } from '../../lib/data';
+import { href } from '../../lib/url';
+
+export const getStaticPaths = (() => publishers().map((p) => ({ params: { slug: p.slug } }))) satisfies GetStaticPaths;
+
+const p = publisher(Astro.params.slug)!;
+const info = p.publisher.publisher;
+const rows = botsByPublisher(p.slug);
+const keyIds = new Set(info.keys.map((k) => k.id));
+const related = advisories().filter(
+  (a) =>
+    a.registry.id === p.registry.id &&
+    (a.bots.some((id) => p.bots.includes(id)) || (a.advisory.revoked_keys ?? []).some((k) => keyIds.has(k))),
+);
+---
+<Base title={p.name} description={info.description ?? `${p.name} publishes Zaun bots.`}>
+  <div class="page">
+    <PageIntro title={p.name} trail={[{ href: '/publishers/', label: 'Publishers' }]}>
+      <div class="cluster">
+        <Avatar name={p.name} size="l" />
+        <p class="muted">
+          Publisher <span class="token">{p.handle}</span> in <strong>{p.registry.name}</strong> · {plural(rows.length, 'bot')}
+        </p>
+      </div>
+      <SourceBadge origin={p.registry.origin} registry={p.registry.name} registryId={p.registry.id} />
+      {info.description && (
+        <p class="lede"><span class="visually-hidden">The publisher’s description: </span>{info.description}</p>
+      )}
+      {isHttps(info.url) && (
+        <p>
+          <a class="link-external" href={info.url} rel={UGC_REL}>Their website</a>
+          <span class="muted"> · <span class="token">{hostOf(info.url)}</span></span>
+        </p>
+      )}
+      <p class="small muted">The name, description and website are the publisher’s own words. The rest of this page is what the registry checked.</p>
+    </PageIntro>
+
+    <Section id="bots" title="Bots">
+      {rows.length > 0 ? (
+        <ol class="bot-list" role="list">
+          {rows.map((b) => <BotRow bot={b} hidePublisher />)}
+        </ol>
+      ) : (
+        <EmptyNote title="No bots shown" text="This publisher has no bot with an installable release on this site." />
+      )}
+    </Section>
+
+    <Section id="identity" title="Identity">
+      <div class="stack">
+        <PublisherIdentity publisher={p.publisher} />
+      </div>
+    </Section>
+
+    <Section id="keys" title="Signing keys">
+      <PublisherKeys publisher={p.publisher} registry={registry(p.registry.id)} />
+    </Section>
+
+    <Section id="advisories" title="Advisories">
+      {related.length > 0 ? (
+        <ul class="check-list" role="list">
+          {related.map((a) => (
+            <li class="check" data-state="present">
+              <span class="check__title">
+                <a href={href(`/advisories/#${advisoryAnchor(a)}`)}>{a.advisory.id}</a>: {a.advisory.summary}
+              </span>
+              <span class="check__state">{a.advisory.withdrawn ? 'Withdrawn' : severityLabel(a.advisory.severity)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="muted">No advisory names this publisher’s bots or keys.</p>
+      )}
+    </Section>
+  </div>
+</Base>

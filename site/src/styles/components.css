@@ -189,20 +189,47 @@
   }
 }
 
-/* Narrow screens: navigation drops to its own row; search becomes icon-sized. */
+/* Narrow screens: the logo takes the first row; navigation, then search and theme, share the
+   second, so the order you see is the order Tab takes. Search becomes icon-sized. */
 @media (width < 46rem) {
   .site-header__inner {
-    flex-wrap: wrap;
-    row-gap: 0;
-    gap: var(--space-s);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'logo logo'
+      'nav tools';
+    gap: 0 var(--space-s);
+  }
+  .site-header__inner > :first-child {
+    grid-area: logo;
+    justify-self: start;
   }
   .site-nav {
-    order: 3;
-    inline-size: 100%;
-    margin-inline: calc(var(--space-s) * -1);
+    grid-area: nav;
+    min-inline-size: 0;
+    margin-inline-start: calc(var(--space-xs) * -1);
+  }
+  .site-nav__list {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .site-nav__link {
+    padding-inline: var(--space-xs);
   }
   .site-nav__link[aria-current='page']::after {
+    inset-inline: var(--space-xs);
     inset-block-end: 0;
+  }
+  .site-header__tools {
+    grid-area: tools;
+  }
+}
+
+/* Short viewports (a phone on its side, or zoomed in): the header scrolls away with the page
+   instead of covering a third of it. */
+@media (height < 30rem) {
+  .site-header {
+    position: static;
   }
 }
 
@@ -247,8 +274,6 @@
   }
   & a {
     color: var(--color-text);
-    /* Keep the external-link glyph on the same line as its last word. */
-    white-space: nowrap;
   }
 }
 
@@ -673,9 +698,11 @@ html:not([data-search]) .search-trigger__hint {
 .tabs__list {
   display: flex;
   gap: var(--space-2xs);
+  /* overflow-x alone makes overflow-y auto too, and the 1px rail overlap then shows a
+     vertical scrollbar. */
   overflow-x: auto;
+  overflow-y: hidden;
   border-block-end: var(--border) solid var(--color-line);
-  scrollbar-width: thin;
 }
 
 .tabs__tab {
@@ -709,6 +736,12 @@ html:not([data-search]) .search-trigger__hint {
 
   &:focus-visible {
     outline-offset: -2px;
+  }
+}
+
+@media (width < 30rem) {
+  .tabs__tab {
+    padding-inline: var(--space-s);
   }
 }
 
@@ -871,14 +904,20 @@ html:not(.js) .tabs__list {
   user-select: none;
 }
 
+/* Values wrap, never scroll: a scrolled command hides its end from keyboard users. Commands
+   break at spaces (a long word only when it must), and a flag never splits (.copyfield__flag). */
 .copyfield__code {
   flex: 1;
   min-inline-size: 0;
   padding: var(--space-s);
-  overflow-x: auto;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
   font-size: var(--step--1);
-  scrollbar-width: thin;
+}
+
+.copyfield__flag {
+  white-space: nowrap;
 }
 
 :not(pre) > code.copyfield__code {
@@ -1768,7 +1807,7 @@ html:not(.js) .tabs__list {
 }
 
 .spotlight__name {
-  font-size: var(--step-6);
+  font-size: var(--step-5);
   font-stretch: var(--stretch-display);
   line-height: 0.95;
   letter-spacing: -0.02em;
@@ -1899,8 +1938,9 @@ html:not(.js) .tabs__list {
   margin: 0 var(--space-m) var(--space-m);
   padding: var(--space-s) var(--space-m);
   font-size: var(--step--1);
-  color: var(--color-text-faint);
-  background: var(--color-sunk);
+  color: var(--color-text-muted);
+  /* Dashed and empty, so it never reads as a field you can type in. */
+  border: var(--border) dashed var(--color-line);
   border-radius: var(--radius-m);
 }
 
@@ -2251,5 +2291,26 @@ html:not(.js) .tabs__list {
   }
   .paint {
     clip-path: none;
+  }
+}
+
+/* =====================================================================================
+ * Breadcrumb (components/ui/Crumbs.astro): one trail for every page.
+ * ===================================================================================== */
+.crumbs {
+  font-size: var(--step--1);
+  color: var(--color-text-muted);
+
+  & ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2xs) var(--space-xs);
+    padding: 0;
+    list-style: none;
+  }
+  & li + li::before {
+    content: '/';
+    margin-inline-end: var(--space-xs);
+    color: var(--color-text-faint);
   }
 }

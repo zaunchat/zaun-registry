@@ -1,0 +1,11 @@
+---
+// Pages 2 and later of the publishers list.
+import type { GetStaticPaths } from 'astro';
+import PublishersPage from '../../../components/discovery/PublishersPage.astro';
+import { PUBLISHERS_PAGE_SIZE, pageCount } from '../../../components/discovery/lists';
+import { publishers } from '../../../lib/data';
+
+export const getStaticPaths = (() =>
+  Array.from({ length: pageCount(publishers().length, PUBLISHERS_PAGE_SIZE) - 1 }, (_, i) => ({ params: { n: String(i + 2) } }))) satisfies GetStaticPaths;
+---
+<PublishersPage page={Number(Astro.params.n)} />

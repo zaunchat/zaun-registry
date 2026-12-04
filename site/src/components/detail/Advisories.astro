@@ -1,0 +1,47 @@
+---
+// Security advisories its own registry published about this bot, drawn by the shared
+// AdvisoryEntry, each with what it means for the shown version. Only an advisory that covers
+// the shown version is drawn in Garnet.
+import AdvisoryEntry from '../discovery/AdvisoryEntry.astro';
+import type { Advisory, BotDetail } from '../../lib/types';
+
+interface Props {
+  detail: BotDetail;
+}
+const { detail } = Astro.props;
+const bot = detail.summary;
+const current = new Set(bot.advisories.map((a) => a.id));
+const covered = (a: Advisory) => detail.releases.filter((r) => r.advisories.includes(a.id)).map((r) => r.release.version);
+const range = (a: Advisory) => {
+  const x = a.affected?.find((f) => f.app_id === bot.appId);
+  if (!x) return undefined;
+  if (x.introduced && x.fixed) return `Versions from ${x.introduced} up to, not including, ${x.fixed}`;
+  if (x.fixed) return `Versions before ${x.fixed}`;
+  if (x.introduced) return `Version ${x.introduced} and later`;
+  return 'Every version';
+};
+---
+{detail.advisories.length === 0 ? (
+  <p>Its registry has published no advisories about {bot.name}.</p>
+) : (
+  <div class="stack">
+    {detail.advisories.map((a) => {
+      const affects = current.has(a.id) && !a.withdrawn;
+      const versions = covered(a);
+      const fixed = a.affected?.find((f) => f.app_id === bot.appId)?.fixed;
+      return (
+        <AdvisoryEntry advisory={a} registry={bot.registry} id={`advisory-${a.id}`} covers={affects} forBot level={3}>
+          {!a.withdrawn && (
+            <p class="small">
+              {range(a) && <>{range(a)}. </>}
+              {affects
+                ? `It covers ${bot.version}, the version shown here.${fixed ? ` Update to ${fixed} when it is available.` : ''}`
+                : `It does not cover ${bot.version}, the version shown here.`}
+              {versions.length > 0 && <> Listed versions it covers: {versions.join(', ')}.</>}
+            </p>
+          )}
+        </AdvisoryEntry>
+      );
+    })}
+  </div>
+)}

@@ -1,0 +1,221 @@
+---
+// /verify/: check a .zbot file, or a registry catalog against a pinned key, in the browser.
+// The checks are the registry's own Rust code compiled to WebAssembly (crates/zaun-registry-wasm),
+// loaded only when someone picks a file. Nothing is uploaded. The island is
+// src/scripts/verify.ts; it renders every report with textContent, never HTML.
+//
+// The module comes from public/wasm/ (scripts/wasm-build.mjs). Without it the page still builds
+// and says plainly that the checker is not part of this build.
+import { existsSync, readFileSync } from 'node:fs';
+import Icon from '../../components/Icon.astro';
+import SourceBadge from '../../components/ui/SourceBadge.astro';
+import Base from '../../layouts/Base.astro';
+import { registries } from '../../lib/data';
+import { href } from '../../lib/url';
+import './_verify.css';
+
+interface WasmManifest {
+  js: string;
+  wasm: string;
+  wasmBytes: number;
+}
+const proc = (globalThis as { process?: { cwd(): string } }).process;
+const manifestFile = `${proc?.cwd() ?? '.'}/public/wasm/manifest.json`;
+const wasm: WasmManifest | null = existsSync(manifestFile)
+  ? (JSON.parse(readFileSync(manifestFile, 'utf8')) as WasmManifest)
+  : null;
+const wasmMiB = wasm ? (wasm.wasmBytes / 1048576).toFixed(1) : '';
+
+// This page alone runs WebAssembly, and may fetch a catalog URL that someone types in.
+// Adding a script resource replaces Astro's default 'self', so restore it first (check-dist
+// fails if a page loses it).
+Astro.csp?.insertScriptResource("'self'");
+Astro.csp?.insertScriptResource("'wasm-unsafe-eval'");
+Astro.csp?.insertDirective("connect-src 'self' https:");
+
+// Registries this site shows, so a checked catalog's key can be named. The full public key is
+// not in the site's data (only its id), so people supply the key themselves.
+const shown = registries().map((r) => ({
+  id: r.id,
+  name: r.name,
+  origin: r.origin,
+  catalogUrl: r.catalogUrl,
+  key: (r as { key?: string }).key ?? '',
+}));
+const PACKAGE_MAX = 65 * 1024 * 1024;
+---
+<Base
+  title="Check a bot file"
+  description="Check a Zaun bot package or a registry catalog in your browser. Nothing is uploaded."
+>
+  <div class="page stack vf"
+    data-verify
+    data-wasm-js={wasm ? href(`/wasm/${wasm.js}`) : undefined}
+    data-wasm={wasm ? href(`/wasm/${wasm.wasm}`) : undefined}
+    data-sha3-base={href('/verify/sha3/')}
+    data-bots-base={href('/bots/')}
+    data-package-max={PACKAGE_MAX}
+    data-registries={JSON.stringify(shown)}
+  >
+    <header class="vf__intro stack">
+      <h1 class="h1">Check a bot file</h1>
+      <p class="lede">
+        Pick a <code>.zbot</code> file. Your browser checks its signature and its contents with
+        the same code the registry runs. The file never leaves your device.
+      </p>
+    </header>
+
+    <noscript>
+      <p class="callout">
+        <Icon name="info" />
+        <span>Checking runs in your browser, so it needs JavaScript and WebAssembly. Your host
+        checks every file again before it installs anything.</span>
+      </p>
+    </noscript>
+
+    {!wasm && (
+      <p class="callout callout--warning" data-vf-missing>
+        <Icon name="alert" />
+        <span>
+          <strong class="callout__title">The checker is not part of this build.</strong>
+          Whoever built this site skipped the WebAssembly step (<code>node scripts/wasm-build.mjs</code>).
+          You can still check a file with <code>zreg</code> on your own computer.
+        </span>
+      </p>
+    )}
+
+    <section class="vf__section stack" aria-labelledby="vf-pkg-title">
+      <hr class="rail rail--posts" />
+      <h2 class="h2" id="vf-pkg-title">A bot package</h2>
+      <form class="vf-form stack" data-vf-form="package" aria-labelledby="vf-pkg-title">
+        <div class="vf-drop" data-vf-drop>
+          <Icon name="upload" size={28} />
+          <label class="vf-drop__label" for="vf-pkg-file">
+            <span class="vf-drop__title">Choose a <code>.zbot</code> file</span>
+            <span class="vf-drop__or">or drop it here</span>
+          </label>
+          <input class="vf-drop__input" id="vf-pkg-file" name="package" type="file"
+            accept=".zbot,application/octet-stream" aria-describedby="vf-pkg-hint" disabled={!wasm} />
+          <p class="vf-hint small muted" id="vf-pkg-hint">
+            Up to 65 MiB. The first check loads the checker ({wasmMiB ? `${wasmMiB} MiB` : 'about 1 MiB'}) once.
+          </p>
+        </div>
+      </form>
+      <div class="vf-progress" data-vf-progress="package" hidden>
+        <progress aria-labelledby="vf-pkg-progress-label"></progress>
+        <span id="vf-pkg-progress-label" class="small muted">Checking the file…</span>
+      </div>
+      <div class="vf-report stack" data-vf-report="package" tabindex="-1" aria-labelledby="vf-pkg-report-title" hidden></div>
+    </section>
+
+    <section class="vf__section stack" aria-labelledby="vf-proves-title">
+      <hr class="rail rail--posts" />
+      <h2 class="h2" id="vf-proves-title">What this check can and cannot tell you</h2>
+      <div class="vf-proves">
+        <div class="stack">
+          <h3 class="h4">It shows</h3>
+          <ul class="vf-list">
+            <li>Whether the file is a well-formed bot package.</li>
+            <li>Whether it was signed by the key it names, and has not changed since.</li>
+            <li>Whether it passes the registry’s package checks: size, memory, world and manifest.</li>
+            <li>Whether this exact file is listed in a registry this site shows, matched by its SHA3-256 digest.</li>
+          </ul>
+        </div>
+        <div class="stack">
+          <h3 class="h4">It does not show</h3>
+          <ul class="vf-list">
+            <li>Who holds the signing key. A key id is not a name; a registry listing is what ties a key to a publisher.</li>
+            <li>What the bot does when it runs. A valid signature is not a review.</li>
+            <li>Whether a registry has withdrawn the file since this site was last built.</li>
+          </ul>
+        </div>
+      </div>
+      <p class="small muted vf-measure">
+        Your host checks every file again before it installs anything, against the registry
+        catalogs it trusts, and runs the bot with only the permissions you approve.
+        <a href={href('/trust/')}>What the marks mean</a>.
+      </p>
+    </section>
+
+    <section class="vf__section stack" aria-labelledby="vf-cat-title">
+      <hr class="rail rail--posts" />
+      <h2 class="h2" id="vf-cat-title">A registry catalog</h2>
+      <p class="vf-measure">
+        Check a registry’s <code>catalog.json</code> and its signature against the registry key you
+        trust. Pin the key from a source you trust, such as the registry’s own repository, never
+        from the catalog itself.
+      </p>
+      <form class="vf-form vf-cat stack" data-vf-form="catalog" aria-labelledby="vf-cat-title" novalidate>
+        <fieldset class="vf-fieldset stack">
+          <legend class="vf-legend">Catalog</legend>
+          <div class="vf-field">
+            <label for="vf-cat-url">Catalog address</label>
+            <span class="vf-hint small muted" id="vf-cat-url-hint">An https address. The signature is read from the same address with <code>.sig</code> added. Your browser fetches it directly.</span>
+            <input class="vf-input" id="vf-cat-url" name="url" type="url" inputmode="url"
+              autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
+              placeholder="https://example.org/catalog.json" aria-describedby="vf-cat-url-hint"
+              list="vf-cat-known" />
+            <datalist id="vf-cat-known">
+              {shown.map((r) => <option value={r.catalogUrl}>{r.name}</option>)}
+            </datalist>
+          </div>
+          <p class="vf-or small muted">Or use files you downloaded:</p>
+          <div class="vf-field">
+            <label for="vf-cat-file"><code>catalog.json</code> file</label>
+            <input class="vf-file" id="vf-cat-file" name="catalog" type="file" accept=".json,application/json" />
+          </div>
+          <div class="vf-field">
+            <label for="vf-cat-sig"><code>catalog.json.sig</code> file</label>
+            <input class="vf-file" id="vf-cat-sig" name="sig" type="file" accept=".sig,text/plain" />
+          </div>
+        </fieldset>
+        <fieldset class="vf-fieldset stack">
+          <legend class="vf-legend">Registry key</legend>
+          <div class="vf-field">
+            <label for="vf-cat-key">Public key</label>
+            <span class="vf-hint small muted" id="vf-cat-key-hint">The <code>key</code> value from the registry’s <code>.key.pub</code> file or its <code>registry.toml</code>. You can paste the whole file.</span>
+            <textarea class="vf-input vf-input--mono" id="vf-cat-key" name="key" rows="3"
+              autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
+              aria-describedby="vf-cat-key-hint"></textarea>
+          </div>
+          <div class="vf-field">
+            <label for="vf-cat-keyfile">Or a <code>.key.pub</code> file</label>
+            <input class="vf-file" id="vf-cat-keyfile" name="keyfile" type="file" accept=".pub,.toml,text/plain" />
+          </div>
+        </fieldset>
+        <p class="vf-form-error small" data-vf-form-error id="vf-cat-error" hidden></p>
+        <div class="cluster">
+          <button class="btn btn--secondary btn--m" type="submit" disabled={!wasm}>
+            <Icon name="file-check" size={18} />
+            <span class="btn__label">Check catalog</span>
+          </button>
+        </div>
+      </form>
+      <div class="vf-progress" data-vf-progress="catalog" hidden>
+        <progress aria-labelledby="vf-cat-progress-label"></progress>
+        <span id="vf-cat-progress-label" class="small muted">Checking the catalog…</span>
+      </div>
+      <div class="vf-report stack" data-vf-report="catalog" tabindex="-1" hidden></div>
+      <p class="small muted vf-measure">
+        This check has no memory, so it cannot tell whether someone served an older catalog
+        than the last one you saw. Your host remembers each registry’s last serial and refuses
+        older ones.
+      </p>
+    </section>
+
+    {/* Markup the island clones, so its badges and icons match the design system. */}
+    {shown.map((r) => (
+      <template data-vf-badge={r.id}>
+        <SourceBadge origin={r.origin} registry={r.name} registryId={r.id} size="s" />
+      </template>
+    ))}
+    <template data-vf-icon="check"><Icon name="check" /></template>
+    <template data-vf-icon="alert"><Icon name="alert" /></template>
+    <template data-vf-icon="info"><Icon name="info" /></template>
+  </div>
+</Base>
+
+<script>
+  import { start } from '../../scripts/verify';
+  start();
+</script>

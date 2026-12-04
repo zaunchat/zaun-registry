@@ -1,0 +1,41 @@
+---
+// What a visitor sees when the site was built with no registry data: how registries work, in
+// three steps, and where to go next. Used on the home page and wherever a list is empty
+// because no registry is configured.
+import './discovery.css';
+import { REGISTRY_DEFINITION } from './lists';
+import { href } from '../../lib/url';
+
+interface Props {
+  /** Heading level of the block's title. */
+  level?: 2 | 3;
+}
+const { level = 2 } = Astro.props;
+const H = `h${level}` as 'h2' | 'h3';
+---
+<div class="stack">
+  <H>No registry is listed yet</H>
+  <p class="lede">
+    {REGISTRY_DEFINITION} This site checks each catalog’s signature against a key it pins before
+    it shows a single bot. It was built without one, so there is nothing to list yet.
+  </p>
+  <ol class="how-steps" role="list">
+    <li>
+      <p class="how-steps__title">A publisher submits a bot</p>
+      <p class="muted">They sign the package with their own key and open a pull request to a registry.</p>
+    </li>
+    <li>
+      <p class="how-steps__title">The registry signs a catalog</p>
+      <p class="muted">CI checks the package, a maintainer reviews the change, and the registry signs a new catalog with its key.</p>
+    </li>
+    <li>
+      <p class="how-steps__title">Your host checks it again</p>
+      <p class="muted">Your host verifies the catalog and the file before it installs anything, with only the permissions you approve.</p>
+    </li>
+  </ol>
+  <p class="cluster cluster--links">
+    <a href={href('/registries/')}>How registries work</a>
+    <a href={href('/trust/')}>What the marks mean</a>
+    <a href={href('/publish/')}>Publish a bot</a>
+  </p>
+</div>

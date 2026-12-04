@@ -8,10 +8,9 @@ import '../styles/base.css';
 import '../styles/typography.css';
 import '../styles/components.css';
 
-import displayFont from '@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wdth-normal.woff2?url';
-import textFont from '@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2?url';
 
 import Logo from '../components/Logo.astro';
+import SearchPalette from '../components/search/SearchPalette.astro';
 import SearchTrigger from '../components/ui/SearchTrigger.astro';
 import ThemeToggle from '../components/ui/ThemeToggle.astro';
 import { THEME_COLOR } from '../lib/theme-color';
@@ -64,8 +63,8 @@ const repo = 'https://github.com/zaunchat/zaun-registry';
     <meta name="referrer" content="no-referrer" />
     <link rel="canonical" href={canonical} />
     <link rel="icon" href={href('/favicon.svg')} type="image/svg+xml" />
-    <link rel="preload" href={displayFont} as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href={textFont} as="font" type="font/woff2" crossorigin />
+    {/* No font preloads: they competed with the stylesheet and pushed LCP past 1.5 s on slow
+        4G. The size-adjusted fallback faces (fonts.css) keep the layout steady while they load. */}
     <slot name="head" />
   </head>
   <body>
@@ -116,15 +115,19 @@ const repo = 'https://github.com/zaunchat/zaun-registry';
         </div>
         <nav class="site-footer__nav" aria-label="Footer">
           <ul role="list">
-            <li><a href={href('/trust/')}>What the marks mean</a></li>
-            <li><a href={href('/registries/')}>Add a registry</a></li>
-            <li><a href={href('/verify/')}>Check a file</a></li>
+            <li><a href={href('/categories/')}>Categories</a></li>
+            <li><a href={href('/collections/')}>Collections</a></li>
+            <li><a href={href('/publishers/')}>Publishers</a></li>
             <li><a href={href('/advisories/')}>Advisories</a></li>
+            <li><a href={href('/trust/')}>What the marks mean</a></li>
+            <li><a href={href('/registries/')}>Registries</a></li>
           </ul>
           <ul role="list">
             <li><a href={href('/publish/')}>Publish a bot</a></li>
-            <li><a class="link-external" href={`${repo}/blob/main/spec/registry-spec.md`}>Registry specification</a></li>
-            <li><a class="link-external" href={repo}>Source code</a></li>
+            <li><a href={href('/verify/')}>Check a file</a></li>
+            <li><a href={href('/llms.txt')}>Plain-text index</a></li>
+            <li><a class="link-external" href={`${repo}/blob/main/spec/registry-spec.md`} rel="noopener nofollow ugc">Registry specification</a></li>
+            <li><a class="link-external" href={repo} rel="noopener nofollow ugc">Source code</a></li>
             <li><a href={href('/brand/')}>Design system</a></li>
           </ul>
         </nav>
@@ -136,5 +139,6 @@ const repo = 'https://github.com/zaunchat/zaun-registry';
     <script>
       import '../scripts/ui';
     </script>
+    <SearchPalette />
   </body>
 </html>

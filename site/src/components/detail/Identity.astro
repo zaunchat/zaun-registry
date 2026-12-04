@@ -1,0 +1,62 @@
+---
+// Who and what: icon, name, where it comes from (the badge follows only from which pinned key
+// signed its catalog), the publisher, the summary, and the facts people weigh first.
+import BotIcon from '../ui/BotIcon.astro';
+import ReachSummary from '../ui/ReachSummary.astro';
+import SourceBadge from '../ui/SourceBadge.astro';
+import { categoryLabel } from '../../lib/data';
+import { httpsHost, renderRestricted } from '../../lib/markdown';
+import type { BotDetail } from '../../lib/types';
+import { href } from '../../lib/url';
+
+interface Props {
+  detail: BotDetail;
+}
+const { detail } = Astro.props;
+const bot = detail.summary;
+const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const links = (
+  [
+    ['Homepage', detail.listing.links?.homepage],
+    ['Documentation', detail.listing.links?.docs],
+    ['Support', detail.listing.links?.support],
+  ] as const
+)
+  .map(([label, url]) => ({ label, url, host: url ? httpsHost(url) : null }))
+  .filter((l): l is { label: typeof l.label; url: string; host: string } => !!l.url && !!l.host);
+// The description shows only when it says more than the summary just above it: a description
+// about as long as the summary repeats it.
+const description = bot.description && bot.description.length > bot.summary.length * 1.2 ? bot.description : undefined;
+---
+<div class="bd-identity">
+  <BotIcon name={bot.name} appId={bot.appId} src={bot.icon} size="xl" eager />
+  <div class="bd-identity__text">
+    <h1 class="bd-identity__name">{bot.name}</h1>
+    <p class="bd-identity__by">
+      <SourceBadge origin={bot.origin} registry={bot.registry.name} registryId={bot.registry.id} />
+      <span>by <a href={href(`/publishers/${bot.publisher.slug}/`)}>{bot.publisher.name}</a></span>
+    </p>
+    <p class="lede bd-identity__summary">{bot.summary}</p>
+    {description && <div class="bd-md bd-identity__desc" set:html={renderRestricted(description)} />}
+    <ul class="bd-meta" role="list">
+      <li>Version <strong>{bot.version}</strong>{bot.channel === 'prerelease' && ' (prerelease)'}</li>
+      <li>Released <time datetime={bot.updated}>{day(bot.updated)}</time></li>
+      <li>Licence <code>{bot.license}</code></li>
+      <li><code class="bd-appid">{bot.appId}</code></li>
+    </ul>
+    <ReachSummary reach={bot.reach} />
+    {bot.categories.length > 0 && (
+      <p class="bd-cats small">
+        <span class="muted">Categories:</span>
+        {bot.categories.map((c, i) => <>{i > 0 && ', '}<a href={href(`/categories/${c}/`)}>{categoryLabel(c)}</a></>)}
+      </p>
+    )}
+    {links.length > 0 && (
+      <ul class="bd-links small" role="list">
+        {links.map((l) => (
+          <li><a class="link-external" href={l.url} rel="noopener nofollow ugc">{l.label}</a> <span class="md-host">({l.host})</span></li>
+        ))}
+      </ul>
+    )}
+  </div>
+</div>

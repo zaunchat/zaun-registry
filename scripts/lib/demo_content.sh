@@ -142,13 +142,11 @@ Music plays songs in a voice channel and keeps one shared queue for everyone in 
 
 ## Commands
 
-| Command | What it does |
-|---|---|
-| `/join channel` | Joins a voice channel. |
-| `/play song [title]` | Plays a song now, or queues it when something is already playing. |
-| `/queue` | Shows the current track and what comes next. |
-| `/skip` | Skips to the next track. |
-| `/leave` | Leaves the voice channel. |
+- `/join channel`: joins a voice channel.
+- `/play song [title]`: plays a song now, or queues it when something is already playing.
+- `/queue`: shows the current track and what comes next.
+- `/skip`: skips to the next track.
+- `/leave`: leaves the voice channel.
 
 Every answer carries **Pause**, **Resume**, **Skip** and **Stop** buttons, so you rarely
 need to type a second command.

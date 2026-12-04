@@ -1,0 +1,18 @@
+---
+// Every category, with how many shown bots each holds.
+import CategoryList from '../../components/discovery/CategoryList.astro';
+import HowRegistriesWork from '../../components/discovery/HowRegistriesWork.astro';
+import PageIntro from '../../components/discovery/PageIntro.astro';
+import Base from '../../layouts/Base.astro';
+import { bots } from '../../lib/data';
+---
+<Base title="Categories" description="Zaun bots by category: moderation, games, music, productivity and more.">
+  <div class="page">
+    <PageIntro
+      title="Categories"
+      lede="A publisher puts each bot in one to three categories. The categories are fixed, so every registry uses the same ones."
+    />
+    <CategoryList level={2} />
+    {bots().length === 0 && <div class="disc-section"><HowRegistriesWork /></div>}
+  </div>
+</Base>

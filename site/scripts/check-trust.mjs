@@ -31,6 +31,20 @@ for (const text of all) {
   if (/\bsafe\b/i.test(text) && !/\b(not|nothing|no)\b/i.test(text)) problems.push(`"safe" without a negation: "${text}"`);
 }
 
+// The built pages and llms.txt: "no mark means a bot is safe" reads as a promise that an
+// unmarked bot is safe. Say "none of these marks means a bot is safe" instead.
+const { existsSync, readdirSync, readFileSync, statSync } = await import('node:fs');
+const { join } = await import('node:path');
+const DIST = new URL('../dist/', import.meta.url).pathname;
+const walk = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : [join(dir, f)]));
+if (existsSync(DIST)) {
+  for (const f of walk(DIST).filter((f) => /\.(html|txt)$/.test(f))) {
+    const text = readFileSync(f, 'utf8');
+    const m = /\bno (mark|badge|signal)s? means\b[^.<]*/i.exec(text);
+    if (m) problems.push(`${f.slice(DIST.length)}: reads as a safety promise: "${m[0]}"`);
+  }
+}
+
 if (problems.length) {
   console.error(`${problems.length} trust copy problem(s):`);
   for (const p of problems) console.error(`  ${p}`);

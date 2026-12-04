@@ -165,7 +165,7 @@ const FENCE: FenceFact[] = [
       <ul class="principles" role="list" aria-label="Principles">
         <li>
           <p class="principles__title">Show the gate, not a seal</p>
-          <p>No mark means safe. Each fact stands on its own, in words, and links to what it does not mean.</p>
+          <p>None of these marks means a bot is safe. Each fact stands on its own, in words, and links to what it does not mean.</p>
         </li>
         <li>
           <p class="principles__title">Plain words first</p>
@@ -211,7 +211,7 @@ const FENCE: FenceFact[] = [
                       </li>
                     ))}
                   </ul>
-                  <div class="tints" aria-label="Monogram tints">
+                  <div class="tints" role="group" aria-label="Monogram tints">
                     {['Ada', 'Bo', 'Cy', 'Di', 'Eli', 'Fen'].map((n, i) => (
                       <span class="boticon boticon--s" data-tint={i}>
                         <span class="boticon__mono" aria-hidden="true">{n.slice(0, 2).toUpperCase()}</span>
@@ -409,7 +409,7 @@ const FENCE: FenceFact[] = [
             <p>
               Links are <a href="#controls">underlined in steel blue</a>, never in paint, and the line
               thickens on hover. A link that leaves the site
-              <a class="link-external" href="https://github.com/zaunchat">gets a box arrow</a>.
+              <a class="link-external" href="https://github.com/zaunchat" rel="noopener nofollow ugc">gets a box arrow</a>.
             </p>
             <nav class="quiet-nav" aria-label="Quiet link example">
               <ul role="list">
@@ -529,7 +529,7 @@ const FENCE: FenceFact[] = [
 
           <div class="specimen">
             <div class="specimen__label"><h3>Skeleton</h3><code>Skeleton.astro · .skeleton</code></div>
-            <div class="specimen__row" aria-busy="true" aria-label="Loading example">
+            <div class="specimen__row" role="group" aria-busy="true" aria-label="Loading example">
               <Skeleton shape="icon" />
               <div class="stack skeleton-demo">
                 <Skeleton width={50} />

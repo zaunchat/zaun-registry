@@ -1,0 +1,495 @@
+/* =====================================================================================
+ * Preview player (components/preview/*, scripts/preview.ts)
+ * A publisher's scripted conversation, drawn inside the preview frame. Everything a bot shows
+ * is drawn, not live: buttons, menus and fields are pictures of controls, never focusable and
+ * never link-coloured. Tokens only; a card's side colour is the nearest of the six tints.
+ * ===================================================================================== */
+
+.pv {
+  min-inline-size: 0;
+}
+
+.pv-steps {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  align-content: end;
+  gap: var(--space-m);
+  min-inline-size: 0;
+}
+
+.pv-step {
+  min-inline-size: 0;
+}
+
+/* A step the player just revealed: it settles in from slightly below, only when motion is
+   welcome. Without motion it simply appears. */
+.pv-enter {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pv-enter var(--dur-2) var(--ease-out);
+  }
+}
+
+@keyframes pv-enter {
+  from {
+    opacity: 0;
+    translate: 0 0.35rem;
+  }
+}
+
+/* ---------- Messages ---------- */
+.pv-msg {
+  display: grid;
+  gap: var(--space-xs);
+  min-inline-size: 0;
+}
+
+.pv-md {
+  overflow-wrap: anywhere;
+
+  & > * + * {
+    margin-block-start: var(--space-2xs);
+  }
+  & :is(ul, ol) {
+    padding-inline-start: 1.25em;
+  }
+  & blockquote {
+    padding-inline-start: var(--space-s);
+    border-inline-start: 3px solid var(--color-line-strong);
+    color: var(--color-text-muted);
+  }
+  & code {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+    padding: 0.05em 0.3em;
+    background: var(--color-sunk);
+    border-radius: var(--radius-xs);
+  }
+  & pre {
+    padding: var(--space-xs) var(--space-s);
+    background: var(--color-sunk);
+    border-radius: var(--radius-s);
+    overflow-x: auto;
+
+    & code {
+      padding: 0;
+      background: none;
+    }
+  }
+}
+
+/* A link inside a preview is text: shown with its host and never opened. */
+.md-link {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 0.2em;
+}
+
+.md-host,
+.pv-host {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  color: var(--color-text-muted);
+}
+
+.pv-note {
+  font-size: var(--step--2);
+  color: var(--color-text-muted);
+}
+
+.chat-msg[data-ephemeral] .pv-msg {
+  padding-inline-start: var(--space-s);
+  border-inline-start: 2px solid var(--color-line-strong);
+}
+
+.pv-opt {
+  display: inline-block;
+  margin-inline-start: var(--space-2xs);
+  padding: 0 0.45em;
+  font-size: var(--step--2);
+  color: var(--color-text);
+  background: var(--color-sunk);
+  border-radius: var(--radius-xs);
+}
+
+.pv-opt__name {
+  color: var(--color-text-muted);
+}
+
+/* ---------- Components ---------- */
+.pv-components {
+  display: grid;
+  gap: var(--space-xs);
+  max-inline-size: 32rem;
+}
+
+.pv-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.pv-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  white-space: nowrap;
+
+  /* Style 1 (primary) stands on an Iron edge; the others stay neutral. Colours are not
+     copied from the app: a preview only shows that the bot offers the button. */
+  &[data-style='1'] {
+    border-color: var(--color-text);
+  }
+  &[data-disabled] {
+    opacity: 0.6;
+  }
+}
+
+.chat-btn[data-style='1'] {
+  border-color: var(--color-text);
+}
+
+.pv-emoji {
+  font-size: 1.05em;
+  line-height: 1;
+}
+
+.pv-select,
+.pv-input {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  min-block-size: 2rem;
+  padding: var(--space-2xs) var(--space-s);
+  font-size: var(--step--1);
+  color: var(--color-text);
+  background: var(--color-sunk);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-s);
+}
+
+.pv-select__text,
+.pv-input__placeholder {
+  color: var(--color-text-muted);
+}
+
+.pv-input[data-style='2'] {
+  align-items: start;
+  min-block-size: 4.5rem;
+}
+
+.pv-section {
+  display: flex;
+  gap: var(--space-s);
+  align-items: start;
+}
+
+.pv-section__text {
+  flex: 1;
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--space-2xs);
+}
+
+.pv-section__accessory {
+  flex: none;
+}
+
+.pv-thumb {
+  inline-size: 5rem;
+  block-size: auto;
+  border-radius: var(--radius-s);
+}
+
+.pv-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3xs);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+
+  &[data-count='1'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  & img {
+    inline-size: 100%;
+    block-size: auto;
+  }
+}
+
+.pv-missing {
+  display: inline-block;
+  padding: var(--space-2xs) var(--space-xs);
+  font-size: var(--step--2);
+  color: var(--color-text-muted);
+  border: var(--border) dotted var(--color-line-strong);
+  border-radius: var(--radius-s);
+}
+
+.pv-sep {
+  border: 0;
+  margin-block: var(--space-2xs);
+
+  &[data-divider='line'] {
+    border-block-start: var(--border) solid var(--color-line);
+  }
+  &[data-spacing='large'] {
+    margin-block: var(--space-s);
+  }
+}
+
+.pv-container,
+.pv-embed {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-s) var(--space-m);
+  background: var(--color-surface-2);
+  border: var(--border) solid var(--color-line);
+  border-inline-start: 4px solid var(--color-line-strong);
+  border-radius: var(--radius-s);
+  min-inline-size: 0;
+  max-inline-size: 32rem;
+}
+
+/* The nearest tint to the publisher's colour (model.ts accentOf). */
+:is(.pv-container, .pv-embed)[data-accent='0'] { border-inline-start-color: var(--tint-0-fg); }
+:is(.pv-container, .pv-embed)[data-accent='1'] { border-inline-start-color: var(--tint-1-fg); }
+:is(.pv-container, .pv-embed)[data-accent='2'] { border-inline-start-color: var(--tint-2-fg); }
+:is(.pv-container, .pv-embed)[data-accent='3'] { border-inline-start-color: var(--tint-3-fg); }
+:is(.pv-container, .pv-embed)[data-accent='4'] { border-inline-start-color: var(--tint-4-fg); }
+:is(.pv-container, .pv-embed)[data-accent='5'] { border-inline-start-color: var(--tint-5-fg); }
+
+.pv-spoiler {
+  font-size: var(--step--2);
+  color: var(--color-text-muted);
+}
+
+.pv-embed {
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  & > :not(.pv-embed__thumb) {
+    grid-column: 1;
+  }
+}
+
+.pv-embed__body {
+  display: grid;
+  gap: var(--space-2xs);
+  min-inline-size: 0;
+}
+
+.pv-embed__author,
+.pv-embed__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs);
+  font-size: var(--step--2);
+  color: var(--color-text-muted);
+
+  & img {
+    border-radius: var(--radius-round);
+  }
+}
+
+.pv-embed__author {
+  color: var(--color-text);
+  font-weight: 650;
+}
+
+.pv-embed__title {
+  font-weight: 700;
+}
+
+.pv-embed__fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-xs) var(--space-s);
+  margin-block-start: var(--space-2xs);
+}
+
+.pv-embed__field {
+  grid-column: 1 / -1;
+
+  &[data-inline] {
+    grid-column: auto;
+  }
+  & dt {
+    font-weight: 650;
+    font-size: var(--step--2);
+  }
+  & dd {
+    margin: 0;
+  }
+}
+
+.pv-embed__thumb {
+  grid-column: 2;
+  grid-row: 1;
+  inline-size: 4.5rem;
+  block-size: auto;
+  border-radius: var(--radius-s);
+}
+
+.pv-embed__image {
+  inline-size: 100%;
+  block-size: auto;
+  border-radius: var(--radius-s);
+}
+
+/* ---------- Forms (modal step) ---------- */
+.pv-modal {
+  display: grid;
+  gap: var(--space-s);
+  max-inline-size: 26rem;
+  margin-inline: auto;
+  padding: var(--space-m);
+  background: var(--color-surface);
+  border: var(--border-strong) solid var(--color-text);
+  border-radius: var(--radius-m);
+}
+
+.pv-modal__from {
+  font-size: var(--step--2);
+  color: var(--color-text-muted);
+}
+
+.pv-modal__title {
+  margin-block-start: calc(var(--space-s) * -1);
+  font-family: var(--font-display);
+  font-stretch: var(--stretch-heading);
+  font-weight: 750;
+  font-size: var(--step-1);
+}
+
+.pv-modal__fields {
+  display: grid;
+  gap: var(--space-s);
+}
+
+.pv-modal__actions {
+  display: flex;
+  justify-content: end;
+  gap: var(--space-xs);
+}
+
+.pv-field {
+  display: grid;
+  gap: var(--space-3xs);
+}
+
+.pv-field__label {
+  font-size: var(--step--1);
+  font-weight: 650;
+}
+
+.pv-field__hint {
+  font-size: var(--step--2);
+  color: var(--color-text-muted);
+}
+
+.pv-choices {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2xs);
+}
+
+.pv-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--step--1);
+}
+
+/* A drawn radio or tick box: an outline, filled when chosen. */
+.pv-mark {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border: var(--border-strong) solid var(--color-line-strong);
+  border-radius: var(--radius-xs);
+
+  &[data-shape='round'] {
+    border-radius: var(--radius-round);
+  }
+  &[data-on] {
+    border-color: var(--color-text);
+    box-shadow: inset 0 0 0 3px var(--color-surface);
+    background: var(--color-text);
+  }
+}
+
+/* ---------- Your actions (click, choose, send) ---------- */
+.pv-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-inline-start: calc(2.25rem + var(--space-s));
+  font-size: var(--step--1);
+  color: var(--color-text-muted);
+
+  &:is(div) {
+    display: grid;
+    justify-items: start;
+  }
+}
+
+.pv-action__who {
+  font-weight: 650;
+  color: var(--color-text);
+}
+
+.pv-sent {
+  display: grid;
+  gap: var(--space-2xs);
+  padding: var(--space-xs) var(--space-s);
+  background: var(--color-sunk);
+  border-radius: var(--radius-s);
+  color: var(--color-text);
+
+  & dt {
+    font-size: var(--step--2);
+    font-weight: 650;
+    color: var(--color-text-muted);
+  }
+  & dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* ---------- Controls ---------- */
+.pv-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.pv-count {
+  min-inline-size: 3.5em;
+  padding-inline-start: var(--space-2xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+@media (forced-colors: active) {
+  .pv-container,
+  .pv-embed,
+  .pv-select,
+  .pv-input,
+  .pv-modal,
+  .pv-mark {
+    border-color: CanvasText;
+  }
+  .pv-mark[data-on] {
+    background: CanvasText;
+  }
+}

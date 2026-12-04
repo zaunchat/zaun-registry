@@ -1,0 +1,27 @@
+---
+// A major section of a discovery page: opened by a rail with posts, then its heading, an
+// optional "see all" link and one line of introduction.
+// Class contract: section.disc-section > hr.rail.rail--posts + .disc-section__head (> h2 + a?)
+//   + p.disc-section__intro?
+import './discovery.css';
+import { href } from '../../lib/url';
+
+interface Props {
+  /** Unique on the page; the heading's id derives from it. */
+  id: string;
+  title: string;
+  intro?: string;
+  /** A link to everything in this section ("All categories"). */
+  more?: { href: string; label: string };
+}
+const { id, title, intro, more } = Astro.props;
+---
+<section class="disc-section" id={id} aria-labelledby={`${id}-h`}>
+  <hr class="rail rail--posts" />
+  <div class="disc-section__head">
+    <h2 id={`${id}-h`}>{title}</h2>
+    {more && <a href={href(more.href)}>{more.label}</a>}
+  </div>
+  {intro && <p class="disc-section__intro">{intro}</p>}
+  <slot />
+</section>

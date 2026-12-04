@@ -1,0 +1,69 @@
+---
+// A card (embed) in a preview message. Its side colour is the nearest of the site's six tints,
+// never the publisher's raw colour (the CSP forbids inline styles, and the palette stays
+// ours). Links show their host and are never opened; pictures are the listing's own files.
+import { pictureOf } from '../detail/pictures';
+import { httpsHost, renderRestricted } from '../../lib/markdown';
+import type { BotDetail } from '../../lib/types';
+import { accentOf } from './model';
+
+interface Props {
+  e: Record<string, unknown>;
+  detail: BotDetail;
+}
+const { e, detail } = Astro.props;
+const str = (x: unknown) => (typeof x === 'string' ? x : undefined);
+const author = e.author as { name: string; url?: string; icon?: string } | undefined;
+const footer = e.footer as { text: string; icon?: string } | undefined;
+const fields = Array.isArray(e.fields) ? (e.fields as { name: string; value: string; inline?: boolean }[]) : [];
+const pic = (p: unknown) => (typeof p === 'string' ? pictureOf(detail, p) : undefined);
+const image = pic(e.image);
+const thumbnail = pic(e.thumbnail);
+const authorIcon = pic(author?.icon);
+const footerIcon = pic(footer?.icon);
+const titleHost = str(e.url) ? httpsHost(String(e.url)) : null;
+const authorHost = author?.url ? httpsHost(author.url) : null;
+const md = (s: string) => renderRestricted(s, { breaks: true });
+const stamp =
+  typeof e.timestamp === 'number'
+    ? new Date(e.timestamp).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC'
+    : undefined;
+---
+<div class="pv-embed" data-accent={accentOf(e.color)}>
+  <div class="pv-embed__body">
+    {author && (
+      <p class="pv-embed__author">
+        {authorIcon && <img src={authorIcon.src} width="20" height="20" alt="" loading="lazy" decoding="async" />}
+        <span>{author.name}</span>
+        {authorHost && <span class="pv-host">({authorHost})</span>}
+      </p>
+    )}
+    {str(e.title) && (
+      <p class="pv-embed__title">
+        {str(e.title)}
+        {titleHost && <span class="pv-host"> ({titleHost})</span>}
+      </p>
+    )}
+    {str(e.description) && <div class="pv-embed__desc pv-md" set:html={md(String(e.description))} />}
+    {fields.length > 0 && (
+      <dl class="pv-embed__fields">
+        {fields.map((f) => (
+          <div class="pv-embed__field" data-inline={f.inline ? '' : undefined}>
+            <dt>{f.name}</dt>
+            <dd class="pv-md" set:html={md(f.value)} />
+          </div>
+        ))}
+      </dl>
+    )}
+  </div>
+  {thumbnail && <img class="pv-embed__thumb" src={thumbnail.src} width={thumbnail.width} height={thumbnail.height} alt="" loading="lazy" decoding="async" />}
+  {image && <img class="pv-embed__image" src={image.src} width={image.width} height={image.height} alt="" loading="lazy" decoding="async" />}
+  {(footer || stamp) && (
+    <p class="pv-embed__footer">
+      {footerIcon && <img src={footerIcon.src} width="16" height="16" alt="" loading="lazy" decoding="async" />}
+      {footer && <span>{footer.text}</span>}
+      {footer && stamp && <span aria-hidden="true">·</span>}
+      {stamp && <span>{stamp}</span>}
+    </p>
+  )}
+</div>

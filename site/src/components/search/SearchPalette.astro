@@ -1,0 +1,121 @@
+---
+// The command palette: ⌘K / Ctrl+K / "/" on every page. A native modal <dialog> holding an
+// ARIA combobox (the field) that controls a listbox of results. The index (search-index.json)
+// and the palette code load only when it first opens, or when the trigger is hovered or focused.
+// Without JavaScript none of this shows: the header trigger is a link to /bots/.
+//
+// Rows are cloned from the <template>s below, so they are the design system's own BotRowCompact
+// and Chip markup, and publisher text only ever goes in through textContent.
+import { manifest } from '../../lib/data';
+import type { BotSummary } from '../../lib/types';
+import { href } from '../../lib/url';
+import Icon from '../Icon.astro';
+import BotRowCompact from '../ui/BotRowCompact.astro';
+import Chip from '../ui/Chip.astro';
+import Kbd from '../ui/Kbd.astro';
+import './search.css';
+
+const version = manifest()?.generatedAt ?? 0;
+const indexUrl = `${href('/search-index.json')}?v=${version}`;
+const sample = (origin: BotSummary['origin']): BotSummary => ({
+  appId: 'sample.bot.template',
+  name: 'Name',
+  summary: 'Summary',
+  publisher: { handle: 'p', name: 'Publisher' },
+  origin,
+  registry: { name: 'Registry', id: 'registryid' },
+  version: '0.0.0',
+  updated: '2026-01-01',
+  // Never fetched: template content is inert. The script sets the real icon or removes it.
+  icon: href('/favicon.svg'),
+  commands: [],
+  reach: { network: [], readsAll: false },
+});
+const EXAMPLES = ['polls without network access', '/ban', 'with buttons', 'official', 'recently updated', 'lightweight'];
+---
+<dialog
+  id="search-palette"
+  class="palette"
+  aria-labelledby="palette-title"
+  closedby="any"
+  data-index={indexUrl}
+  data-base={href('/')}
+>
+  <div class="palette__head">
+    <h1 id="palette-title" class="visually-hidden">Search bots</h1>
+    <form class="palette__form" role="search" action={href('/bots/')} method="get" data-palette-form>
+      <Icon name="search" size={20} />
+      <input
+        id="palette-q"
+        class="palette__input"
+        name="q"
+        type="text"
+        role="combobox"
+        aria-label="Search bots"
+        aria-expanded="false"
+        aria-controls="palette-list"
+        aria-autocomplete="list"
+        aria-describedby="palette-keys"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        enterkeyhint="go"
+        maxlength="200"
+        placeholder="Name, command, or what it should do"
+        autofocus
+      />
+    </form>
+    <div class="palette__chips" data-palette-chips hidden>
+      <p class="visually-hidden" id="palette-chips-label">Filters read from your search:</p>
+      <ul class="palette__chip-list" role="list" aria-labelledby="palette-chips-label"></ul>
+    </div>
+    <button type="button" class="icon-btn palette__close" data-palette-close aria-label="Close search">
+      <Icon name="x" size={20} />
+    </button>
+  </div>
+
+  <div class="palette__body">
+    <div class="palette__start" data-palette-start>
+      <p class="palette__label">Try</p>
+      <ul class="palette__examples" role="list">
+        {
+          EXAMPLES.map((e) => (
+            <li>
+              <button type="button" class="palette__example" data-example={e}>{e}</button>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="palette__note small muted">
+        Phrases like these become filters you can see and remove. Search runs in your browser.
+      </p>
+    </div>
+    <p class="palette__label" data-palette-heading hidden></p>
+    <ul id="palette-list" class="bot-compact-list palette__list" role="listbox" aria-label="Bots"></ul>
+    <p class="palette__message" data-palette-message hidden></p>
+  </div>
+
+  <div class="palette__foot">
+    <p id="palette-keys" class="palette__keys tiny muted">
+      <span><Kbd keys={['↑', '↓']} label="Up and down arrows" /> move</span>
+      <span><Kbd keys={['Enter']} /> open</span>
+      <span><Kbd keys={['Esc']} /> close</span>
+    </p>
+    <a class="palette__all small" href={href('/bots/')} data-palette-all>Browse all bots</a>
+    <a class="palette__trust small" href={href('/trust/')}>What the marks mean</a>
+    <label class="palette__switch small">
+      <input type="checkbox" role="switch" data-palette-slash checked />
+      <span>Press <kbd class="kbd">/</kbd> to search</span>
+    </label>
+  </div>
+  <p class="visually-hidden" role="status" data-palette-status></p>
+
+  <template id="tpl-compact-official"><BotRowCompact bot={sample('official')} command="c" /></template>
+  <template id="tpl-compact-community"><BotRowCompact bot={sample('community')} command="c" /></template>
+  <template id="tpl-compact-third_party"><BotRowCompact bot={sample('third_party')} command="c" /></template>
+  <template id="tpl-chip"><li><Chip label="Label" kind="Kind" removable /></li></template>
+</dialog>
+
+<script>
+  import '../../scripts/search/boot';
+</script>

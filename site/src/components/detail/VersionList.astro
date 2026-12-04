@@ -1,0 +1,90 @@
+---
+// Releases, newest first: what each one added to what the bot asks for ("New in 1.1: …"),
+// what it dropped, its changelog in the publisher's words, and whether it was withdrawn.
+// The detail page shows the latest few; /bots/<app_id>/versions/ shows them all.
+import Icon from '../Icon.astro';
+import { renderRestricted } from '../../lib/markdown';
+import { deltaItems } from '../../lib/perms';
+import type { ReleaseOut } from '../../lib/types';
+
+interface Props {
+  releases: ReleaseOut[];
+  /** Show at most this many (default all). */
+  limit?: number;
+  /** Heading level of each version (default 3). */
+  level?: 2 | 3 | 4;
+  /** The version the page shows, marked as such. */
+  shown?: string;
+  /** Where the advisories are, when not on this page (the detail page's URL). */
+  advisoriesAt?: string;
+}
+const { releases, limit, level = 3, shown, advisoriesAt = '' } = Astro.props;
+const list = limit ? releases.slice(0, limit) : releases;
+const oldest = releases[releases.length - 1]?.release.version;
+const H = `h${level}` as 'h2' | 'h3' | 'h4';
+const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+---
+<ol class="bd-versions" role="list">
+  {list.map((r) => {
+    const rel = r.release;
+    const d = rel.delta ? deltaItems(rel.delta) : undefined;
+    const nothingNew = d && !d.added.length && !d.removed.length && !d.changed.length;
+    return (
+      <li class="bd-version" id={`v${rel.version}`}>
+        <div class="bd-version__head">
+          <H class="bd-version__title">{rel.version}</H>
+          {rel.channel === 'prerelease' && <span class="bd-tag">Prerelease</span>}
+          {rel.version === shown && <span class="bd-tag">Shown on the bot’s page</span>}
+          <span class="small muted"><time datetime={rel.date}>{day(rel.date)}</time></span>
+        </div>
+        {(rel.yanked || r.revoked) && (
+          <div class="callout callout--warning" role="note">
+            <Icon name="info" />
+            <div>
+              <p class="callout__title">{rel.version} was withdrawn</p>
+              <p class="small">
+                {rel.yanked ? <>The publisher says: <q>{rel.yanked}</q></> : 'It was signed with a key that has since been revoked.'}
+                {' '}Hosts do not offer it as an update.
+              </p>
+            </div>
+          </div>
+        )}
+        {r.advisories.length > 0 && (
+          <p class="small">Covered by {r.advisories.map((id, i) => <>{i > 0 && ', '}<a href={`${advisoriesAt}#advisory-${id}`}>{id}</a></>)}.</p>
+        )}
+        {d && d.added.length > 0 && (
+          <div class="bd-delta">
+            <p><span class="paint">New in {rel.version}</span> It can now:</p>
+            <ul role="list">
+              {d.added.map((x) => <li>{x.text}{x.tokens?.map((t, i) => <>{i > 0 && ', '}<span class="token">{t}</span></>)}</li>)}
+            </ul>
+          </div>
+        )}
+        {d && d.removed.length > 0 && (
+          <div class="bd-delta">
+            <p>No longer asks to:</p>
+            <ul role="list">
+              {d.removed.map((x) => <li>{x.text}{x.tokens?.map((t, i) => <>{i > 0 && ', '}<span class="token">{t}</span></>)}</li>)}
+            </ul>
+          </div>
+        )}
+        {d && d.changed.length > 0 && (
+          <ul class="bd-delta" role="list">
+            {d.changed.map((x) => <li>{x.text}{x.tokens?.map((t) => <span class="token">{t}</span>)}</li>)}
+          </ul>
+        )}
+        {rel.delta ? (
+          nothingNew && <p class="small muted">Asks for nothing new since {rel.delta.from}.</p>
+        ) : (
+          <p class="small muted">{rel.version === oldest ? 'First release in this registry.' : 'Asks for nothing new.'}</p>
+        )}
+        {rel.key_changed && <p class="small">Signed with a new publisher key. A registry maintainer approved the change.</p>}
+        {rel.changelog ? (
+          <div class="bd-md bd-changelog" set:html={renderRestricted(rel.changelog, { links: true })} />
+        ) : (
+          <p class="small muted">No changelog.</p>
+        )}
+      </li>
+    );
+  })}
+</ol>

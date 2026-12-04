@@ -22,7 +22,16 @@ So the identity is built from the fence itself:
   and reaches (`.post-divider`), and the post that rises beside a listing row on hover.
 - **Rails**: the mark's two rails. The *rail* is a 2px Iron top rail and a 1px lower rail 4px
   beneath it; with a pointed post at each end (`.rail--posts`) it opens a major section, plain
-  it closes a region (the footer). A single hairline separates items.
+  it closes a region (the footer). A single hairline separates items. **One rail per group of
+  sections**: sections shown side by side (or one after another on one topic) share the rail
+  that opens their group; a section inside a group never gets a second rail.
+- **Publisher words**: text a publisher wrote (a README, a description) sits in a bounded
+  region: on `--color-sunk`, behind a `.post-divider`, at `--measure`, closed by a muted end
+  line. What the site checked is never drawn inside it.
+- **Same thing, same words**: what a bot reads and reaches comes from `lib/reach.ts`, short
+  form in rows, the fence, filters and chips, long form on a bot's page and in a spotlight.
+  Hosts are always `.token` mono. A registry is defined by `REGISTRY_DEFINITION`
+  (`components/discovery/lists.ts`). Empty states use `EmptyNote`, with links, not buttons.
 - **The fence itself**: on a landing page (the brand page now, the home page later) the hero
   draws a real fence, posts and rails, with actual facts from listings visible between the
   posts ("Reaches api.open-meteo.com", "No build provenance"). It is the concept drawn once,
@@ -32,7 +41,7 @@ So the identity is built from the fence itself:
 
 Three principles decide arguments:
 
-1. **Show the gate, not a seal.** No mark means "safe". Each trust fact stands alone, in words,
+1. **Show the gate, not a seal.** None of the marks means "safe". Each trust fact stands alone, in words,
    and links to what it does not mean.
 2. **Plain words first.** "Reads every message in the channels it can see" comes before any
    icon or colour. Sensitive is weight and a label, never alarm red.

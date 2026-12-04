@@ -208,7 +208,7 @@ jobs:
             echo "::error title=zreg stage::The default branch could not be staged; nothing was re-hosted or signed."
             exit 1
           fi
-          left="$(jq '[.diagnostics[] | select(.message | startswith("left out"))] | length' "$RUNNER_TEMP/stage.json")"
+          left="$(jq '.left_out | length' "$RUNNER_TEMP/stage.json")"
           if [[ "$left" != 0 ]]; then
             echo "::warning title=Releases left out::$left release(s) could not be staged and were left out; see the run summary."
             {
@@ -217,7 +217,9 @@ jobs:
               echo "These merged releases were never published and could not be staged. They are tried again on every run; fix or yank each one."
               echo
               echo '```text'
-              jq -r '.diagnostics[] | select(.message | startswith("left out")) | "\(.file // "-"): \(.message)"' "$RUNNER_TEMP/stage.json" | head -n 100
+              jq -r '.left_out[]' "$RUNNER_TEMP/stage.json" | head -n 100
+              echo
+              jq -r '.diagnostics[] | select(.severity == "warning") | "\(.code) \(.file // "-"): \(.message)"' "$RUNNER_TEMP/stage.json" | head -n 100
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi

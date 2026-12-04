@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use clap::Args as ClapArgs;
 use serde::Serialize;
-use zaun_registry::build::stage;
+use zaun_registry::build::{LeftOut, stage};
 use zaun_registry::spec::Channel;
 
 use crate::fail::Fail;
@@ -97,11 +97,11 @@ pub fn run(args: &Args) -> Result<Outcome, Fail> {
     };
     outcome.extend(ready.warnings.iter().cloned());
     let fetch = offline::fetcher(args.packages_from.as_deref(), &ready.state)?;
-    let (staged, found) = stage(&ready.state, ready.previous.as_ref(), &*fetch);
+    let done = stage(&ready.state, ready.previous.as_ref(), &*fetch);
     // A release that fails is left out with a warning; the others are still staged, so one
     // publisher's broken upload does not hold up everyone else's releases or the re-sign.
-    let left_out = !found.is_empty();
-    outcome.extend(found);
+    let (staged, left_out) = (done.staged, done.left_out);
+    outcome.extend(done.diagnostics);
     fresh_dir(&args.out)?;
     let mut releases = Vec::new();
     for s in &staged {
@@ -125,9 +125,13 @@ pub fn run(args: &Args) -> Result<Outcome, Fail> {
         });
         outcome.line(format!("staged {} ({} bytes)", s.tag(), s.package.size));
     }
-    if left_out {
+    if !left_out.is_empty() {
         outcome.line("Releases with warnings above were left out of the plan; they are tried again on the next run.");
     }
+    outcome.field(
+        "left_out",
+        left_out.iter().map(LeftOut::tag).collect::<Vec<_>>(),
+    );
     let registry_id = ready
         .state
         .registry

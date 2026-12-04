@@ -1,6 +1,7 @@
 // Lists and small formatters the discovery pages share. Build time only: everything here reads
 // the verified dataset through the data layer (src/lib/data), and invents nothing.
 import { botDetail, bots } from '../../lib/data';
+import { firstReleaseOf } from '../../lib/data/first';
 import { httpsHost } from '../../lib/markdown';
 import { READS_ADDRESSED, READS_ALL } from '../../lib/reach';
 import type { IconName } from '../../lib/icons';
@@ -38,16 +39,11 @@ export const REGISTRY_DEFINITION =
 /** "1 bot", "3 bots". */
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
-/** The date of a bot's first release the registry lists (yanked ones count: it was listed). */
-export function firstReleased(appId: string): string | undefined {
-  const dates = botDetail(appId)?.releases.map((r) => r.release.date) ?? [];
-  return dates.sort()[0];
-}
-
-/** Newest bots: by first release, newest first, then by name. */
+/** Newest bots: by first release, newest first, then by name. The row's first-release date
+ * is used when zreg aggregate wrote it; older data needs each bot's detail file. */
 export function newestBots(limit: number): BotRow[] {
   return bots()
-    .map((b) => ({ b, first: firstReleased(b.appId) ?? b.updated }))
+    .map((b) => ({ b, first: firstReleaseOf(b, () => botDetail(b.appId)) }))
     .sort((x, y) => y.first.localeCompare(x.first) || x.b.name.localeCompare(y.b.name))
     .slice(0, limit)
     .map((x) => x.b);

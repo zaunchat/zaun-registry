@@ -185,3 +185,41 @@ fn proofs_stay_on_their_domain_and_read_4_kib() {
     let big = MockFetch::new().reply(proof, body(4097));
     assert_eq!(code(&big, proof, &policy), ErrorCode::Limit);
 }
+
+#[test]
+fn through_a_proxy_no_name_is_resolved_and_the_host_lists_still_apply() {
+    // The scripted DNS would give a private address; through a proxy it is never asked
+    // (the mock fails any lookup), and the proxy decides where to connect.
+    let private: IpAddr = "10.0.0.5".parse().unwrap();
+    let f = MockFetch::new()
+        .through_proxy()
+        .resolve_to("objects.githubusercontent.com", &[private])
+        .reply(ASSET, MockReply::Redirect(OBJECTS.to_owned()))
+        .reply(OBJECTS, body(1));
+    assert!(f.get(ASSET, &package()).is_ok());
+    let off_list = MockFetch::new().through_proxy().reply(
+        ASSET,
+        MockReply::Redirect("https://evil.example/p.zbot".to_owned()),
+    );
+    assert_eq!(code(&off_list, ASSET, &package()), ErrorCode::Redirect);
+}
+
+#[test]
+fn find_tells_not_found_from_a_failure_by_status_not_text() {
+    let missing = MockFetch::new().reply(ASSET, MockReply::Status(404));
+    assert!(missing.find(ASSET, &package()).unwrap().is_none());
+    assert_eq!(code(&missing, ASSET, &package()), ErrorCode::Fetch);
+    // A failure whose text merely ends like a 404 is still a failure.
+    let lying = MockFetch::new().reply(ASSET, MockReply::Fail("answered HTTP 404".to_owned()));
+    assert_eq!(
+        lying.find(ASSET, &package()).unwrap_err().code,
+        ErrorCode::Fetch
+    );
+    let gone = MockFetch::new().reply(ASSET, MockReply::Status(410));
+    assert!(gone.find(ASSET, &package()).is_err());
+    let served = MockFetch::new().reply(ASSET, body(3));
+    assert_eq!(
+        served.find(ASSET, &package()).unwrap().unwrap().bytes.len(),
+        3
+    );
+}

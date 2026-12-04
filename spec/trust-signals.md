@@ -114,10 +114,13 @@ signed the catalog it used:
 |---|---|---|
 | `official` | the pinned official registry key | Official |
 | `community` | the pinned community registry key | Community |
-| `third_party` | another key the person or operator added | "From ⟨registry name⟩ · key ⟨first 8 characters of the registry id⟩" |
+| `third_party` | another key the person or operator added | "From key ⟨first 8 characters of the registry id⟩ · “⟨name⟩”" |
 | `direct` | no verified catalog: a file or a bare URL | no mark |
 
 - A third-party registry can never show Official or Community, whatever its `profile` says.
+- In the third-party mark, the key comes first and the name is quoted. The name is the one
+  the operator or person gave the registry when adding it, never the catalog's own name, so
+  a name such as "zaun-official" cannot read as a mark.
 - The Official and Community marks have equal visual weight and clearly different shapes.
 - When the same `app_id` is in more than one registry, a client shows the registry it will
   actually install from.
@@ -130,5 +133,7 @@ These are not trust signals, but clients show them next to the signals:
   summary, at install, at update and on every check.
 - A yanked release is never offered as latest. It is installed only when its version is
   named and the person confirms. A host with it installed shows the reason.
-- A release signed by a key in a catalog's `revoked_keys` is treated as yanked for bots from
-  that registry. Revocations in other registries' catalogs are shown as warnings.
+- A release signed by a key in a catalog's `revoked_keys` is never offered as latest, and a
+  client refuses to install it from that registry, even when its version is named and
+  confirmed. A host already running it shows a warning and keeps running it: a registry
+  cannot stop a bot. Revocations in other registries' catalogs are shown as warnings.

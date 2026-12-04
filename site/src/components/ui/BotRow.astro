@@ -18,8 +18,11 @@ interface Props {
   hideSource?: boolean;
   /** Leave out "by …" where the page is the publisher's own. */
   hidePublisher?: boolean;
+  /** Where the row links instead of the bot's page (a site path): for samples and templates,
+   * whose bots have no page. */
+  link?: string;
 }
-const { bot, level = 3, hideSource = false, hidePublisher = false } = Astro.props;
+const { bot, level = 3, hideSource = false, hidePublisher = false, link } = Astro.props;
 const H = `h${level}` as "h2" | "h3" | "h4";
 const shown = bot.commands.slice(0, 4);
 const more = bot.commands.length - shown.length;
@@ -32,7 +35,7 @@ const dateText = date.toLocaleDateString('en-GB', { day: 'numeric', month: 'shor
   <BotIcon name={bot.name} appId={bot.appId} src={bot.icon} size="l" />
   <div class="bot-row__main">
     <div class="bot-row__head">
-      <H class="bot-row__name"><a class="bot-row__link" href={href(`/bots/${bot.appId}/`)}>{bot.name}</a></H>
+      <H class="bot-row__name"><a class="bot-row__link" href={href(link ?? `/bots/${bot.appId}/`)}>{bot.name}</a></H>
       {!hideSource && <SourceBadge origin={bot.origin} registry={bot.registry?.name} registryId={bot.registry?.id} size="s" />}
     </div>
     <p class="bot-row__summary">{bot.summary}</p>

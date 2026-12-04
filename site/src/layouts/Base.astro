@@ -21,12 +21,15 @@ interface Props {
   description?: string;
   /** Path of the current section, to mark it in the navigation ("/bots/"). */
   section?: string;
+  /** False for a page with no address of its own (404): no canonical link, and not indexed. */
+  canonical?: boolean;
 }
 
 const {
   title,
   description = 'Find bots for your Zaun community. Every listing shows what a bot can read and reach, and where it came from.',
   section,
+  canonical: hasCanonical = true,
 } = Astro.props;
 const fullTitle = title === 'Zaun Bots' ? title : `${title} · Zaun Bots`;
 const canonical = new URL(Astro.url.pathname, Astro.site);
@@ -61,7 +64,7 @@ const repo = 'https://github.com/zaunchat/zaun-registry';
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <meta name="referrer" content="no-referrer" />
-    <link rel="canonical" href={canonical} />
+    {hasCanonical ? <link rel="canonical" href={canonical} /> : <meta name="robots" content="noindex" />}
     <link rel="icon" href={href('/favicon.svg')} type="image/svg+xml" />
     {/* No font preloads: they competed with the stylesheet and pushed LCP past 1.5 s on slow
         4G. The size-adjusted fallback faces (fonts.css) keep the layout steady while they load. */}

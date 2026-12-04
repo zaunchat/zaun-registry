@@ -10,7 +10,7 @@ use zaun_registry::spec::{CatalogPublisher, CatalogRelease, KeyId, Origin};
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Trust {
-    /// Gives the Official, Community or "From ⟨registry⟩ · key ⟨id⟩" mark.
+    /// Gives the Official, Community or "From key ⟨8⟩ · “⟨registry name⟩”" mark.
     pub origin: Origin,
     /// The registry id that signed the catalog.
     pub registry_id: KeyId,

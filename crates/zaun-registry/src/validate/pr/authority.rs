@@ -1,6 +1,6 @@
 //! Who the author is, and which gating labels count (SEC-8, SEC-13): applied by a registry
-//! maintainer who also approved the commit under review, and not before the last push
-//! when that time is known. The approval is what ties a label to one commit: GitHub's
+//! maintainer other than the author, who also approved the commit under review, and
+//! strictly after the last push when that time is known. The approval is what ties a label to one commit: GitHub's
 //! review records the commit it approved, so a label given for earlier commits stops
 //! counting as soon as new ones are pushed, whatever event runs validation.
 
@@ -13,9 +13,10 @@ use crate::validate::GitHub;
 pub(crate) struct Authority {
     /// The author is a registry maintainer.
     pub(crate) maintainer: bool,
-    /// `maintainer-override` was applied by a registry maintainer.
+    /// `maintainer-override` counts: a registry maintainer other than the author applied
+    /// it after the last push and approved the current commit.
     pub(crate) overridden: bool,
-    /// `key-transition` was applied by a registry maintainer.
+    /// `key-transition` counts, under the same rules.
     pub(crate) key_transition: bool,
 }
 

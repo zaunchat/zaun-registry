@@ -17,8 +17,11 @@ interface Props {
   selected?: boolean;
   /** Leave out the source badge where the list already says it (one registry's collection). */
   hideSource?: boolean;
+  /** Where the row links instead of the bot's page (a site path): for samples and templates,
+   * whose bots have no page. */
+  link?: string;
 }
-const { bot, match, command, selected = false, hideSource = false } = Astro.props;
+const { bot, match, command, selected = false, hideSource = false, link } = Astro.props;
 let parts: [string, string, string] = [bot.name, '', ''];
 if (match) {
   const i = bot.name.toLowerCase().indexOf(match.toLowerCase());
@@ -27,7 +30,7 @@ if (match) {
 ---
 <li class="bot-compact" data-selected={selected ? '' : undefined}>
   <BotIcon name={bot.name} appId={bot.appId} src={bot.icon} size="s" />
-  <a class="bot-compact__name" href={href(`/bots/${bot.appId}/`)}>
+  <a class="bot-compact__name" href={href(link ?? `/bots/${bot.appId}/`)}>
     {parts[0]}{parts[1] && <mark>{parts[1]}</mark>}{parts[2]}
   </a>
   {!hideSource && <SourceBadge origin={bot.origin} registry={bot.registry?.name} registryId={bot.registry?.id} size="s" short />}

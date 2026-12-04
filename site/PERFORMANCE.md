@@ -38,6 +38,45 @@ node scripts/wasm-smoke.mjs ../target/perf/demo/site/dist   # drives /verify/ in
     downloading the module for the first time.
   - A page that is not built is reported as "not built", never given a number.
 
+## Phase 5 review (4–5 December 2026, Chromium 157 headless)
+
+The same profile, median of 5 runs, with the spread in brackets. Other builds kept the machine
+busy (load average 3.5–5.3), so differences under about 30 ms are noise: the verify page,
+which nothing here changed, moved by 20 ms between runs.
+
+On every page the largest paint is the first paint: the lede or summary paragraph, drawn once
+the render-blocking stylesheets arrive (two on browse and category pages, three on home, four
+on detail pages; the last one ends at about 1,250–1,320 ms) and the page is laid out. Fonts
+arrive later and do not count. So the time after the stylesheets is layout, and long pages pay
+for content far below the first screen.
+
+The fix: rows after the third in a bot list, and every detail section after the first, use
+`content-visibility: auto` with a height estimate and a remembered size. Page heights after
+scrolling, and screenshots, are unchanged (detail sections are grids, so no margins collapse
+differently). Tabbing through all 50 rows of a category page and back reaches every row. The
+estimates (10rem wide, 14rem below 50rem, 17.5rem below 30rem) are typical 5,000-bot rows;
+jumping to the bottom and scrolling up still moves the scrollbar a little, with no layout shift.
+
+| | Demo before | Demo after | 5,000 before | 5,000 after |
+|---|---|---|---|---|
+| Home | 1,448 (1,424–1,456) | 1,460 (1,428–1,536) | 1,492 (1,476–1,528) | 1,456 (1,448–1,484); 1,512 (1,484–1,560) on a busier run |
+| Browse | 1,396 (1,384–1,440) | 1,428 (1,416–1,428) | 1,500 (1,492–1,516), TBT 202 | 1,380–1,396 in two runs, TBT 146–208 |
+| Detail | 1,496 (1,492–1,516) | 1,488 (1,476–1,496) | 1,504 (1,492–1,524) | 1,452–1,492 in two runs |
+| Largest category | 1,352 (1,332–1,360) | 1,380 (1,368–1,396) | 1,500 (1,496–1,572) | 1,380–1,392 in two runs |
+| Verify | 1,380 (1,372–1,388) | 1,400 (1,396–1,784) | 1,380 | 1,380–1,408 |
+
+The demo lists have five rows at most, so the rule changes little there. At 5,000 bots it
+takes about 110 ms off browse and category pages.
+
+Still at the line:
+
+- **Home at 5,000 bots** (79 KB of HTML). Its sections were left alone: containment stops the
+  margins inside `.disc-section` collapsing, which adds about 70 px between sections. Deferring
+  them needs a spacing decision first.
+- **Detail pages** stay near 1,490 ms with four stylesheets on the critical path.
+- **Browse at 5,000 bots** is 222 KB of HTML, 62 KB of it the publisher `<select>` (1,000
+  options). A text field with suggestions would cut it.
+
 ## After the Phase 3 review fixes (4 December 2026, Brave 157 headless)
 
 The same profile (slow 4G, 4× CPU, 375 px). `perf-run.mjs` now loads one throwaway page first:

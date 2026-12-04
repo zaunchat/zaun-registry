@@ -68,18 +68,36 @@ impl Source {
     pub fn read(&self, max: usize, fetch: &dyn Fetch) -> Result<Result<Vec<u8>, Diagnostic>, Fail> {
         match self {
             Self::Path(p) => read_capped(p, max),
-            Self::Url(u) => {
-                let host: HostName = u
-                    .host_str()
-                    .unwrap_or_default()
-                    .parse()
-                    .map_err(|e| Fail::usage(format!("{u}: {e}")))?;
-                let cap = u64::try_from(max).unwrap_or(u64::MAX);
-                let policy = FetchPolicy::small(host.clone(), vec![host], cap);
-                Ok(fetch.get(u.as_str(), &policy).map(|f| f.bytes))
-            }
+            Self::Url(u) => Ok(fetch.get(u.as_str(), &small(u, max)?).map(|f| f.bytes)),
         }
     }
+
+    /// As [`Source::read`], except that nothing there is `Ok(Ok(None))`: a local file that
+    /// does not exist, or a URL that answers HTTP 404.
+    pub fn find(
+        &self,
+        max: usize,
+        fetch: &dyn Fetch,
+    ) -> Result<Result<Option<Vec<u8>>, Diagnostic>, Fail> {
+        match self {
+            Self::Path(p) if !p.exists() => Ok(Ok(None)),
+            Self::Path(p) => Ok(read_capped(p, max)?.map(Some)),
+            Self::Url(u) => Ok(fetch
+                .find(u.as_str(), &small(u, max)?)
+                .map(|f| f.map(|f| f.bytes))),
+        }
+    }
+}
+
+/// The small-fetch policy for `u`: its own host only, at most `max` bytes.
+fn small(u: &Url, max: usize) -> Result<FetchPolicy, Fail> {
+    let host: HostName = u
+        .host_str()
+        .unwrap_or_default()
+        .parse()
+        .map_err(|e| Fail::usage(format!("{u}: {e}")))?;
+    let cap = u64::try_from(max).unwrap_or(u64::MAX);
+    Ok(FetchPolicy::small(host.clone(), vec![host], cap))
 }
 
 impl std::fmt::Display for Source {

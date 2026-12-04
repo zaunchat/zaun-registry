@@ -56,8 +56,9 @@ fn unreadable_base_files_block_everyone_but_a_maintainer_repair() {
             "{path}: {:?}",
             by_stranger.diagnostics
         );
-        // The repair is checked as if the file were new: a registry maintainer applies the
-        // override, since base cannot say who owns the file.
+        // The repair is checked as if the file were new, and only a registry maintainer
+        // makes it, since base cannot say who owns the file (a second maintainer applies the
+        // override for what the publisher's own maintainers would otherwise do).
         let repair = validate(
             &broken,
             &good,
@@ -68,6 +69,85 @@ fn unreadable_base_files_block_everyone_but_a_maintainer_repair() {
         );
         assert!(repair.passed(), "{path}: {:?}", repair.diagnostics);
     }
+}
+
+#[test]
+fn the_override_label_does_not_let_a_publisher_repair_an_unreadable_bot_file() {
+    // Regression: under `maintainer-override` the repair of a broken listing took its
+    // publisher from the change itself. Only a registry maintainer repairs it now, as for
+    // a publisher file; the label applied by another maintainer is not enough.
+    for rel in ["listing.toml", "releases.toml"] {
+        let path = format!("{BOT}/{rel}");
+        let good = Files::base("private", Some(""));
+        let broken = good.clone().with(&path, "x = [");
+        let by_publisher = validate(
+            &broken,
+            &good,
+            &event(AUTHOR, &BY_REVIEWER),
+            &github(),
+            &MockFetch::new(),
+            None,
+        );
+        assert!(
+            error_codes(&by_publisher).contains(&"E-PARSE"),
+            "{rel}: {:?}",
+            by_publisher.diagnostics
+        );
+        // A repair that also moves the bot to another publisher is refused the same way.
+        let moved = good.clone().with(
+            &format!("{BOT}/listing.toml"),
+            &LISTING.replace("publisher = \"example\"", "publisher = \"mallory\""),
+        );
+        let hijack = validate(
+            &broken,
+            &moved,
+            &event(STRANGER, &BY_REVIEWER),
+            &github(),
+            &MockFetch::new(),
+            None,
+        );
+        assert!(!hijack.passed(), "{rel}: {:?}", hijack.diagnostics);
+    }
+}
+
+#[test]
+fn a_repaired_listing_is_not_a_new_bot() {
+    let v1 = package("1.0.0", "publisher-a", "");
+    let good = Files::base("private", Some(&row("1.0.0", &v1)));
+    let broken = good.clone().with(&format!("{BOT}/listing.toml"), "x = [");
+    let fetch = serving(&[(upload_url("1.0.0"), v1)]);
+    let repair = validate(
+        &broken,
+        &good,
+        &event(ADMIN, &BY_REVIEWER),
+        &github(),
+        &fetch,
+        None,
+    );
+    assert!(repair.passed(), "{:?}", repair.diagnostics);
+    assert!(!repair.summary.new_bot);
+    assert!(!repair.summary.labels().contains(&"new-bot"));
+    // A release of a bot whose base rows cannot be read has nothing to compare with: it
+    // still counts as expanding permissions when it asks for anything, new bot or not.
+    let rows = format!("{BOT}/releases.toml");
+    let asks = package(
+        "1.0.0",
+        "publisher-a",
+        r#","capabilities":{"network":["x.example"]}"#,
+    );
+    let unread = good.clone().with(&rows, "x = [");
+    let head = good.clone().with(&rows, &row("1.0.0", &asks));
+    let report = validate(
+        &unread,
+        &head,
+        &event(ADMIN, &BY_REVIEWER),
+        &github(),
+        &serving(&[(upload_url("1.0.0"), asks)]),
+        None,
+    );
+    assert!(report.passed(), "{:?}", report.diagnostics);
+    assert!(!report.summary.new_bot);
+    assert_eq!(report.summary.labels(), ["expands-permissions"]);
 }
 
 #[test]

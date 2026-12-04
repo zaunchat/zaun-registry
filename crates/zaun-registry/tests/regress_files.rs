@@ -92,3 +92,25 @@ fn markup_in_any_chunk_without_pixels_is_refused() {
     let plain_itxt = png::gray(64, 64, &[(b"iTXt", b"Comment\0\0\0\0\0hello")]);
     assert!(inspect_image("icon.png", &plain_itxt, MediaRole::Icon).is_ok());
 }
+
+/// Regression: the seen file was created world-readable (0644), and the lock was always
+/// opened for writing. Now both are created 0600, and an existing lock that is read-only
+/// still works.
+#[cfg(unix)]
+#[test]
+fn the_seen_file_is_private_and_a_read_only_lock_is_enough() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let d = dir("seen-private");
+    let path = d.join("seen.json");
+    let lock = d.join("seen.json.lock");
+    let (_, public) = SecretKeyFile::generate(KeyKind::Registry).unwrap();
+    let mut store = FileSeenStore::new(&path);
+    store.put(&public.id, seen(1)).unwrap();
+    let mode = |p: &std::path::Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode(&path), 0o600);
+    assert_eq!(mode(&lock), 0o600);
+    std::fs::set_permissions(&lock, std::fs::Permissions::from_mode(0o400)).unwrap();
+    store.put(&public.id, seen(2)).unwrap();
+    assert_eq!(store.get(&public.id).unwrap().unwrap().serial, 2);
+    assert_eq!(mode(&path), 0o600);
+}

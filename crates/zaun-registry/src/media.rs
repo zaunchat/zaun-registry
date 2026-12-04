@@ -4,11 +4,13 @@
 //! walked without decoding any pixels: every PNG chunk and its CRC up to an `IEND` that ends
 //! the file, or every WebP chunk inside a RIFF size that is the file's size. Nothing may
 //! follow the image, and no HTML or SVG markup may sit in any chunk that holds no pixels,
-//! so a file cannot also be an HTML, SVG or ZIP file (a polyglot). Compressed metadata
-//! (PNG `zTXt` and `iCCP`) is not inflated, so this is a first line only: the marketplace
-//! re-encodes every picture before serving it (SEC-32). The dimensions are read from the header and capped before
-//! anything decodes the image. Animated images are refused: their frames multiply the
-//! pixels a decoder produces beyond what the header shows.
+//! so a file cannot also be an HTML, SVG or ZIP file (a polyglot). Compressed PNG text
+//! (`zTXt`, and `iTXt` with its compression flag set) is refused; a PNG `iCCP` colour
+//! profile is compressed too and is not inflated, so this is a first line only: the
+//! marketplace re-encodes every picture before serving it (SEC-32). The dimensions are read
+//! from the header and capped before anything decodes the image. Animated images are
+//! refused: their frames multiply the pixels a decoder produces beyond what the header
+//! shows.
 
 mod png;
 mod role;

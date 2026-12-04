@@ -42,6 +42,11 @@ The demo catalogs expire 30 days after `scripts/demo-registry.sh` ran. After tha
 | `recentlyUpdated(n)`, `botsFrom(origin)` | handy lists |
 | `mediaUrl(path)`, `dataDir()` | a media path as a URL; the data directory |
 
+`newestBots` (discovery lists) orders by each row's `firstReleased`. Data from an older zreg
+without it still works: the date is then read from each bot's detail file
+(`first.ts`). `registries.json` rows carry the registry's public `key` the same way: the
+registries page shows it when it is there.
+
 The types are in `src/lib/types.ts`. `BotRow` (a row) satisfies `BotSummary`, which the
 listing components take.
 
@@ -49,7 +54,8 @@ listing components take.
 
 - Official and Community come only from `origin`, which zreg sets from the operator's label
   and the catalog's profile together. Never derive them from any other field.
-- A third-party bot is shown as "From ⟨registry.name⟩ · key ⟨first 8 of registry.id⟩".
+- A third-party bot is shown as "From key ⟨first 8 of registry.id⟩ · “⟨registry.name⟩”", as the
+  Zaun app shows it: the key first, the name in quotes.
 - `trust` holds each signal on its own. Show a missing one as missing; never add them up.
 - `readme`, descriptions, changelogs and advisory details are Markdown from publishers.
   Render them only through the site's sanitizer.

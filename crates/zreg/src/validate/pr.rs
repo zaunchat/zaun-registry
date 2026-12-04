@@ -77,7 +77,8 @@ pub fn run(args: &Args) -> Result<Outcome, Fail> {
         known: &known,
     });
     let mut diagnostics = extra;
-    for d in result.diagnostics {
+    let readmes = super::readme::check_changed(&base.state, &head.state);
+    for d in result.diagnostics.into_iter().chain(readmes) {
         if !diagnostics.contains(&d) {
             diagnostics.push(d);
         }

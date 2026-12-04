@@ -68,6 +68,7 @@ read CSS variables, mirror the tokens by hand: `public/favicon.svg` (Sulphur and
 | Link | `--color-link`, `--color-link-hover` | steel blue in both themes (hue 245–258), always underlined. Never Sulphur |
 | Garnet | `--color-danger` and friends | danger buttons, advisories. Never for trust or permissions |
 | Amber | `--color-warning`, `--color-warning-wash` | yanked releases, warnings |
+| Scrim | `--color-scrim` | the veil behind a modal layer (the palette's `::backdrop`): Iron at 45% in light, the ink on Iron at 70% in dark |
 | Tints 0–5 | `--tint-N-bg`, `--tint-N-fg` | monogram backgrounds: six hues at one lightness, so no bot looks louder |
 
 **The Sulphur rule.** Sulphur is too pale to carry meaning on the light ground (about 1.3:1). It
@@ -212,7 +213,7 @@ Helpers: `href(path)` from `src/lib/url.ts` for **every internal URL** (the base
 
 | Component | File | Class contract | Rules |
 |---|---|---|---|
-| Layout | `layouts/Base.astro` | `.site-header`, `.site-nav__link[aria-current]`, `.site-footer`, `.page`, `.wrap` | Props `title`, `description`, `section` (marks the nav). Slots `search`, `head` (the CSP still comes first: see Constraints). Below 46rem the nav takes a second header row; `--header-offset` (5.875rem there) keeps scroll padding and sticky offsets clear of it. |
+| Layout | `layouts/Base.astro` | `.site-header`, `.site-nav__link[aria-current]`, `.site-footer`, `.page`, `.wrap` | Props `title`, `description`, `section` (marks the nav), `canonical` (false for the 404 page: no canonical link, and `noindex`). Slots `search`, `head` (the CSP still comes first: see Constraints). Below 46rem the nav takes a second header row; `--header-offset` (5.875rem there) keeps scroll padding and sticky offsets clear of it. |
 | Logo, mark | `Logo.astro`, `ZaunMark.astro` | `.logo`, `.logo__tile`, `.zaun-mark[--animate]` | Same geometry as the app's mark: solid posts, rails in the same ink at 55% (`--mark-rail-opacity`) so the posts read in front. On the Sulphur tile both are Iron. Animate once per page at most, and not on a page with a hero fence. |
 | Rail | base.css | `hr.rail[.rail--posts]`, `.post-divider` | `.rail--posts` opens a major section; plain `.rail` closes a region. `.post-divider` (a positioned element) draws the picket on its inline-start edge. |
 | Hero fence | `ui/HeroFence.astro` | `figure.hero-fence > ul.hero-fence__bays > li.hero-fence__bay[data-level]` + `figcaption` | For landing pages (home, brand). Props `facts` (`FenceFact[]`: `bot`, `icon`, `fact`, `level`, `host`), `id`, `caption`. Four bays at 60rem and up, the first three below, the first two below 36rem: put facts that read well narrow first. Real facts only, from real listings. Posts never overlap text. It is the page's one orchestrated motion. |
@@ -228,6 +229,8 @@ Helpers: `href(path)` from `src/lib/url.ts` for **every internal URL** (the base
 | Tabs | `ui/Tabs.astro` | `[data-tabs] > [role=tablist] > [role=tab] > .tabs__label[data-label]`, `[role=tabpanel][data-inactive]` | Arrow keys, Home, End. The selected tab is heavier (750) and stands on a Sulphur bar with a 2px Iron edge; `.tabs__label` reserves the heavier width so nothing shifts. Without JS every panel shows with its own title. Slots `panel-0`… |
 | Disclosure | `ui/Disclosure.astro` | `details.disclosure[--boxed] > summary.disclosure__summary + .disclosure__body` | Marker before the label. Contents stay findable with find-in-page. No headings inside `summary`. |
 | Copy field | `ui/CopyField.astro` | `.copyfield > .copyfield__row > code#id + .copy > button.copy__btn[data-copy=id] + .copy__tip[role=status]` | The bubble is the live region (hidden with opacity). Failure is shown and announced. |
+| Field | components.css | `.form-field > label + .input + .form-field__hint? + .form-field__error[hidden]?`; `.input[.input--mono][.input--s]` | One look for every text field, textarea and select: label above, 4px radius, a 3:1 edge that turns Iron on hover, Iron focus. Inside `.form-field` a control needs no class. A problem is `aria-invalid="true"` plus words and an icon in `.form-field__error`, tied with `aria-describedby`; the edge turns Garnet and doubles with an inset ring, so nothing moves. `.input--mono` for keys and digests, `.input--s` for dense filter columns. |
+| List | typography.css | `ul.list`, `ol.list`, lists inside `.prose` | One rhythm for every bulleted or numbered list: faint disc markers, a 1.25em indent, items half a line apart. Lists of rows or links use `role="list"` and their own component instead. |
 | Toggletip | `ui/Toggletip.astro` | `.toggletip > button[popovertarget] + .toggletip__pop[popover=auto]` | Click to open. Only for information people can do without. No `role="tooltip"` (it is not hover-triggered); it is read in DOM order after its button, whose `aria-expanded` tracks it. Anchored where CSS anchor positioning exists; a bottom bar elsewhere (verified by removing the `@supports` rule). No polyfills. |
 | Bot icon | `ui/BotIcon.astro` | `.boticon.boticon--{xs…xl}[data-tint] > .boticon__mono + img.boticon__img?` | The monogram sits under the image, so a broken icon falls back with or without JS. |
 | Avatar | `ui/Avatar.astro` | `.avatar…` | People and publishers. Circles. |
@@ -236,9 +239,9 @@ Helpers: `href(path)` from `src/lib/url.ts` for **every internal URL** (the base
 | Trust row | `ui/TrustRow.astro` | `ul.trust-list > li.trust-row[data-state=present\|absent\|na]` | See Trust below. |
 | Permission | `ui/PermissionItem.astro` | `ul.perm-list > li.perm[data-level=sensitive\|ordinary][data-new]` | See Permissions below. |
 | Reach summary | `ui/ReachSummary.astro` | `ul.reach > li.reach__item[data-level]` | What it reads and what it reaches, in words. In every listing. |
-| Bot row | `ui/BotRow.astro` | `ol.bot-list > li.bot-row` | The default listing. Rows align with the content column (no bleed), so their hairlines meet the column edges. The name's link covers the row, but badges, the summary, commands and metadata sit above it so people can select and copy them. A picket divides the reads/reaches column. Dates are formatted in UTC. |
-| Compact row | `ui/BotRowCompact.astro` | `ul.bot-compact-list > li.bot-compact[data-selected \| aria-selected]` | Search results and the palette (`role=option` there). The match is a `<mark>`. The third-party badge is `short` here (registry name only); the detail page always shows the key. |
-| Spotlight | `ui/BotSpotlight.astro` | `article.spotlight` | One per page at most. Slots `permissions`, `preview`. |
+| Bot row | `ui/BotRow.astro` | `ol.bot-list > li.bot-row` | The default listing. Rows align with the content column (no bleed), so their hairlines meet the column edges. The name's link covers the row, but badges, the summary, commands and metadata sit above it so people can select and copy them. A picket divides the reads/reaches column. Dates are formatted in UTC. A sample or a `<template>` row, whose bot has no page, passes `link` (a real route such as `/bots/`): `npm test` fails on any link to a page that does not exist. |
+| Compact row | `ui/BotRowCompact.astro` | `ul.bot-compact-list > li.bot-compact[data-selected \| aria-selected]` | Search results and the palette (`role=option` there). The match is a `<mark>`. The third-party badge is `short` here (“From “⟨name⟩””); the bot's page always shows the key. `link` replaces the bot's page for samples and templates (see Bot row). |
+| Spotlight | `ui/BotSpotlight.astro` | `article.spotlight` | One per page at most. Slots `permissions`, `preview`. `link` as for rows; the publisher is a link only when the bot has a publisher page (`publisher.slug`). |
 | Preview frame | `ui/ChatPreviewFrame.astro` | `figure.chat-frame > .chat-frame__sign + .chat-frame__window + figcaption` | The "Preview" sign and the caption "scripted by the publisher, not the running bot" are never removed. Slot `controls` only for working player controls, never disabled placeholders. The bot's message buttons are drawn as `.chat-btn` text (no hover, no link colour, no focus) after a visually hidden "Buttons:", so screen readers learn the bot offers them. |
 | Callout | — | `.callout.callout--{danger\|warning}` | Advisories (Garnet) and yanked releases (Amber). Not for trust signals. |
 | Theme toggle, search trigger | `ui/ThemeToggle.astro`, `ui/SearchTrigger.astro` | `[data-theme-toggle]`, `a.search-trigger[data-search-open]` | The trigger is a link to `/bots/` until the search island upgrades it. The island then sets `html[data-search]` (which reveals the "/" hint), opens the palette on click, and adds `aria-keyshortcuts` for what it handles. For WCAG 2.1.4 it ignores "/" while focus is in an input, textarea, select or contenteditable element, and offers a setting to turn single-key shortcuts off. The theme toggle is hidden without JS. |
@@ -248,12 +251,14 @@ Helpers: `href(path)` from `src/lib/url.ts` for **every internal URL** (the base
 - **Official and Community have equal visual weight**: the same plate, ink, weight and size.
   Only the mark differs: one pointed post (Official) versus three round-topped posts on a rail
   (Community). Neither uses green, a tick, a shield or Sulphur.
-- **Third-party** shows "From ⟨registry name⟩ · key ⟨first 8 characters of the registry id⟩"
-  (the spec's wording): its own mark (a gate between two posts: no slash or brace, which read as
+- **Third-party** shows "From key ⟨first 8 characters of the registry id⟩ · “⟨registry name⟩”",
+  the same label the Zaun app shows: the key first and the name in quotes, because the name is
+  the operator's choice and a name such as "zaun-official" must never read as a mark. Its own mark (a gate between two posts: no slash or brace, which read as
   "blocked"), its own plate (a solid double rule, like two rails: nothing about it is missing),
-  regular weight with the registry's name in bold. **Dashed is reserved for "absent" in trust
+  regular weight with the quoted name in bold. **Dashed is reserved for "absent" in trust
   rows**, so a registry someone chose to add never looks like a missing signal. Dense result
-  rows pass `short` to drop the key. It can never show Official or Community.
+  rows pass `short` to drop the key ("From “⟨name⟩”"; the quotes stay, so the name never reads
+  as a mark); the bot's page always shows it. It can never show Official or Community.
 - A bot from a file or bare URL (`origin: 'direct'`) has **no badge**: `SourceBadge` renders
   nothing.
 - **Every badge links to `/trust/`** (with an anchor per origin).
@@ -346,6 +351,8 @@ npm run build      # static build to dist/
 npm run preview    # serve dist/ (check base paths here, not in dev)
 npm run check      # astro check (types)
 npm test           # dist rules (CSP first and complete, no inline/remote, JS budget, no raw
-                   # colours) + contrast and paint discipline + trust copy per state
+                   # colours) + internal links and anchors + contrast and paint discipline +
+                   # trust copy per state + data consistency + unit tests
+npm run links      # every internal link, src and #anchor in dist/ resolves (templates too)
 npm run contrast   # token contrast in both themes
 ```

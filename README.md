@@ -33,9 +33,14 @@ bots with `zbot`, from [zaun-bot](https://github.com/zaunchat/zaun-bot).
 
 - **Publish a bot:** the publishing guide in zaun-bot, `docs/publishing.md`, and the
   `CONTRIBUTING.md` of the registry you submit to.
-- **Run a registry:** [`crates/zreg/README.md`](crates/zreg/README.md).
-- **Write a client or a marketplace:** [`spec/registry-spec.md`](spec/registry-spec.md) and
-  [`spec/trust-signals.md`](spec/trust-signals.md).
+- **Run a registry:** [`crates/zreg/README.md`](crates/zreg/README.md), and
+  [`spec/private-registries.md`](spec/private-registries.md) for your own registry from start
+  to finish.
+- **Write a client or a marketplace:** [`spec/registry-spec.md`](spec/registry-spec.md),
+  [`spec/trust-signals.md`](spec/trust-signals.md) and
+  [`spec/integration.md`](spec/integration.md).
+- **Hosting and limits:** [`spec/hosting-and-costs.md`](spec/hosting-and-costs.md) and
+  [`spec/limitations.md`](spec/limitations.md).
 - **Policy:** [`spec/governance.md`](spec/governance.md).
 - **Security design:** [`spec/threat-model.md`](spec/threat-model.md).
 
@@ -43,7 +48,7 @@ bots with `zbot`, from [zaun-bot](https://github.com/zaunchat/zaun-bot).
 
 | Path | What | Licence |
 |---|---|---|
-| `spec/` | the registry specification, trust signals, threat model and governance | CC-BY-4.0 |
+| `spec/` | the registry specification, trust signals, threat model, governance, the host and app contract, and guides | CC-BY-4.0 |
 | `schemas/` | JSON Schemas of every file format, generated from the Rust types | MIT |
 | `crates/zaun-registry/` | library: file formats, validation, catalog build, sign and verify | AGPL-3.0-only |
 | `crates/zreg/` | the operator CLI ([README](crates/zreg/README.md)) | AGPL-3.0-only |
@@ -53,6 +58,7 @@ bots with `zbot`, from [zaun-bot](https://github.com/zaunchat/zaun-bot).
 | `.github/workflows/` | reusable workflows for registries and bot repositories, and this repository's CI | AGPL-3.0-only |
 | `examples/` | an example publisher and bot listing | AGPL-3.0-only |
 | `fixtures/` | valid and adversarial test inputs | AGPL-3.0-only |
+| `scripts/` | the demo registries, pull request simulation and the end-to-end test | AGPL-3.0-only |
 
 ## Commands
 

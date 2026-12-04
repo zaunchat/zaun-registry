@@ -51,7 +51,9 @@ for (const name of readdirSync(ROOT)) {
   symlinkSync(join(ROOT, name), link);
 }
 
-const env = { ...process.env, TMPDIR: TMP };
+// The copy carries public/wasm/ from the site: do not rebuild the verifier (a cold cargo build
+// in the copy) inside the timed build step.
+const env = { ...process.env, TMPDIR: TMP, WASM_BUILD: 'skip' };
 if (dataArg === 'none') delete env.REGISTRY_DATA;
 else if (dataArg !== '') env.REGISTRY_DATA = resolve(SITE, dataArg);
 

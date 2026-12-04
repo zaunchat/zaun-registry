@@ -1,8 +1,10 @@
 ---
 // Where a bot comes from. Official and Community have equal weight (same plate, same ink,
 // same type) and clearly different marks. A third-party registry gets its own plate (a double
-// rule, like two rails) and its own mark (a gate between posts), with the registry's name and
-// key. None of them means "safe": every badge links to /trust/, which says so.
+// rule, like two rails) and its own mark (a gate between posts), labelled "From key ⟨8⟩ ·
+// “⟨name⟩”", as the Zaun app labels it: the key first, the name in quotes, because the name is
+// the operator's choice and must never read as a mark. None of them means "safe": every badge
+// links to /trust/, which says so.
 // Bots from a file or bare URL ("direct") have no badge: render nothing.
 // Class contract: a.source-badge.source-badge--{official|community|third-party}.source-badge--{s|m}
 //                 > svg.source-badge__mark + .source-badge__text
@@ -17,7 +19,8 @@ interface Props {
   /** Third-party only: the registry id (shown as its first 8 characters). */
   registryId?: string;
   size?: 's' | 'm';
-  /** Third-party only: drop the key (dense result rows). The detail page always shows it. */
+  /** Third-party only: drop the key (dense result rows). The name stays quoted, so it still
+   * reads as a name, not a mark. The bot's page always shows the key. */
   short?: boolean;
 }
 const { origin, registry = 'Unnamed registry', registryId = '', size = 'm', short = false } = Astro.props;
@@ -35,11 +38,9 @@ const mark = origin === 'direct' ? null : MARKS[origin];
       {origin === 'community' && <span class="source-badge__text">Community<span class="visually-hidden">: what this mark means</span></span>}
       {origin === 'third_party' && (
         <span class="source-badge__text">
-          From <span class="source-badge__registry">{registry}</span>
-          {!short && (
-            <span class="source-badge__keypart">
-              <span class="source-badge__sep" aria-hidden="true">·</span><span class="visually-hidden">,</span> key <code class="source-badge__key">{shortKey(registryId)}</code></span>
-          )}<span class="visually-hidden">: what this mark means</span>
+          From {!short && (
+            <><span class="source-badge__keypart">key <code class="source-badge__key">{shortKey(registryId)}</code></span> <span class="source-badge__sep" aria-hidden="true">·</span><span class="visually-hidden">,</span> </>
+          )}“<span class="source-badge__registry">{registry}</span>”<span class="visually-hidden">: what this mark means</span>
         </span>
       )}
     </a>

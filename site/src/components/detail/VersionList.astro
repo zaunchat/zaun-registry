@@ -55,7 +55,7 @@ const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB'
         {d && d.added.length > 0 && (
           <div class="bd-delta">
             <p><span class="paint">New in {rel.version}</span> It can now:</p>
-            <ul role="list">
+            <ul class="list">
               {d.added.map((x) => <li>{x.text}{x.tokens?.map((t, i) => <>{i > 0 && ', '}<span class="token">{t}</span></>)}</li>)}
             </ul>
           </div>
@@ -63,13 +63,13 @@ const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB'
         {d && d.removed.length > 0 && (
           <div class="bd-delta">
             <p>No longer asks to:</p>
-            <ul role="list">
+            <ul class="list">
               {d.removed.map((x) => <li>{x.text}{x.tokens?.map((t, i) => <>{i > 0 && ', '}<span class="token">{t}</span></>)}</li>)}
             </ul>
           </div>
         )}
         {d && d.changed.length > 0 && (
-          <ul class="bd-delta" role="list">
+          <ul class="bd-delta list">
             {d.changed.map((x) => <li>{x.text}{x.tokens?.map((t) => <span class="token">{t}</span>)}</li>)}
           </ul>
         )}

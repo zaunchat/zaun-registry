@@ -7,6 +7,8 @@
 // The module comes from public/wasm/ (scripts/wasm-build.mjs). Without it the page still builds
 // and says plainly that the checker is not part of this build.
 import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import process from 'node:process';
 import Icon from '../../components/Icon.astro';
 import SourceBadge from '../../components/ui/SourceBadge.astro';
 import Base from '../../layouts/Base.astro';
@@ -19,8 +21,7 @@ interface WasmManifest {
   wasm: string;
   wasmBytes: number;
 }
-const proc = (globalThis as { process?: { cwd(): string } }).process;
-const manifestFile = `${proc?.cwd() ?? '.'}/public/wasm/manifest.json`;
+const manifestFile = join(process.cwd(), 'public', 'wasm', 'manifest.json');
 const wasm: WasmManifest | null = existsSync(manifestFile)
   ? (JSON.parse(readFileSync(manifestFile, 'utf8')) as WasmManifest)
   : null;
@@ -114,7 +115,7 @@ const PACKAGE_MAX = 65 * 1024 * 1024;
       <div class="vf-proves">
         <div class="stack">
           <h3 class="h4">It shows</h3>
-          <ul class="vf-list">
+          <ul class="list">
             <li>Whether the file is a well-formed bot package.</li>
             <li>Whether it was signed by the key it names, and has not changed since.</li>
             <li>Whether it passes the registry’s package checks: size, memory, world and manifest.</li>
@@ -123,7 +124,7 @@ const PACKAGE_MAX = 65 * 1024 * 1024;
         </div>
         <div class="stack">
           <h3 class="h4">It does not show</h3>
-          <ul class="vf-list">
+          <ul class="list">
             <li>Who holds the signing key. A key id is not a name; a registry listing is what ties a key to a publisher.</li>
             <li>What the bot does when it runs. A valid signature is not a review.</li>
             <li>Whether a registry has withdrawn the file since this site was last built.</li>
@@ -151,7 +152,7 @@ const PACKAGE_MAX = 65 * 1024 * 1024;
           <div class="vf-field">
             <label for="vf-cat-url">Catalog address</label>
             <span class="vf-hint small muted" id="vf-cat-url-hint">An https address. The signature is read from the same address with <code>.sig</code> added. Your browser fetches it directly.</span>
-            <input class="vf-input" id="vf-cat-url" name="url" type="url" inputmode="url"
+            <input class="input" id="vf-cat-url" name="url" type="url" inputmode="url"
               autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
               placeholder="https://example.org/catalog.json" aria-describedby="vf-cat-url-hint"
               list="vf-cat-known" />
@@ -174,7 +175,7 @@ const PACKAGE_MAX = 65 * 1024 * 1024;
           <div class="vf-field">
             <label for="vf-cat-key">Public key</label>
             <span class="vf-hint small muted" id="vf-cat-key-hint">The <code>key</code> value from the registry’s <code>.key.pub</code> file or its <code>registry.toml</code>. You can paste the whole file.</span>
-            <textarea class="vf-input vf-input--mono" id="vf-cat-key" name="key" rows="3"
+            <textarea class="input input--mono" id="vf-cat-key" name="key" rows="3"
               autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"
               aria-describedby="vf-cat-key-hint"></textarea>
           </div>
@@ -183,7 +184,7 @@ const PACKAGE_MAX = 65 * 1024 * 1024;
             <input class="vf-file" id="vf-cat-keyfile" name="keyfile" type="file" accept=".pub,.toml,text/plain" />
           </div>
         </fieldset>
-        <p class="vf-form-error small" data-vf-form-error id="vf-cat-error" hidden></p>
+        <p class="form-field__error" data-vf-form-error id="vf-cat-error" hidden></p>
         <div class="cluster">
           <button class="btn btn--secondary btn--m" type="submit" disabled={!wasm}>
             <Icon name="file-check" size={18} />

@@ -376,6 +376,11 @@ fn stage_fetches_only_what_the_last_catalog_does_not_hold() {
     assert!(run.stdout.contains("left out, never published"), "{run:?}");
     assert!(run.stdout.contains("E-DIGEST"), "{run:?}");
     assert_eq!(run.json()["plan"]["releases"], serde_json::json!([]));
+    // The typed list a workflow reads, instead of matching the message text.
+    assert_eq!(
+        run.json()["left_out"],
+        serde_json::json!(["io.github.example.ping@1.1.0"])
+    );
     assert!(changed.join("plan.json").is_file());
     assert!(!changed.join("io.github.example.ping-1.1.0.zbot").exists());
 }

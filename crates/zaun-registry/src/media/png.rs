@@ -13,8 +13,8 @@ pub(crate) const SIGNATURE: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
 /// Largest chunk length the PNG format allows.
 const CHUNK_MAX: u32 = (1 << 31) - 1;
 
-/// Chunks that carry metadata the site strips.
-const METADATA: [&[u8; 4]; 4] = [b"eXIf", b"tEXt", b"zTXt", b"iTXt"];
+/// Chunks that carry metadata the site strips (`zTXt` is refused before this is asked).
+const METADATA: [&[u8; 4]; 3] = [b"eXIf", b"tEXt", b"iTXt"];
 
 /// Whether an `iTXt` chunk's compression flag (the byte after its keyword) is set.
 fn itxt_compressed(data: &[u8]) -> bool {

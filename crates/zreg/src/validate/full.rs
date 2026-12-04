@@ -30,6 +30,7 @@ pub fn run(args: &Args) -> Result<Outcome, Fail> {
             official: official.as_ref(),
         },
     );
+    found.extend(super::readme::check_all(state));
     official::explain_frozen(&mut found);
     for d in found {
         if !outcome.diagnostics.contains(&d) {

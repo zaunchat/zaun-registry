@@ -13,8 +13,13 @@ interface Props {
   /** Why it is featured, in a few words ("For moderators"); becomes the section label. */
   reason?: string;
   level?: 2 | 3 | 4;
+  /** Where the row links instead of the bot's page (a site path): for samples and templates,
+   * whose bots have no page. */
+  link?: string;
 }
-const { bot, reason, level = 2 } = Astro.props;
+const { bot, reason, level = 2, link } = Astro.props;
+const page = link ?? `/bots/${bot.appId}/`;
+const install = link ?? `/bots/${bot.appId}/#install`;
 const H = `h${level}` as 'h2' | 'h3' | 'h4';
 ---
 <article class="spotlight">
@@ -25,7 +30,7 @@ const H = `h${level}` as 'h2' | 'h3' | 'h4';
       <div>
         <H class="spotlight__name">{bot.name}</H>
         <p class="spotlight__by">
-          by <a href={href(`/publishers/${bot.publisher.slug ?? bot.publisher.handle}/`)}>{bot.publisher.name}</a>
+          by {bot.publisher.slug ? <a href={href(`/publishers/${bot.publisher.slug}/`)}>{bot.publisher.name}</a> : bot.publisher.name}
         </p>
       </div>
     </div>
@@ -38,8 +43,8 @@ const H = `h${level}` as 'h2' | 'h3' | 'h4';
       </div>
     )}
     <div class="spotlight__actions">
-      <Button variant="primary" href={`/bots/${bot.appId}/#install`} icon="download">Install {bot.name}</Button>
-      <Button variant="quiet" href={`/bots/${bot.appId}/`}>Read the details</Button>
+      <Button variant="primary" href={install} icon="download">Install {bot.name}</Button>
+      <Button variant="quiet" href={page}>Read the details</Button>
     </div>
   </div>
   <div class="spotlight__preview"><slot name="preview" /></div>

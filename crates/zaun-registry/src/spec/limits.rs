@@ -108,6 +108,9 @@ pub const HISTORY_BYTES_MAX: usize = 16 << 20;
 pub const BADGE_CATALOG_BYTES_MAX: usize = 8 << 20;
 /// Nesting depth of any JSON file (objects and arrays).
 pub const JSON_DEPTH_MAX: usize = 32;
+/// Nesting depth of quotes and lists that a marketplace renders in Markdown (README,
+/// changelog, advisory details); deeper parts are shown as plain text.
+pub const MARKDOWN_DEPTH_MAX: usize = 32;
 /// Bytes of `/.well-known/zaun-publisher.txt` read for a namespace proof.
 pub const NAMESPACE_PROOF_BYTES_MAX: usize = 4 << 10;
 

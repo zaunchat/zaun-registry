@@ -9,7 +9,8 @@ not a security audit.
 ## What you need
 
 - A public GitHub repository with your bot's source.
-- `zbot`, from the Zaun bot SDK. It runs the same whole-tree check registry CI runs.
+- `zbot`, from the Zaun bot SDK. It runs the same whole-tree check registry CI runs, except
+  the README rules.
 - Optional: `zreg`, from the zaun-registry releases (check the download against its
   `.sha256` file), if you want to run that check on its own.
 - A GitHub account. The registry knows you by its numeric id
@@ -76,7 +77,8 @@ the Git commands for the next step. The pull request check does more: it also ch
 opened the change and downloads your package.
 
 If you have zreg, `zreg validate --repo . --official ../catalog.json` runs the whole-tree
-check on its own.
+check on its own, including the README rules: no hidden text-direction characters, and no
+`https://` links to an IP address, a port or a user name.
 
 ## 4. Open the pull request
 

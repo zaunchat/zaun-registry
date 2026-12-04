@@ -22,7 +22,7 @@ const INTRO =
   '> The marketplace for Zaun bots. Each listing shows what a bot can read and reach, where it came from, and what nobody has checked. None of these marks means a bot is safe. Every bot runs in a sandbox in its owner’s host, with only the permissions the owner approves.';
 
 const origin = (b: BotRow): string =>
-  b.origin === 'official' ? 'Official' : b.origin === 'community' ? 'Community reviewed' : `From ${b.registry.name} (key ${shortKey(b.registry.id)})`;
+  b.origin === 'official' ? 'Official' : b.origin === 'community' ? 'Community reviewed' : `From key ${shortKey(b.registry.id)} · “${b.registry.name}”`;
 
 const reach = (b: BotRow): string =>
   `${b.reach.readsAll ? 'reads every message in the channels it can see' : 'reads only messages that mention it and its commands'}; ${b.reach.network.length ? `reaches ${b.reach.network.join(', ')}` : 'no internet access'}`;

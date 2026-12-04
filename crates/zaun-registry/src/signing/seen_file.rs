@@ -36,7 +36,8 @@ struct Entry {
 /// cannot be read or parsed is an error, never a reset. A change holds an exclusive lock on
 /// `<path>.lock` while it reads, changes and writes the state, so two verifiers never lose
 /// each other's serials, and a stored serial is never lowered. Writes go to a new temporary
-/// file next to it, are synced, and are renamed over it.
+/// file next to it, are synced, and are renamed over it. On Unix the state file and the
+/// lock are created readable by their owner only (`0600`).
 #[derive(Debug, Clone)]
 pub struct FileSeenStore {
     path: PathBuf,
@@ -89,19 +90,32 @@ impl FileSeenStore {
         Ok(state)
     }
 
+    /// `<path>.lock`, opened read-only when it exists (a lock needs no write access), else
+    /// created `0600` on Unix.
+    fn lock_file(&self) -> std::io::Result<std::fs::File> {
+        let mut lock = self.path.as_os_str().to_owned();
+        lock.push(".lock");
+        let lock = PathBuf::from(lock);
+        match std::fs::File::open(&lock) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                match super::atomic::create_private(&lock) {
+                    // Another process created it meanwhile.
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                        std::fs::File::open(&lock)
+                    }
+                    other => other,
+                }
+            }
+            other => other,
+        }
+    }
+
     /// Runs `change` on the state under the lock, then saves it.
     fn update(
         &self,
         change: impl FnOnce(&mut State) -> Result<(), Diagnostic>,
     ) -> Result<(), Diagnostic> {
-        let mut lock = self.path.as_os_str().to_owned();
-        lock.push(".lock");
-        let lock = std::fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(PathBuf::from(lock))
-            .map_err(|e| self.fail(e))?;
+        let lock = self.lock_file().map_err(|e| self.fail(e))?;
         lock.lock().map_err(|e| self.fail(e))?;
         let mut state = self.load()?;
         change(&mut state)?;

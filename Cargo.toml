@@ -36,6 +36,8 @@ unicode-security = "0.1.2"
 spdx = "0.13"
 # The operator CLI.
 clap = { version = "4.6.10", features = ["derive"] }
+# README checks in `zreg validate`: CommonMark events only (no HTML writer, no binary).
+pulldown-cmark = { version = "0.11", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

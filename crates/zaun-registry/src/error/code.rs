@@ -57,8 +57,9 @@ codes! {
     ProtectedPath = "E-PROTECTED-PATH", "Only registry maintainers change paths outside bots/ and publishers/, or delete anything.";
     /// A path in the change is a link, a submodule, an LFS pointer, not ASCII, or collides.
     Path = "E-PATH", "Commit plain files with lowercase ASCII names; no symlinks, submodules or LFS.";
-    /// A gating label was applied by someone who is not a registry maintainer.
-    LabelActor = "E-LABEL-ACTOR", "Ask a registry maintainer to apply the label.";
+    /// A gating label does not count: its actor is not a registry maintainer, is the author,
+    /// has not approved the current commit, or could not be checked, or it predates the last push.
+    LabelActor = "E-LABEL-ACTOR", "Ask another registry maintainer to approve the current commit, then apply the label again.";
     /// A maintainer row's login does not belong to its GitHub id, or was added without consent.
     Maintainer = "E-MAINTAINER", "Use each account's current login; the added person must approve the pull request.";
     /// A merged release row was edited or removed.
@@ -105,13 +106,13 @@ codes! {
     /// A picture is not an accepted image.
     Media = "E-MEDIA", "Use a .webp or .png within the size limits (no SVG).";
     /// A link is not allowed.
-    Link = "E-LINK", "Use an https:// link without user info.";
+    Link = "E-LINK", "Use an https:// link to a host name, with no port, user info or IP address.";
     /// A name looks like an existing one of another publisher.
     Confusable = "E-CONFUSABLE", "Choose a name that is easy to tell apart, or ask maintainers for an override.";
     /// A preview script is invalid.
     Preview = "E-PREVIEW", "Fix the preview so it matches https://github.com/zaunchat/zaun-registry/blob/main/schemas/preview.schema.json";
-    /// The README is missing or too large.
-    Readme = "E-README", "Add a README.md to the bot directory.";
+    /// The README is missing, too large, not UTF-8, or holds a bidirectional control.
+    Readme = "E-README", "Add a README.md of plain UTF-8 text, at most 256 KiB, to the bot directory.";
     /// The licence is not a valid SPDX expression.
     License = "E-LICENSE", "Use an SPDX identifier or expression, like MIT or Apache-2.0.";
     /// The catalog signature does not verify against the pinned key.

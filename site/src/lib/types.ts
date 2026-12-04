@@ -130,6 +130,9 @@ export interface BotRow extends BotSummary {
   /** WIT world, `zaun:bot/bot@<version>`. */
   world: string;
   latest: { stable?: VersionRef; prerelease?: VersionRef };
+  /** Calendar date (YYYY-MM-DD) of the first release the registry lists, yanked ones included.
+   * Absent in data from an older zreg; then read it from the detail (lib/data/first.ts). */
+  firstReleased?: string;
   trust: Trust;
   /** Advisories of its own registry covering the shown version, not withdrawn. */
   advisories: AdvisoryBrief[];
@@ -177,6 +180,9 @@ export interface RegistryRow extends RegistryRef {
   /** What the catalog says it is: a claim, never a badge. */
   profile: Profile;
   catalogUrl: string;
+  /** The pinned registry public key, base64url, as in its `.pub` file and in a host's
+   * `[[bots.registry]] key`. Its key id is `id`. Absent in data from an older zreg. */
+  key?: string;
   homepage?: string;
   serial: number;
   issuedAt: number;

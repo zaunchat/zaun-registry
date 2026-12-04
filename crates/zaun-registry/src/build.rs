@@ -24,7 +24,8 @@ mod trust;
 
 use std::collections::BTreeSet;
 
-pub use io::{BuildInput, BuildOutput};
+pub use dropped::LeftOut;
+pub use io::{BuildInput, BuildOutput, StageOutput};
 pub use output::canonical_json;
 pub use previous::{Published, next_serial};
 pub use source::{DirSource, FetchSource, PackageSource, asset_url};
@@ -39,8 +40,9 @@ fn fail(code: ErrorCode, message: String) -> Vec<Diagnostic> {
     vec![Diagnostic::error(code, message)]
 }
 
-/// Builds the catalog. Releases that fail are left out with an error in
-/// [`BuildOutput::diagnostics`]; the rest is still built.
+/// Builds the catalog. A release that fails is left out with a finding in
+/// [`BuildOutput::diagnostics`]: an error when it was published, a warning (also named in
+/// [`BuildOutput::left_out`]) when it never was. The rest is still built.
 ///
 /// # Errors
 /// When no catalog may be published: no `registry.toml`, an asset base outside the
@@ -87,7 +89,8 @@ pub fn build(input: &BuildInput<'_>) -> Result<BuildOutput, Vec<Diagnostic>> {
             return Err(out);
         }
     }
-    let (bots, histories, files) = (built.bots, built.histories, built.files);
+    let (bots, histories, files, left_out) =
+        (built.bots, built.histories, built.files, built.left_out);
     let listed_ids: BTreeSet<&str> = bots.iter().map(|b| b.app_id.as_str()).collect();
     let collections = kept::collections(repo, &listed_ids, &mut out);
     let listed: BTreeSet<String> = bots
@@ -124,5 +127,6 @@ pub fn build(input: &BuildInput<'_>) -> Result<BuildOutput, Vec<Diagnostic>> {
         histories,
         files,
         diagnostics: out,
+        left_out,
     })
 }

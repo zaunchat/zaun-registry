@@ -43,6 +43,9 @@
   /* ---------- Colour: Iron (ink as a fill) ---------- */
   --color-iron: light-dark(oklch(23% 0.03 262), oklch(94.5% 0.008 95));
   --color-on-iron: light-dark(oklch(97.4% 0.004 250), oklch(23.5% 0.03 262));
+  /* The scrim behind a modal layer (the search palette): Iron ink at 45% in light, the dark
+     ink that sits on Iron at 70% in dark. Dim in both, so the page reads as "behind". */
+  --color-scrim: light-dark(oklch(23% 0.03 262 / 0.45), oklch(23.5% 0.03 262 / 0.7));
 
   /* ---------- Colour: Sulphur (fresh paint) ---------- */
   --color-sulphur: light-dark(oklch(88.5% 0.15 97), oklch(87% 0.145 97));

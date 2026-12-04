@@ -17,10 +17,32 @@ use crate::error::{Diagnostic, ErrorCode};
 /// The User-Agent: names the tool, never the registry, host or person.
 const USER_AGENT: &str = "zaun-registry";
 
-/// Fetches over https with `ureq`, optionally through a proxy.
-#[derive(Debug, Clone, Default)]
+/// Fetches over https with `ureq`, optionally through a proxy. Its `Debug` and its errors
+/// never show the proxy's user name or password.
+#[derive(Clone, Default)]
 pub struct HttpFetch {
     proxy: Option<String>,
+}
+
+impl std::fmt::Debug for HttpFetch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HttpFetch")
+            .field("proxy", &self.proxy.as_deref().map(shown))
+            .finish()
+    }
+}
+
+/// `proxy` as it may be shown: everything up to its last `@` (a user name and password,
+/// even one that is not percent-encoded) replaced by `***`.
+fn shown(proxy: &str) -> String {
+    let (scheme, rest) = match proxy.split_once("://") {
+        Some((s, r)) => (format!("{s}://"), r),
+        None => (String::new(), proxy),
+    };
+    match rest.rsplit_once('@') {
+        Some((_, host)) => format!("{scheme}***@{host}"),
+        None => proxy.to_owned(),
+    }
 }
 
 impl HttpFetch {
@@ -30,9 +52,11 @@ impl HttpFetch {
         Self::default()
     }
 
-    /// Routes requests through `proxy` (`http://…`, `socks5h://…`). Each host name is still
-    /// resolved and checked here first, but the proxy then resolves it again itself, so the
-    /// address check only holds as far as the proxy can be trusted.
+    /// Routes requests through `proxy` (`http://…`, `https://…`, `socks5h://…`,
+    /// `socks4a://…`). The proxy looks every host name up and connects: no name is resolved
+    /// here, so no address is checked ([`Fetch::via_proxy`]); the host lists still apply. A
+    /// proxy that needs names resolved locally (`socks5://`, `socks4://`) is refused when a
+    /// request is made.
     #[must_use]
     pub fn with_proxy(proxy: impl Into<String>) -> Self {
         Self {
@@ -74,15 +98,26 @@ fn fail(url: &Url, e: &ureq::Error) -> Diagnostic {
     Diagnostic::error(ErrorCode::Fetch, format!("{url}: {why}"))
 }
 
+/// `p` as a proxy that resolves names itself.
+fn proxy(p: &str) -> Result<Proxy, Diagnostic> {
+    let proxy = Proxy::new(p)
+        .map_err(|e| Diagnostic::error(ErrorCode::Fetch, format!("proxy {:?}: {e}", shown(p))))?;
+    if proxy.resolve_target() {
+        return Err(Diagnostic::error(
+            ErrorCode::Fetch,
+            format!(
+                "proxy {:?} needs host names resolved on this machine",
+                shown(p)
+            ),
+        )
+        .with_hint("Use socks5h:// (or socks4a://, or an http:// proxy) so the proxy resolves names itself."));
+    }
+    Ok(proxy)
+}
+
 impl HttpFetch {
     fn agent(&self, addrs: &[IpAddr], policy: &FetchPolicy) -> Result<Agent, Diagnostic> {
-        let proxy =
-            match &self.proxy {
-                Some(p) => Some(Proxy::new(p).map_err(|e| {
-                    Diagnostic::error(ErrorCode::Fetch, format!("proxy {p:?}: {e}"))
-                })?),
-                None => None,
-            };
+        let proxy = self.proxy.as_deref().map(proxy).transpose()?;
         let pinned = proxy.is_none();
         let config = Agent::config_builder()
             .https_only(true)
@@ -104,13 +139,21 @@ impl HttpFetch {
 }
 
 impl Fetch for HttpFetch {
+    /// The addresses of `host`; none, without a lookup, through a proxy.
     fn resolve(&self, host: &str) -> Result<Vec<IpAddr>, Diagnostic> {
+        if self.proxy.is_some() {
+            return Ok(Vec::new());
+        }
         (host, 443)
             .to_socket_addrs()
             .map(|it| it.map(|a| a.ip()).collect())
             .map_err(|e| {
                 Diagnostic::error(ErrorCode::Fetch, format!("{host} does not resolve: {e}"))
             })
+    }
+
+    fn via_proxy(&self) -> bool {
+        self.proxy.is_some()
     }
 
     fn exchange(
@@ -148,5 +191,71 @@ impl Fetch for HttpFetch {
                 other => fail(url, &other),
             })?;
         Ok(Reply::Body(body))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+    use super::*;
+    use crate::spec::HostName;
+
+    fn policy() -> FetchPolicy {
+        let host: HostName = "registry.invalid".parse().unwrap();
+        FetchPolicy::small(host.clone(), vec![host], 1024)
+    }
+
+    #[test]
+    fn no_local_lookup_through_a_proxy() {
+        // A name that cannot resolve anywhere: a local lookup would fail with "does not
+        // resolve". Through the proxy the request goes to the proxy (here a closed port).
+        let p = HttpFetch::with_proxy("http://127.0.0.1:9");
+        assert!(p.via_proxy());
+        assert_eq!(p.resolve("registry.invalid").unwrap(), Vec::<IpAddr>::new());
+        let e = p
+            .get("https://registry.invalid/catalog.json", &policy())
+            .unwrap_err();
+        assert_eq!(e.code, ErrorCode::Fetch);
+        assert!(!e.message.contains("does not resolve"), "{e:?}");
+        assert!(!e.message.contains("not a public address"), "{e:?}");
+        // Nor did ureq look the name up itself: it failed connecting to the proxy.
+        assert!(!e.message.contains("host not found"), "{e:?}");
+        assert!(!HttpFetch::new().via_proxy());
+    }
+
+    #[test]
+    fn a_proxy_that_resolves_locally_is_refused() {
+        let p = HttpFetch::with_proxy("socks5://127.0.0.1:9");
+        let e = p
+            .get("https://registry.invalid/catalog.json", &policy())
+            .unwrap_err();
+        assert!(e.message.contains("resolved on this machine"), "{e:?}");
+        assert!(e.hint.contains("socks5h://"), "{e:?}");
+    }
+
+    #[test]
+    fn a_proxy_password_is_never_shown() {
+        // Regression: the proxy URL went into error messages and `Debug` as written.
+        let secret = "hunter2-proxy-secret";
+        for p in [
+            format!("socks5://alice:{secret}@127.0.0.1:9"),
+            format!("alice:{secret}@[::1"),
+            format!("http://alice:{secret}/x@proxy.lan:3128"),
+        ] {
+            let f = HttpFetch::with_proxy(&p);
+            let e = f
+                .get("https://registry.invalid/catalog.json", &policy())
+                .unwrap_err();
+            let all = format!("{e} {e:?} {f:?}");
+            assert!(!all.contains(secret) && !all.contains("alice"), "{all}");
+            assert!(all.contains("***@"), "{all}");
+        }
+        assert_eq!(shown("http://proxy.lan:3128/"), "http://proxy.lan:3128/");
+        assert_eq!(
+            shown("http://u:p@proxy.lan:3128/"),
+            "http://***@proxy.lan:3128/"
+        );
+        assert_eq!(shown("u:p@proxy.lan:3128"), "***@proxy.lan:3128");
     }
 }

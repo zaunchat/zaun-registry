@@ -5,6 +5,7 @@
 pub mod event;
 mod full;
 mod pr;
+mod readme;
 pub mod report;
 
 use std::path::PathBuf;

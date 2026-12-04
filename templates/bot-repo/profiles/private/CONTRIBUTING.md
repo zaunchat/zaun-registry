@@ -48,8 +48,9 @@ zbot submit --registry . --package <path>/<app_id>-<version>.zbot \
 
 The first time, also pass `--github-login <login> --github-id <id>`. Fill in the lines
 marked `TODO(zbot)`, then run the same `zbot submit` command again: it checks the whole tree,
-as `zreg validate --repo .` does. The pull request check does more: it also checks who
-opened the change and downloads your package.
+as `zreg validate --repo .` does, except the README rules. Run `zreg validate --repo .` for
+those. The pull request check does more: it also checks who opened the change and downloads
+your package.
 
 ## 4. Open the pull request
 

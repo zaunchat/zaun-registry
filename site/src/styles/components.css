@@ -1005,6 +1005,125 @@ html:not(.js) .tabs__list {
 }
 
 /* =====================================================================================
+ * Fields: one look for every text field, textarea and select.
+ * A field is a label, the control, an optional hint, and a problem said in words with an
+ * icon (never colour alone). Controls take `.input`; inside `.form-field` they get it without
+ * the class (at the same low specificity, so modifiers such as `.input--s` apply either way). 4px radius (fields), a 3:1 edge (--color-line-strong), Iron focus.
+ * ===================================================================================== */
+.form-field {
+  display: grid;
+  gap: var(--space-2xs);
+  justify-items: start;
+  min-inline-size: 0;
+  max-inline-size: 40rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  & > label,
+  & > legend {
+    font-weight: 650;
+    padding: 0;
+  }
+}
+
+.input,
+.form-field :where(input:not([type='checkbox'], [type='radio'], [type='file']), textarea, select) {
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding: var(--space-xs) var(--space-s);
+  font: inherit;
+  font-size: max(1rem, 1em);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border) solid var(--color-line-strong);
+  border-radius: var(--radius-s);
+
+  &::placeholder {
+    color: var(--color-text-faint);
+  }
+  &:hover {
+    border-color: var(--color-text);
+  }
+  &:focus-visible {
+    outline-offset: 1px;
+  }
+  /* Problem: Garnet edge, doubled with an inset ring so nothing moves. The words and the
+     icon of .form-field__error carry the meaning. */
+  &[aria-invalid='true'] {
+    border-color: var(--color-danger);
+    box-shadow: inset 0 0 0 1px var(--color-danger);
+  }
+}
+
+textarea.input,
+.form-field :where(textarea) {
+  resize: vertical;
+}
+
+select.input,
+.form-field :where(select) {
+  padding-inline: var(--space-xs);
+}
+
+/* Code-like values: keys, digests, app ids. */
+.input--mono {
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  overflow-wrap: anywhere;
+}
+
+/* Dense filter columns: a shorter control. */
+.input--s {
+  min-block-size: 2.5rem;
+  padding-block: var(--space-2xs);
+  font-size: 1em;
+}
+
+.form-field__hint {
+  font-size: var(--step--1);
+  color: var(--color-text-muted);
+  max-inline-size: var(--measure);
+}
+
+.form-field__error {
+  display: flex;
+  gap: var(--space-2xs);
+  font-size: var(--step--1);
+  font-weight: 650;
+  color: var(--color-danger);
+
+  &::before {
+    content: '';
+    content: '' / '';
+    flex: none;
+    inline-size: 1em;
+    block-size: 1em;
+    margin-block-start: 0.15em;
+    background: currentColor;
+    mask: var(--glyph-alert) no-repeat center / contain;
+  }
+}
+
+:root {
+  --glyph-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3 2 20.5h20zM12 9.5v5M12 17.2v.01' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E");
+}
+
+@media (forced-colors: active) {
+  .input,
+  .form-field :where(input, textarea, select) {
+    border-color: CanvasText;
+  }
+  .input[aria-invalid='true'],
+  .form-field :where([aria-invalid='true']) {
+    border-width: 2px;
+  }
+  .form-field__error::before {
+    background: CanvasText;
+  }
+}
+
+/* =====================================================================================
  * Toggletip (popover)
  * ===================================================================================== */
 .toggletip {
@@ -1585,6 +1704,25 @@ html:not(.js) .tabs__list {
   &:focus-within:has(.bot-row__link:focus-visible) {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
+  }
+}
+
+/* Long lists (50 rows on a category page, 5,000 bots): rows after the first three are laid out
+   only near the viewport, so the page heading paints sooner on a slow phone. Containment clips
+   paint to the row, so the clip margin keeps the hover post in the gutter visible. The height
+   estimates are typical rows at each layout, measured at 5,000 bots; once seen, the real
+   height is kept. */
+.bot-list > .bot-row:nth-child(n + 4) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 10rem;
+  /* A plain length: Chromium drops calc() here. The post sits 0.875rem into the gutter. */
+  overflow-clip-margin: var(--space-m);
+
+  @media (width < 50rem) {
+    contain-intrinsic-size: auto none auto 14rem;
+  }
+  @media (width < 30rem) {
+    contain-intrinsic-size: auto none auto 17.5rem;
   }
 }
 

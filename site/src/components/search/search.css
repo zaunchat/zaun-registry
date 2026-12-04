@@ -35,11 +35,7 @@ html[data-search-noslash] .search-trigger__hint {
 }
 
 .palette::backdrop {
-  /* Iron ink in light, the dark ink that sits on Iron in dark: a dim scrim in both. */
-  background: light-dark(
-    color-mix(in oklch, var(--color-iron) 45%, transparent),
-    color-mix(in oklch, var(--color-on-iron) 70%, transparent)
-  );
+  background: var(--color-scrim);
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -289,20 +285,6 @@ html[data-search-noslash] .search-trigger__hint {
 .search-field__prefix {
   font-family: var(--font-mono);
   color: var(--color-text-muted);
-}
-
-.search-select {
-  inline-size: 100%;
-  min-block-size: 2.5rem;
-  padding-inline: var(--space-xs);
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: var(--border) solid var(--color-line-strong);
-  border-radius: var(--radius-s);
-
-  &:hover {
-    border-color: var(--color-text);
-  }
 }
 
 .browse {

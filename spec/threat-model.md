@@ -140,7 +140,7 @@ remains after both.
 | RG-15 | Status spoofing and merge skew: another workflow or app posts a green `zaun-registry/validate`; the base moves after validation so the merged tree differs from the checked one | Unchecked content reaches `main` | Design: required status, approval after last push, stale reviews dismissed. SEC-16: required check source and up-to-date branches. SEC-17: publish re-validates the whole tree | Confirmed only once rulesets exist on GitHub (section 9) |
 | RG-16 | Validator exploits through malformed input: crafted `.zbot` container, TOML, JSON, WASM, images (decompression bombs, polyglots) or preview JSON that crashes, hangs or exhausts the validator, or slips past it | CI denial of service, or invalid content accepted | Design: `parse_package` and `verify_package` with protocol limits; `Manifest::validate`; wasmparser; magic-byte sniffing; schema validation. SEC-32, SEC-36: size caps before parsing, pixel caps before decoding, no panics, fuzz targets | A bug in wasmparser, an image decoder or a TOML parser. Keep them current |
 | RG-17 | Path tricks in the data-only checkout: symlinks to `/proc/self/environ` or base files, submodules, `..` in media references, case-colliding or Unicode-confusable file names | Secrets or runner files quoted in the review summary; wrong file validated; site build reads outside the bot directory | SEC-7 | — |
-| RG-18 | SSRF and redirect abuse through the artifact URL or the domain-proof fetch | The runner or host fetches internal addresses, or a file from a host the registry does not allow | Design: artifact URL must be a GitHub release download of `source.repo`; redirects only to allowlisted GitHub asset hosts; 65 MiB cap; same logic in the host fetcher. SEC-5, SEC-10, SEC-43 | GitHub-hosted runners have little to reach. Self-hosted runners are not allowed (SEC-14) |
+| RG-18 | SSRF and redirect abuse through the artifact URL or the domain-proof fetch | The runner or host fetches internal addresses, or a file from a host the registry does not allow | Design: artifact URL must be a GitHub release download of `source.repo`; redirects only to allowlisted GitHub asset hosts; 65 MiB cap; same logic in the host fetcher. SEC-5, SEC-10, SEC-43 | GitHub-hosted runners have little to reach. Self-hosted runners are not allowed (SEC-14). Through a host's `http_proxy` the host resolves nothing, so the private-address check is left to the proxy; the host and redirect lists still apply |
 | RG-19 | Artifact substitution after review: the publisher replaces the release asset in their own repo after CI checked it and before publish fetches it | Hosts get a file nobody reviewed | Design: re-hosting as an immutable release; only re-downloaded and re-verified assets are listed; digests in the signed catalog. SEC-4: publish refuses any file whose SHA3 differs from the reviewed `releases.toml` row | — |
 | RG-20 | Tampering with `main` outside review: an admin bypass, a direct push, a force push or a history rewrite that removes or changes release rows | Unreviewed releases; changed digests; silently dropped advisories | Design: rulesets forbid force push and deletion; `releases.toml` append-only in PR checks. SEC-16: no bypass actors. SEC-17: publish compares against the previously published catalog and history | An organisation owner can still change rulesets. That action is logged by GitHub |
 
@@ -162,11 +162,11 @@ remains after both.
 
 | ID | Threat | Impact | Mitigation | Residual |
 |---|---|---|---|---|
-| RG-30 | XSS and markup injection through the README, listing fields, changelogs, preview JSON, file names or search index | Script runs on the marketplace origin; fake UI; defacement | Design: remark then rehype-sanitize, no raw HTML; preview rendered at build; strict CSP meta tag. SEC-33, SEC-34, SEC-35 | A CSP in a meta tag cannot set `frame-ancestors`, so the site can be framed. The site holds no secrets or sessions, which limits the value of clickjacking |
+| RG-30 | XSS and markup injection through the README, listing fields, changelogs, preview JSON, file names or search index | Script runs on the marketplace origin; fake UI; defacement | Design: remark then rehype-sanitize, no raw HTML; bidirectional controls removed; preview rendered at build; strict CSP meta tag with Trusted Types (not on `/verify/`, which also allows `'wasm-unsafe-eval'`); registry CI refuses READMEs with bidirectional controls or bad `https://` links. SEC-33, SEC-34, SEC-35 | A CSP in a meta tag cannot set `frame-ancestors`, so the site can be framed. The site holds no secrets or sessions, which limits the value of clickjacking |
 | RG-31 | Malicious links: `javascript:`, `data:`, IP literals, credentials in URLs, look-alike domains, redirects through shorteners | Phishing; script execution; tracking | Design: https-only links; `rel="noopener nofollow ugc"`. SEC-31: link rules and visible destination host | A publisher can still link to a phishing page on a normal domain |
 | RG-32 | Misleading trust indicators: a single "verified" reading of several signals; a preview that shows behaviour the bot does not have; "why" texts that understate a permission; listed commands that differ from the real ones | Users and operators grant more than they would | Design: separate signals; every badge links to `/trust/`; preview labelled as scripted; commands shown as declared by the publisher; no download counts. SEC-29, SEC-30, SEC-41 | Publisher-declared text can be false. Only the manifest's permissions and capabilities are checked |
 | RG-33 | Install-link tampering: a link with a changed registry, version or digest, or one that names a registry URL the app never trusted | The app installs an unexpected package or trusts a new registry | Design: link parameters are hints; registry must be pinned in app config; URL, SHA3 and permissions come from the verified catalog; host verifies again; grant review. SEC-28 | A user who adds an attacker's registry on request |
-| RG-34 | Tracking and privacy leakage: catalog and package fetches reveal the host's or user's IP address to GitHub or a mirror; per-bot fetches reveal which bots a host runs; image metadata reveals a publisher's location; third-party requests on the site | Operator and visitor metadata exposed | Design: no analytics or third-party requests; self-hosted fonts; update checks off by default; `http_proxy`. SEC-32: metadata stripped. SEC-35. SEC-37: only the whole catalog is fetched on checks, with no identifying headers | GitHub (or the mirror) sees the IP address of every fetch, and which package a host downloads |
+| RG-34 | Tracking and privacy leakage: catalog and package fetches reveal the host's or user's IP address to GitHub or a mirror; per-bot fetches reveal which bots a host runs; image metadata reveals a publisher's location; third-party requests on the site | Operator and visitor metadata exposed | Design: no analytics or third-party requests; self-hosted fonts; update checks off by default; `http_proxy`, through which no host name is resolved locally. SEC-32: metadata stripped. SEC-35. SEC-37: only the whole catalog is fetched on checks, with no identifying headers | GitHub (or the mirror) sees the IP address of every fetch, and which package a host downloads |
 | RG-35 | Resource exhaustion: PR spam, huge files, catalog growth, very large catalogs or histories served to clients, slow-drip responses | CI minutes, Pages bandwidth, client memory and time | Design: one bot per PR; 65 MiB fetch cap; size bound on the catalog; stale PR policy. SEC-36: every untrusted input has a byte and count cap before parsing, and every fetch a timeout | GitHub's own limits on Actions and Pages apply. A determined spammer costs maintainer time |
 
 ### 5.5 Platform, tooling and governance
@@ -429,11 +429,22 @@ Each requirement has one owner and one test. "Fixture" means a case in `fixtures
   build as escaped text into fixed templates, uses only the listing's own media, can never
   draw badges or site chrome, and is always labelled as scripted by the publisher. Owner:
   `crates/zaun-registry`, site. Test: preview fixtures with markup and remote URLs.
-- **SEC-35** Every page carries a CSP: `default-src 'self'; script-src 'self'
-  'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri
-  'none'; form-action 'none'`. There are no inline scripts unless hashed, and no
-  third-party requests. Owner: site. Test: a build check that every HTML file has the CSP
-  and no external `src` or stylesheet URLs.
+- **SEC-35** Every page carries a CSP in a `<meta>` tag placed straight after
+  `<meta charset>`, so it governs everything after it: `default-src 'self'; script-src
+  'self'` plus the SHA-256 of each inline script; `style-src 'self'; img-src 'self' data:;
+  font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action
+  'self'; worker-src 'self'; manifest-src 'self'`, and Trusted Types with no policy at all
+  (`require-trusted-types-for 'script'; trusted-types 'none'`): no page writes HTML from a
+  string. `img-src data:` is for small icons in the site's own stylesheet (publisher pictures are
+  always files it re-encoded); `form-action 'self'` lets the search forms submit to the
+  site. The verifier page (`/verify/`) alone
+  differs: it adds `'wasm-unsafe-eval'` to `script-src` to run the verifier, widens
+  `connect-src` to `'self' https:` to fetch the catalog a person names, and has no Trusted
+  Types, because it starts its worker from a script URL. There are no third-party requests
+  on any other page. Owner: site. Test: a build check that every HTML file has the CSP
+  first, every inline script hashed, Trusted Types everywhere but `/verify/`,
+  `'wasm-unsafe-eval'` and a wider `connect-src` only there, and no external `src` or
+  stylesheet URLs.
 - **SEC-36** Every untrusted input is capped before parsing: catalog (16 MiB),
   history file (16 MiB), TOML files (64 KiB), preview JSON (64 KiB), README (256 KiB),
   JSON nesting depth (32), and counts of bots, releases and media. Every fetch has a
@@ -486,7 +497,7 @@ as unverified until checked on real repositories:
 - schedule keep-alive for the weekly re-sign (RG-38);
 - CORS on release downloads for the app (SEC-28).
 
-The Phase 2 workflows and `zreg --github api` add these. None of them has run on GitHub.
+The registry workflows and `zreg --github api` add these. None of them has run on GitHub.
 
 **Pull request check**
 
@@ -559,3 +570,20 @@ The Phase 2 workflows and `zreg --github api` add these. None of them has run on
 
 - The request code and the retry loop (network errors, 403, 429 and 5xx) against the real
   API. Paging, `Link` parsing and answer parsing are tested on saved answers only.
+
+**Marketplace deploy (`deploy-site.yml`)**
+
+- `cargo build --locked` of zreg on the runner, once zaun-community's `registry` branch is
+  pushed and `Cargo.lock` is re-resolved.
+- The first deploy with `first-deploy`, and later runs reading the live deploy state
+  (`deploy-state/seen.json` and `state.json`) back from Pages.
+- Whether re-enabling the workflow through the API resets the 60-day schedule timer, and
+  that the daily schedule is never dropped by concurrency or skipped under load.
+- That a failed expiry watch run reaches someone.
+- Whether the `site` job's outputs reach the `watch` job when a later `site` step fails.
+- The full run time, and the Pages deployment staying under 10 minutes at a few thousand
+  bots.
+- Pages caching between the change check and zreg's own catalog fetch (see
+  [hosting and costs](hosting-and-costs.md#checked-only-once-the-repositories-are-live)).
+- The dispatch token's permissions, Pages set to deploy from Actions, and the `github-pages`
+  Environment restricted to `main`.

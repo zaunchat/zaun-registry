@@ -71,6 +71,27 @@ figcaption {
   max-inline-size: var(--measure-narrow);
 }
 
+/* Bulleted and numbered lists: one rhythm everywhere (running text, the trust page, the
+   checker's notes, what a release adds). Faint disc markers, items half a line apart, so a
+   list of one-line facts and a list of sentences read the same way. */
+.list,
+.prose :is(ul, ol) {
+  padding-inline-start: 1.25em;
+
+  & > li + li {
+    margin-block-start: 0.5em;
+  }
+  & > li::marker {
+    color: var(--color-text-faint);
+  }
+}
+
+/* Discs at every depth: a list inside another list would otherwise get circles. */
+ul.list,
+.prose ul {
+  list-style-type: disc;
+}
+
 .prose {
   max-inline-size: var(--measure);
 
@@ -82,15 +103,6 @@ figcaption {
   }
   & :is(h2, h3, h4) + * {
     margin-block-start: 0.5em;
-  }
-  & :is(ul, ol) {
-    padding-inline-start: 1.25em;
-  }
-  & li + li {
-    margin-block-start: 0.3em;
-  }
-  & li::marker {
-    color: var(--color-text-faint);
   }
   & blockquote {
     border-inline-start: 3px solid var(--color-line-strong);

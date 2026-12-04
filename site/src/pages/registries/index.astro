@@ -19,7 +19,7 @@ const built = manifest();
 const KIND = {
   official: 'Official: signed by the pinned official registry key.',
   community: 'Community: signed by the pinned community registry key.',
-  third_party: 'Another registry: its key was added for this site, so it is shown with its name and key.',
+  third_party: 'Another registry: its key was added for this site, so it is shown with its key first and its name in quotes.',
 } as const;
 const zregDocs = 'https://github.com/zaunchat/zaun-registry/blob/main/crates/zreg/README.md';
 ---
@@ -36,7 +36,7 @@ const zregDocs = 'https://github.com/zaunchat/zaun-registry/blob/main/crates/zre
         <dd>The Zaun project’s own registry, for bots it publishes. Only it may use app ids under <span class="token">chat.zaun</span> and <span class="token">org.zaun</span>. Hosts and the app will carry its key built in.</dd>
         <dt><SourceBadge origin="community" /></dt>
         <dd>The Zaun project’s reviewed registry, open to anyone. A maintainer reviews every change. It refuses any app id the official registry lists. Its key will be built in too.</dd>
-        <dt><SourceBadge origin="third_party" registry="Example Bots" short /></dt>
+        <dt><SourceBadge origin="third_party" registry="Example Bots" registryId="ExAmPlE0registryid" /></dt>
         <dd>Anyone can run one, with the same tools and formats. It is trusted only where someone added its key. It never shows Official or Community, and its advisories and revoked keys apply only to its own bots.</dd>
       </dl>
       <p class="disc-section__intro"><a href={href('/trust/')}>What each mark means, and what it does not</a></p>
@@ -71,6 +71,12 @@ const zregDocs = 'https://github.com/zaunchat/zaun-registry/blob/main/crates/zre
                   </dd>
                   <dt>Registry id</dt>
                   <dd><CopyField id={`reg-id-${i}`} value={r.id} name={`${r.name} registry id`} wrap /></dd>
+                  {r.key && (
+                    <>
+                      <dt>Public key</dt>
+                      <dd><CopyField id={`reg-key-${i}`} value={r.key} name={`${r.name} public key`} wrap /></dd>
+                    </>
+                  )}
                   <dt>Catalog</dt>
                   <dd><CopyField id={`reg-url-${i}`} value={r.catalogUrl} name={`${r.name} catalog address`} wrap /></dd>
                   {isHttps(r.homepage) && (
@@ -112,7 +118,7 @@ const zregDocs = 'https://github.com/zaunchat/zaun-registry/blob/main/crates/zre
         notes.length > 0 && (
           <div class="stack disc-section__intro">
             <h3 class="h4">Notes from the last check</h3>
-            <ul class="stack">
+            <ul class="list">
               {notes.map((n) => <li>{n.message} <span class="muted">{n.hint}</span></li>)}
             </ul>
           </div>

@@ -75,7 +75,9 @@ export function start(): void {
     const input = read();
     const problems = validate(input);
     out.textContent = problems.length === 0 ? toToml(input) : placeholder;
-    savePath.querySelector('code')!.textContent = `bots/${input.appId || '‹app id›'}/listing.toml`;
+    // Name the folder only once the app id is valid: never echo a malformed one as a path.
+    const folder = input.appId && !problems.some((p) => p.field === 'appId') ? input.appId : '‹app id›';
+    savePath.querySelector('code')!.textContent = `bots/${folder}/listing.toml`;
     for (const el of form.querySelectorAll<HTMLElement>('[data-count-for]')) {
       const n = [...value(el.dataset.countFor ?? '')].length;
       el.textContent = `${n} of ${el.dataset.max} characters`;

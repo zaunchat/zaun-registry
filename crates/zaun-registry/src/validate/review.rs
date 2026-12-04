@@ -140,19 +140,16 @@ pub struct ReviewSummary {
 
 impl ReviewSummary {
     /// The labels the review job adds: `expands-permissions`, `new-publisher` and
-    /// `new-bot`. A new bot's first release asks for everything it asks for, so it counts
-    /// as expanding permissions when it asks for anything.
+    /// `new-bot`. A release with no earlier one to compare with (a new bot's first, or any
+    /// release of a bot whose base rows could not be read) asks for everything it asks
+    /// for, so it counts as expanding permissions when it asks for anything.
     #[must_use]
     pub fn labels(&self) -> Vec<&'static str> {
         let mut out = Vec::new();
         let first_asks = |r: &ReleaseReview| {
             r.delta.is_none() && (!r.requested.is_empty() || !r.new_network_hosts.is_empty())
         };
-        if self
-            .releases
-            .iter()
-            .any(|r| r.widens() || (self.new_bot && first_asks(r)))
-        {
+        if self.releases.iter().any(|r| r.widens() || first_asks(r)) {
             out.push("expands-permissions");
         }
         if self.new_publisher {

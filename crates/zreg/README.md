@@ -5,7 +5,7 @@ repository, checks pull requests and whole trees, and builds, signs and verifies
 The registry workflows run it in CI. You can run the same commands on your own machine.
 
 Publishers do not need `zreg` to submit a bot. They use `zbot`, which runs the same
-whole-tree check. To try a pull request exactly as CI checks it, use `zreg validate --pr`
+whole-tree check except the README rules (see `zreg validate`). To try a pull request exactly as CI checks it, use `zreg validate --pr`
 with saved GitHub answers (see below).
 
 > Status: **alpha**. Every command here was run locally. The workflows have not run on GitHub
@@ -70,17 +70,19 @@ zreg init acme-bots --profile private --name "Acme Bots" \
 ```
 
 ```
-Created a private registry in acme-bots.
+Created the private registry Acme Bots in acme-bots.
 Next: add publishers and bots, then run `zreg validate`.
 ```
 
 - `--url` is the https address where `catalog.json` will be served. For GitHub Pages, that is
   `https://<owner>.github.io/<repo>`. `zreg init` adds `/catalog.json` itself.
 - `--profile` is `private` for anyone's own registry. `official` and `community` are the Zaun
-  project's two registries. A `community` registry also needs `--official-key`, and refuses
-  every app id the official catalog lists.
-- `--source-owner` fills in the GitHub owner in `CODEOWNERS`, `SECURITY.md` and `homepage`.
-  Without it, those files say `OWNER`.
+  project's two registries. A `community` registry also needs `--official-key` (without it,
+  `registry.toml` holds a placeholder that `zreg validate` refuses), and refuses every app id
+  the official catalog lists.
+- `--source-owner` fills in the GitHub owner in `CODEOWNERS`, `SECURITY.md`, the issue
+  template links and `homepage`. Without it, those files say `OWNER`, and `zreg validate`
+  warns.
 - Without `--key`, `registry.toml` holds a placeholder. `zreg validate` refuses it and says
   how to fix it.
 - `zreg init` never replaces a file.
@@ -131,8 +133,7 @@ values that you take from a zreg release:
   `.sha256` file.
 
 Until you set them, the workflows fail with a message saying what to set. Change all three
-together when you update zreg. Dependabot proposes new commits; update the version and the
-SHA-256 in the same change.
+together when you update zreg, in one pull request of your own.
 
 The workflows download that release and check its SHA-256. They never build zreg from
 source. The pull request check may not use a cache, because a cache shared with pull request
@@ -317,6 +318,13 @@ This is the check the publish workflow runs on `main`. It does not know who made
 it does not check authorship, the package download or that merged rows are unchanged. The
 pull request check below does.
 
+Both checks read each bot's `README.md` as the marketplace renders it. Text that is not
+UTF-8, or that holds a bidirectional embedding, override or isolate control, is an error
+(`E-README`). An `https://` link that breaks the link rules (an IP address, a port, a user
+name) is an error (`E-LINK`). Other links, such as `#install`, `docs/setup.md` or `http://`
+links, are a warning: the marketplace shows them as plain text. The pull request check reads
+only the READMEs the change adds or edits. `zbot submit` does not run these README rules yet.
+
 A community registry also checks app ids against the official catalog. By default it
 fetches `policy.official.catalog_url` from `registry.toml`. To use a file instead:
 
@@ -367,9 +375,11 @@ the change is escaped. It prints the labels the change should have on standard e
 Fetches and fully verifies every release row that the previous catalog does not hold. It
 writes each package as `<out>/<app_id>-<version>.zbot`, and `<out>/plan.json`, the list of
 releases to re-host. Without `--previous`, it stages every row. `--out` must be new or empty.
+A community registry also takes `--official` and `--official-key`, as for `zreg validate`.
 
-A release that fails is left out with a warning (its message starts with `left out`), and
-the rest is still staged. It exits 1 only when the default branch itself may not be
+A release that fails is left out with a warning, and the rest is still staged. With
+`--format json`, the `left_out` field lists the tag (`<app_id>@<version>`) of each release
+left out; read that, not the message text. It exits 1 only when the default branch itself may not be
 published. Never re-host or sign after an exit 1.
 
 ### `zreg build --repo DIR --out DIR (--previous URL_OR_DIR | --first-build)`
@@ -384,12 +394,16 @@ into a new or empty `--out`.
 | `--packages DIR` | read each release from `DIR/<app_id>-<version>.zbot` instead of downloading it |
 | `--asset-base URL` | where the registry's copies live, like `https://github.com/<owner>/<repo>/releases/download`; defaults to that when `homepage` is a GitHub repository |
 | `--now UNIX` | build as of this time |
+| `--official FILE_OR_URL`, `--official-key KEY` | community only: the official catalog and key, as for `zreg validate` |
 
 Without `--previous` or `--first-build`, it refuses (exit 2). With `--first-build`, it asks
 the registry's `catalog_url` first and refuses unless nothing is served there. With
 `--previous`, it refuses to drop or change a release the live catalog holds, except to yank
-it. A release that was never published and fails is left out with a warning. A bot leaves
-the catalog only when an advisory delists it.
+it. It compares the digest, size, key, date, channel, source and changelog. It does not
+compare the release's `url` today: that follows `--asset-base`, so a build with another
+`--asset-base` points published releases at the new place. A release that was never published and fails is left out with a warning, and named in
+the JSON `left_out` field as for `zreg stage`. A bot leaves the catalog only when an
+advisory delists it.
 
 ### `zreg sign [--key PATH] <catalog.json>`
 
@@ -442,7 +456,7 @@ zreg aggregate wrote it (it has our `manifest.json`), or when it is new or empty
 
 **Official, Community and third party.** A source is Official only when you labelled it
 `official` and its catalog says `profile = "official"`. Community works the same way.
-Anything else is third party, shown as "From ⟨registry name⟩ · key ⟨first 8 characters⟩".
+Anything else is third party, shown as "From key ⟨first 8 characters⟩ · “⟨registry name⟩”".
 A catalog whose profile does not match its label is shown as third party, with a warning.
 Only one source can be labelled official, and one community. Two sources cannot share a key.
 
@@ -510,13 +524,15 @@ fingerprint, and only after someone adds its catalog URL and public key.
 
 - It may be hosted anywhere that serves files over https. The catalog URL must use a DNS
   name with at least one dot, never an IP address.
-- Clients refuse private and loopback addresses by default. A registry on an internal
-  network needs clients configured to allow it.
+- Clients refuse private and loopback addresses by default. A host's `private = true` lets
+  the catalog come from a private address. Packages may too, when every host in
+  `artifact_hosts` is the catalog's host; the host then follows no redirect for a package.
+  Hosts can also read a copy on disk with `mirror_dir`.
 - It cannot use the `chat.zaun` and `org.zaun` namespaces.
 
-The file formats and the client rules are in
-[`spec/registry-spec.md`](../../spec/registry-spec.md). A full guide to private registries is
-planned.
+[Running your own registry](../../spec/private-registries.md) walks through every step, from
+the key to adding the registry to a host and to the app. The file formats and the client
+rules are in [`spec/registry-spec.md`](../../spec/registry-spec.md).
 
 ## Not yet tested on GitHub
 

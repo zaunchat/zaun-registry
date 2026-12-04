@@ -74,7 +74,7 @@ const rowKey = (k: SignalKey): RowSignalKey | undefined => (k === 'integrity' ? 
       title="What the marks mean"
       lede="None of these marks means a bot is safe. Each mark answers one narrow question about where a bot came from. A bot runs in a sandbox with only the permissions its owner approves; the marks help you decide what to approve."
     >
-      <ul class="stack">
+      <ul class="list">
         <li>Each mark stands on its own, in words. There is no “verified” mark and no score.</li>
         <li>A missing mark is named, like “No build provenance”, and never hidden.</li>
         <li>Only facts this site and your host check set a mark. Nothing a publisher writes can set one.</li>
@@ -116,9 +116,9 @@ const rowKey = (k: SignalKey): RowSignalKey | undefined => (k === 'integrity' ? 
             <span class="small muted">An example</span>
           </div>
           <p>
-            Anyone can run a registry. A bot from one shows the registry’s name, which is its own
-            claim, and the first 8 characters of its key id, which you can compare with the key
-            you added. It can never show Official or Community.
+            Anyone can run a registry. A bot from one shows the first 8 characters of the
+            registry’s key id, which you can compare with the key you added, then the registry’s
+            name in quotes, which is only its own claim. It can never show Official or Community.
           </p>
           <dl class="facts">
             <dt>Comes from</dt>
@@ -199,7 +199,7 @@ const rowKey = (k: SignalKey): RowSignalKey | undefined => (k === 'integrity' ? 
       <div class="split-cols">
         <div class="stack">
           <h3 class="h4">The automated check</h3>
-          <ul class="stack">
+          <ul class="list">
             <li>The package is a well-formed, signed file, signed by an active key of its publisher.</li>
             <li>The key is the same as for earlier releases, unless a maintainer allowed a change of key.</li>
             <li>The manifest passes the host’s own rules, for a version of the bot interface hosts can run.</li>
@@ -208,7 +208,7 @@ const rowKey = (k: SignalKey): RowSignalKey | undefined => (k === 'integrity' ? 
             <li>Text, links, pictures and previews follow the format rules.</li>
           </ul>
           <h3 class="h4">What the maintainer reads</h3>
-          <ul class="stack">
+          <ul class="list">
             <li>The permissions, capabilities and internet hosts the release adds since the last one.</li>
             <li>The source changes since the last release.</li>
             <li>New publishers, maintainers and keys.</li>
@@ -218,7 +218,7 @@ const rowKey = (k: SignalKey): RowSignalKey | undefined => (k === 'integrity' ? 
         </div>
         <div class="stack">
           <h3 class="h4">Review does not prove</h3>
-          <ul class="stack">
+          <ul class="list">
             <li>That the bot is safe or honest. Nobody runs it.</li>
             <li>That the package was built from the linked source.</li>
             <li>That the publisher is who they claim to be.</li>
@@ -231,7 +231,7 @@ const rowKey = (k: SignalKey): RowSignalKey | undefined => (k === 'integrity' ? 
     </Section>
 
     <Section id="advisories" title="Advisories and yanked releases" intro="These are not marks, but they are shown next to them.">
-      <ul class="stack">
+      <ul class="list">
         <li>An advisory that covers a version, and is not withdrawn, is shown with its severity when you install, update or check. <a href={href('/advisories/')}>All advisories</a></li>
         <li>A yanked release is never offered as the latest. Your host installs it only when you name the version and confirm.</li>
         <li>A release signed by a key its registry revoked counts as yanked.</li>

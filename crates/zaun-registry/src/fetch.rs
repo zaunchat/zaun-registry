@@ -1,8 +1,8 @@
 //! Fetching packages, catalogs, histories and namespace proofs with the registry's download
 //! rules: https only, the first request to an allowed host and every redirect (at most 3)
 //! only to a redirect host, no user info or port, every resolved address checked before
-//! connecting (no loopback, private or link-local address unless the registry is private),
-//! connect and whole-request timeouts, a byte cap enforced while reading, no cookies and no
+//! connecting (no loopback, private or link-local address unless the registry is private;
+//! through a proxy nothing is resolved here, so only the host lists apply), connect and whole-request timeouts, a byte cap enforced while reading, no cookies and no
 //! credentials. Any failure is an error; nothing passes on a failed fetch (SEC-43).
 //!
 //! A [`Fetch`] supplies one exchange at a time ([`Fetch::resolve`], [`Fetch::exchange`]);
@@ -27,7 +27,7 @@ pub use http::HttpFetch;
 pub use mock::{MockFetch, MockReply};
 pub use policy::FetchPolicy;
 
-use crate::error::Diagnostic;
+use crate::error::{Diagnostic, ErrorCode};
 
 /// A body that passed every rule.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -76,6 +76,25 @@ pub trait Fetch {
     /// 2xx; `E-REDIRECT` for a redirect that is not allowed or one too many; `E-LIMIT` for a
     /// body over the cap.
     fn get(&self, url: &str, policy: &FetchPolicy) -> Result<Fetched, Diagnostic> {
-        follow::follow(self, url, policy)
+        follow::follow(self, url, policy, false)?
+            .ok_or_else(|| Diagnostic::error(ErrorCode::Fetch, format!("{url}: not found")))
+    }
+
+    /// Fetches `url` under `policy` like [`Fetch::get`], except that a final answer of HTTP
+    /// 404 is `Ok(None)`: a caller that must tell "nothing is there" from a failure asks
+    /// this, never the error's text.
+    ///
+    /// # Errors
+    /// As [`Fetch::get`], for every other failure and status.
+    fn find(&self, url: &str, policy: &FetchPolicy) -> Result<Option<Fetched>, Diagnostic> {
+        follow::follow(self, url, policy, true)
+    }
+
+    /// Whether requests go through a proxy that looks host names up and connects itself.
+    /// Then [`Fetch::get`] resolves nothing locally (a lookup would tell the local resolver
+    /// which registry is used) and checks no address: only the host lists limit a fetch,
+    /// and the proxy is trusted to reach only what it should. Default `false`.
+    fn via_proxy(&self) -> bool {
+        false
     }
 }

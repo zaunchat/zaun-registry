@@ -72,23 +72,31 @@ fn addresses<F: Fetch + ?Sized>(
     Ok(addrs)
 }
 
-/// Fetches `start` under `policy`, following allowed redirects.
+/// Fetches `start` under `policy`, following allowed redirects. `Ok(None)` when the last
+/// answer is HTTP 404 and `missing_ok`; any other status is an error.
 pub(super) fn follow<F: Fetch + ?Sized>(
     f: &F,
     start: &str,
     policy: &FetchPolicy,
-) -> Result<Fetched, Diagnostic> {
+    missing_ok: bool,
+) -> Result<Option<Fetched>, Diagnostic> {
     let mut url =
         Url::parse(start).map_err(|e| fetch_error(format!("{start:?} is not a URL: {e}")))?;
     for hop in 0..=policy.max_redirects {
         let host = check_url(&url, hop, policy)?;
-        let addrs = addresses(f, host, policy)?;
+        // Through a proxy, the proxy looks the name up and connects: nothing is resolved
+        // here, so there is no address to check.
+        let addrs = if f.via_proxy() {
+            Vec::new()
+        } else {
+            addresses(f, host, policy)?
+        };
         match f.exchange(&url, &addrs, policy)? {
             Reply::Body(bytes) => {
                 if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > policy.max_bytes {
                     return Err(over_limit(policy.max_bytes));
                 }
-                return Ok(Fetched { url, bytes });
+                return Ok(Some(Fetched { url, bytes }));
             }
             Reply::Redirect(location) => {
                 url = url.join(&location).map_err(|e| {
@@ -98,6 +106,7 @@ pub(super) fn follow<F: Fetch + ?Sized>(
                     )
                 })?;
             }
+            Reply::Status(404) if missing_ok => return Ok(None),
             Reply::Status(status) => {
                 return Err(fetch_error(format!("{url} answered HTTP {status}")));
             }

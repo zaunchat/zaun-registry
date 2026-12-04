@@ -186,6 +186,9 @@ fn a_rehosted_file_that_differs_is_left_out() {
         !found.is_empty() && found.iter().all(|c| *c == "E-DIGEST"),
         "{found:?}"
     );
+    // The row is named once in the typed list, however many findings it had.
+    let tags: Vec<_> = out.left_out.iter().map(|l| l.tag()).collect();
+    assert_eq!(tags, ["io.github.example.ping@1.1.0"]);
     assert_eq!(
         out.catalog.bots[0]
             .latest
@@ -210,11 +213,16 @@ fn revoked_keys_and_delisting() {
     let out = run(&revoked, &s.fetch, Some(&prev)).unwrap();
     assert_eq!(out.catalog.revoked_keys[0].id, key_id("publisher-a"));
     assert!(out.catalog.bots[0].latest.stable.is_none());
+    assert!(
+        out.left_out.is_empty(),
+        "published releases are never left out"
+    );
     let out = run(&revoked, &s.fetch, None).unwrap();
     assert_eq!(
         left_out(&out.diagnostics),
         ["E-KEY-UNKNOWN", "E-KEY-UNKNOWN"]
     );
+    assert_eq!(out.left_out.len(), 2);
     assert!(out.catalog.bots.is_empty());
     let advisory = "id = \"ZBA-2026-0002\"\npublished = \"2026-12-03\"\nseverity = \"critical\"\nsummary = \"Malicious.\"\n\n[[affected]]\napp_id = \"io.github.example.ping\"\ndelisted = true\n";
     let delisted = s

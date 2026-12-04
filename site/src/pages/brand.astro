@@ -26,11 +26,13 @@ import Toggletip from '../components/ui/Toggletip.astro';
 import TrustRow from '../components/ui/TrustRow.astro';
 import Base from '../layouts/Base.astro';
 import { ICONS, type IconName } from '../lib/icons';
+import { hostCommand } from '../components/detail/install';
 import { INSTALL_CHECK, signedBy } from '../lib/trust';
 import type { BotSummary } from '../lib/types';
 
 // Sample listings. Ping is the repository's example listing; the others are invented to show
 // the range (an official bot, one that reaches the internet, one from a third-party registry).
+// None of them has a page here, so their rows and buttons link to Browse bots.
 const ping: BotSummary = {
   appId: 'io.github.example.ping',
   name: 'Ping',
@@ -102,6 +104,7 @@ const SWATCHES = [
   ['sw-link', 'Link', '--color-link', 'Links'],
   ['sw-danger', 'Garnet', '--color-danger', 'Danger, advisories'],
   ['sw-warning', 'Amber', '--color-warning', 'Yanked, warnings'],
+  ['sw-scrim', 'Scrim', '--color-scrim', 'Behind a modal layer (the search palette)'],
 ] as const;
 
 const SCALE = [
@@ -341,7 +344,7 @@ const FENCE: FenceFact[] = [
             its posts rise and its rails draw once, where the page first meets you.
           </p>
           <div class="split">
-            <ul class="prose">
+            <ul class="list prose">
               <li><strong>110ms</strong> <code>--dur-1</code>: hover, press, colour.</li>
               <li><strong>200ms</strong> <code>--dur-2</code>: toggles, tips, marker rotation.</li>
               <li><strong>340ms</strong> <code>--dur-3</code>: disclosure height, panels.</li>
@@ -350,7 +353,7 @@ const FENCE: FenceFact[] = [
               <li>Hovering a listing row raises a post beside it.</li>
               <li>Under reduced motion every duration is near zero, and the skeleton stops breathing.</li>
             </ul>
-            <ul class="prose">
+            <ul class="list prose">
               <li>No entrance animations on sections or rows.</li>
               <li>No parallax, no scroll-driven effects, no looping decoration.</li>
               <li>Easing: <code>--ease-out</code> for things arriving, <code>--ease-in-out</code> for things changing size.</li>
@@ -472,8 +475,8 @@ const FENCE: FenceFact[] = [
                 <p class="install-check"><Icon name="file-check" size={18} /><span><strong>File checked at install.</strong> {INSTALL_CHECK}</span></p>
               </div>
               <div slot="panel-1" class="stack">
-                <CopyField id="demo-cmd" label="Host command" prompt="$" value="zaun-host bot install io.github.example.ping" />
-                <p class="small muted">Your host downloads the file, checks it against the signed catalog, and asks you to approve its permissions.</p>
+                <CopyField id="demo-cmd" label="Host command" prompt="$" value={hostCommand({ appId: ping.appId, version: ping.version, origin: 'community', channel: 'stable', registry: { id: '', source: 'community' } })} wrap />
+                <p class="small muted">Replace COMMUNITY_ID with your community’s id. Your host downloads the file, checks it against the signed catalog, and asks you to approve its permissions.</p>
               </div>
               <div slot="panel-2" class="stack">
                 <CopyField id="demo-sha" label="SHA3-256" wrap value="9f2c4e1a7b3d5f60c8e2a4b6d8f0e1c3a5b7d9f1e3c5a7b9d1f3e5c7a9b1d3f5" />
@@ -498,6 +501,32 @@ const FENCE: FenceFact[] = [
           <div class="specimen">
             <div class="specimen__label"><h3>Copy field</h3><code>CopyField.astro · [data-copy]</code></div>
             <CopyField id="demo-appid" label="App id" value="io.github.example.ping" />
+          </div>
+
+          <div class="specimen">
+            <div class="specimen__label"><h3>Fields</h3><code>.form-field · .input</code></div>
+            <div class="stack">
+              <div class="form-field">
+                <label for="demo-field">App id</label>
+                <input id="demo-field" type="text" placeholder="io.github.alice.weather" aria-describedby="demo-field-hint" autocomplete="off" spellcheck="false" />
+                <p class="form-field__hint" id="demo-field-hint">Your GitHub login or a domain you own, then the bot’s name.</p>
+              </div>
+              <div class="form-field">
+                <label for="demo-field-bad">Licence</label>
+                <input id="demo-field-bad" type="text" value="MIT or Apache" aria-invalid="true" aria-describedby="demo-field-bad-error" autocomplete="off" spellcheck="false" />
+                <p class="form-field__error" id="demo-field-bad-error">Use an SPDX expression, like “MIT OR Apache-2.0”.</p>
+              </div>
+              <div class="form-field">
+                <label for="demo-select">Sort by</label>
+                <select id="demo-select" class="input--s"><option>Best match</option><option>Name</option><option>Recently updated</option></select>
+              </div>
+            </div>
+            <p class="specimen__note">
+              One field everywhere: label above, 4px radius, a 3:1 edge that turns Iron on hover,
+              Iron focus. A problem is said in words with an icon under the field; the edge turns
+              Garnet and doubles without moving anything. Code-like values take <code>.input--mono</code>;
+              dense filter columns take <code>.input--s</code>.
+            </p>
           </div>
 
           <div class="specimen">
@@ -562,10 +591,10 @@ const FENCE: FenceFact[] = [
               ))
             }
           </div>
-          <ul class="prose specimen__note brand-sub">
+          <ul class="list prose specimen__note brand-sub">
             <li><strong>Official</strong>: one pointed post, the Zaun project's own fence. Set only by the pinned official registry key.</li>
             <li><strong>Community</strong>: three posts of different heights on one rail, built by many hands. Set only by the pinned community registry key.</li>
-            <li><strong>From ‹registry› · key ‹8 characters›</strong>: a gate between two posts, on a double-ruled plate (two rails). Solid, because nothing about it is missing; lighter text, its own name. Never Official or Community. Dense result rows drop the key; the detail page always shows it.</li>
+            <li><strong>From key ‹8 characters› · “‹registry›”</strong>: a gate between two posts, on a double-ruled plate (two rails). Solid, because nothing about it is missing; lighter text. The key comes first and the name is quoted, as in the Zaun app: the name is the operator’s choice, so it must never read as a mark. Dense result rows drop the key (“From “Acme Labs””); the bot’s page always shows it. Never Official or Community.</li>
             <li>A bot from a file or bare URL has no mark at all.</li>
           </ul>
 
@@ -658,7 +687,7 @@ const FENCE: FenceFact[] = [
           </p>
 
           <h3 class="brand-sub">Spotlight</h3>
-          <BotSpotlight bot={ping} reason="Small, with source you can read in a sitting" level={4}>
+          <BotSpotlight bot={ping} link="/bots/" reason="Small, with source you can read in a sitting" level={4}>
             <Fragment slot="permissions">
               <PermissionItem icon="mention">Reads only messages that mention it, replies to it, and its commands</PermissionItem>
               <PermissionItem icon="message" why="To answer /ping in the channel where you run it.">Sends messages</PermissionItem>
@@ -684,11 +713,12 @@ const FENCE: FenceFact[] = [
           </BotSpotlight>
 
           <h3 class="brand-sub">Rows</h3>
+          <p class="specimen__note">These sample bots have no pages here, so their rows and the spotlight’s buttons link to Browse bots.</p>
           <ol class="bot-list" role="list">
-            <BotRow bot={gatekeeper} level={4} />
-            <BotRow bot={weather} level={4} />
-            <BotRow bot={polls} level={4} />
-            <BotRow bot={standup} level={4} />
+            <BotRow bot={gatekeeper} link="/bots/" level={4} />
+            <BotRow bot={weather} link="/bots/" level={4} />
+            <BotRow bot={polls} link="/bots/" level={4} />
+            <BotRow bot={standup} link="/bots/" level={4} />
           </ol>
 
           <h3 class="brand-sub">Search results</h3>
@@ -700,9 +730,9 @@ const FENCE: FenceFact[] = [
               <Chip label="No internet access" kind="Reach" removable />
             </p>
             <ul class="bot-compact-list" role="list">
-              <BotRowCompact bot={polls} match="Po" command="poll" selected />
-              <BotRowCompact bot={ping} />
-              <BotRowCompact bot={standup} />
+              <BotRowCompact bot={polls} link="/bots/" match="Po" command="poll" selected />
+              <BotRowCompact bot={ping} link="/bots/" />
+              <BotRowCompact bot={standup} link="/bots/" />
             </ul>
           </div>
         </section>

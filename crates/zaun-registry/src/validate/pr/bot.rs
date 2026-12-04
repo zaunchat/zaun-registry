@@ -19,7 +19,9 @@ pub(super) fn check(ctx: &mut Ctx<'_>, app_id: &str) {
     let file = head_bot.path("listing.toml");
     // A base file that does not parse: only a registry maintainer may repair it, and the
     // repair is checked as if that file were absent on base (fail closed): every row is new.
-    if let Some(b) = base_bot.filter(|_| !ctx.auth.maintainer && !ctx.auth.overridden) {
+    // The override label is not enough, as for a publisher file: base cannot say who owns
+    // the bot, and the head listing (the change itself) would name its publisher.
+    if let Some(b) = base_bot.filter(|_| !ctx.auth.maintainer) {
         let unread = [
             ("listing.toml", b.listing.is_none()),
             ("releases.toml", b.releases.is_none()),
@@ -39,7 +41,8 @@ pub(super) fn check(ctx: &mut Ctx<'_>, app_id: &str) {
     if ctx.summary.app_id.is_none() {
         ctx.summary.app_id = Some(head_bot.app_id.clone());
         ctx.summary.publisher = Some(listing.publisher.to_string());
-        ctx.summary.new_bot = base_listing.is_none();
+        // New means no directory on base at all: a repaired listing is not a new bot.
+        ctx.summary.new_bot = base_bot.is_none();
     }
     let Some(base_pub) = ctx.input.base.publishers.get(&handle) else {
         let msg = format!(

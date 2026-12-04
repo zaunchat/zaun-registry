@@ -20,21 +20,16 @@ pub fn nothing_published(
 ) -> Result<Option<Diagnostic>, Fail> {
     let text = live.map_or_else(|| registry.catalog_url.to_string(), str::to_owned);
     let source = Source::parse(&text)?;
-    if let Source::Path(p) = &source
-        && !p.exists()
-    {
-        return Ok(None);
-    }
     let hint = "Pass --previous with the live catalog's URL; --first-build is only for a registry that has never published.";
-    Ok(match source.read(CATALOG_BYTES_MAX, fetch)? {
-        Ok(_) => Some(
+    Ok(match source.find(CATALOG_BYTES_MAX, fetch)? {
+        Ok(None) => None,
+        Ok(Some(_)) => Some(
             Diagnostic::error(
                 ErrorCode::AppendOnly,
                 format!("a catalog is already published at {text}, so this is not the first build"),
             )
             .with_hint(hint),
         ),
-        Err(d) if d.message.ends_with("HTTP 404") => None,
         Err(d) => Some(
             Diagnostic::error(
                 ErrorCode::Fetch,
@@ -87,6 +82,13 @@ mod tests {
             nothing_published(&r, Some("no/such/catalog.json"), &down)
                 .unwrap()
                 .is_none()
+        );
+        // Regression: "not found" is the status, never the text of a failure that happens
+        // to end like one.
+        let lying = MockFetch::new().reply(URL, MockReply::Fail("answered HTTP 404".to_owned()));
+        assert_eq!(
+            nothing_published(&r, None, &lying).unwrap().unwrap().code,
+            ErrorCode::Fetch
         );
     }
 }

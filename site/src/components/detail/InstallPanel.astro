@@ -59,12 +59,13 @@ const fileHost = httpsHost(release.url);
       <p class="small muted">
         Replace COMMUNITY_ID with your community’s id. Your host downloads the file, checks it against the signed catalog, and shows what the bot asks for before it installs.
       </p>
-      {reg && (
-        <p class="small">
-          {thirdParty
-            ? <>Your host’s configuration must list this registry as <code>{reg}</code>, with its catalog address and its key, whose id is exactly <code class="bd-break">{bot.registry.id}</code>.</>
-            : <>This assumes your host lists the community registry as <code>{reg}</code>.</>}
-        </p>
+      <p class="small">
+        {thirdParty
+          ? <>Your host’s configuration must list this registry as <code>{reg}</code>, with its catalog address and its key, whose id is exactly <code class="bd-break">{bot.registry.id}</code>.</>
+          : <><code>{reg}</code> is the host’s built-in {bot.origin} registry. If your host reads it from a mirror instead, use the name you gave that entry.</>}
+      </p>
+      {bot.channel === 'stable' && (
+        <p class="small muted">The command names no version, so your host installs the newest stable release its registry lists. To install exactly {bot.version}, add <code>@{bot.version}</code> to the app id.</p>
       )}
       <p class="install-check"><Icon name="file-check" size={18} /><span><strong>File checked at install.</strong> {INSTALL_CHECK}</span></p>
     </div>

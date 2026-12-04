@@ -89,13 +89,12 @@ Hosts and the Zaun app show each trust signal on its own, and never one "verifie
 
 Two labels let a maintainer approve what the rules would otherwise refuse:
 
-- `maintainer-override`, for example: a transfer; a change to a bot's listing or releases file that
-  no longer parses (a publisher file that no longer parses can only be repaired by a
-  registry maintainer, and the label does not lift that);
-  a change to a publisher file by someone who is not its maintainer; a new maintainer added
-  without their own approval; a name with "Zaun" or "Official" in it, or one that looks like
-  another; a failed domain proof; a source repository whose id differs from the bot's
-  earlier releases.
+- `maintainer-override`, for example: a transfer; a change to a publisher file by someone
+  who is not its maintainer; a new maintainer added without their own approval; a name with
+  "Zaun" or "Official" in it, or one that looks like another; a failed domain proof; a
+  source repository whose id differs from the bot's earlier releases. It never lets anyone
+  but a registry maintainer repair a publisher, listing or releases file that no longer
+  parses: only a registry maintainer opens that change.
 - `key-transition`: a release signed by a new key. The author must already be a maintainer of
   the publisher.
 
@@ -307,7 +306,8 @@ registries in these ways:
 
 - **It never shows Official or Community.** Those marks come only from the pinned official
   and community keys, never from a catalog's own content. A host or the app shows an
-  independent registry as "From ⟨name⟩ · key ⟨fingerprint⟩".
+  independent registry as "From key ⟨first 8 characters of its key id⟩ · “⟨name⟩”", where
+  the name is the one the operator or person gave it.
 - **It is trusted only where someone added it.** A host operator, or a person in the app,
   adds its catalog URL and public key.
 - **It cannot use the reserved namespaces** `chat.zaun` and `org.zaun`.

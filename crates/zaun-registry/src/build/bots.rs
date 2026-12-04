@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::dropped::{LeftOut, never_published};
 use super::output::{canonical_json, sha3};
 use super::{BuildInput, releases};
 use crate::error::{Diagnostic, ErrorCode};
@@ -18,6 +19,8 @@ pub(super) struct Built {
     pub(super) files: BTreeMap<String, Vec<u8>>,
     /// The versions built for each bot, by app id.
     pub(super) versions: BTreeMap<String, BTreeSet<String>>,
+    /// Rows never published that were left out with a warning.
+    pub(super) left_out: Vec<LeftOut>,
 }
 
 /// The app ids an advisory that is not withdrawn delists.
@@ -72,6 +75,7 @@ pub(super) fn bots(
             publisher: Some(publisher),
         };
         let verified = releases::verified(input.packages, input.asset_base, &bot, revoked, out);
+        built.left_out.extend(never_published(&bot, &verified));
         built.versions.insert(
             dir.app_id.to_string(),
             verified.iter().map(|r| r.version.to_string()).collect(),

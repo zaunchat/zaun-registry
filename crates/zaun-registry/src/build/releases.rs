@@ -46,7 +46,8 @@ pub(super) fn key_accepted(
 }
 
 /// The releases of `bot` whose package verified and matched its row, highest version first.
-/// A release that fails is left out, with an error.
+/// A release that fails is left out with a finding in `out`: an error when it was
+/// published, a warning when it never was ([`super::dropped::left_out`]).
 pub(super) fn verified(
     source: &dyn PackageSource,
     asset_base: &HttpsUrl,

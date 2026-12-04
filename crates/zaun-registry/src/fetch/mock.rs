@@ -35,6 +35,7 @@ pub struct MockFetch {
     replies: BTreeMap<String, MockReply>,
     dns: BTreeMap<String, Vec<IpAddr>>,
     log: Mutex<Vec<String>>,
+    proxy: bool,
 }
 
 impl MockFetch {
@@ -59,6 +60,14 @@ impl MockFetch {
         self
     }
 
+    /// Acts as a fetcher through a proxy ([`Fetch::via_proxy`]): a host it is asked to
+    /// resolve fails the test.
+    #[must_use]
+    pub fn through_proxy(mut self) -> Self {
+        self.proxy = true;
+        self
+    }
+
     /// The URLs requested so far, in order.
     #[must_use]
     pub fn requests(&self) -> Vec<String> {
@@ -68,7 +77,15 @@ impl MockFetch {
 
 impl Fetch for MockFetch {
     fn resolve(&self, host: &str) -> Result<Vec<IpAddr>, Diagnostic> {
+        if self.proxy {
+            let msg = format!("{host} was looked up locally through a proxy");
+            return Err(Diagnostic::error(ErrorCode::Fetch, msg));
+        }
         Ok(self.dns.get(host).cloned().unwrap_or_else(|| vec![PUBLIC]))
+    }
+
+    fn via_proxy(&self) -> bool {
+        self.proxy
     }
 
     fn exchange(&self, url: &Url, _: &[IpAddr], policy: &FetchPolicy) -> Result<Reply, Diagnostic> {

@@ -103,6 +103,10 @@ fn spec_limits_table_matches_limits_rs() {
             size(BADGE_CATALOG_BYTES_MAX),
         ),
         ("JSON nesting depth", JSON_DEPTH_MAX.to_string()),
+        (
+            "Markdown nesting depth rendered",
+            MARKDOWN_DEPTH_MAX.to_string(),
+        ),
         ("namespace proof file read", size(NAMESPACE_PROOF_BYTES_MAX)),
         ("redirects per download", REDIRECTS_MAX.to_string()),
         (
@@ -118,4 +122,21 @@ fn spec_limits_table_matches_limits_rs() {
         assert_eq!(rows.get(row), Some(&value), "limits table row `{row}`");
     }
     assert_eq!(REGISTRY_NAME, PUBLISHER_NAME, "one row covers both");
+}
+
+/// The marketplace has its own copy of the Markdown depth; it must be this one.
+#[test]
+fn the_site_renders_markdown_to_the_same_depth() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../site/src/lib/markdown.ts");
+    let Ok(ts) = std::fs::read_to_string(path) else {
+        return; // a checkout without the site
+    };
+    let line = ts
+        .lines()
+        .find(|l| l.starts_with("export const MARKDOWN_DEPTH_MAX = "))
+        .unwrap();
+    assert_eq!(
+        line,
+        format!("export const MARKDOWN_DEPTH_MAX = {MARKDOWN_DEPTH_MAX};")
+    );
 }

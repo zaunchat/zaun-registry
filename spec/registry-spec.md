@@ -270,7 +270,8 @@ Keys:
   change MUST NOT sign a release in the same change. A new publisher therefore adds its file
   in one change and its first release in a later one.
 - A proven key with status `revoked` appears in the catalog's `revoked_keys`. Releases it
-  signed are treated as yanked.
+  signed are never latest, like yanked ones, and clients refuse to install them even when
+  named ([section 16](#16-client-verification)).
 
 ## 6. Names and namespaces
 
@@ -968,6 +969,7 @@ A host or CLI that keeps this state in a file uses JSON
 `{"spec": 1, "registries": {"<registry id>": {"serial": <n>, "sha3": "<hex>"}}}`. A file that
 cannot be read or parsed fails closed (`E-CATALOG-SERIAL`); it is never taken as empty.
 Writers hold a lock while they read, change and write it, and replace the file atomically.
+On Unix the file and its lock are created readable by their owner only (`0600`).
 Under the lock, a write that would lower the stored serial, or store another `SHA3-256` for
 the stored serial, is refused (`E-CATALOG-SERIAL`): another verifier accepted a newer
 catalog meanwhile, or the registry signed two catalogs with one serial. The same serial
@@ -1000,6 +1002,11 @@ Registry CI and clients fetch packages, catalogs, histories and proofs with the 
 - every address a host name resolves to is checked before connecting, for the first request
   and every redirect: loopback, private, link-local, unique-local and other non-public
   addresses are refused, unless the client is configured for a private registry;
+- through a proxy, the client resolves no host name itself: the proxy resolves and connects,
+  so no address is checked and the host lists are what limit a fetch. A lookup on the client
+  would tell its resolver which registry it uses. A proxy kind that needs names resolved on
+  the client (`socks4://`, `socks5://`) is refused (`E-FETCH`); use `socks5h://`,
+  `socks4a://` or an `http://` proxy;
 - at most `policy.max_package_bytes` bytes (65 MiB by default) for CI, at most the release's
   `size` for clients, counted after any content decoding;
 - a connect timeout of 10 seconds, and a whole-request timeout of 60 seconds for catalogs,
@@ -1116,7 +1123,8 @@ protocol support:
 
 Registry CI accepts the worlds in the supported list of the protocol revision it is built
 against. A client shows "works with this host" only when the release's `world` is in that
-host's own list.
+host's own list. [integration.md](integration.md#compatibility-of-hosts-and-bot-worlds)
+lists which host versions run which worlds.
 
 ## 22. Limits
 
@@ -1172,6 +1180,7 @@ holds every number in this table, and a test checks that the two agree.
 | history file a client reads | 16 MiB |
 | catalog passed to a host as a badge source | 8 MiB |
 | JSON nesting depth | 32 |
+| Markdown nesting depth rendered | 32 |
 | namespace proof file read | 4 KiB |
 | redirects per download | 3 |
 | catalog lifetime | 30 days by default, at most 45 |
@@ -1227,7 +1236,7 @@ table.
 | `E-LINK` | a link is not allowed |
 | `E-CONFUSABLE` | a name looks like another publisher's existing name, without a maintainer override |
 | `E-PREVIEW` | a preview is invalid |
-| `E-README` | the README is missing or too large |
+| `E-README` | the README is missing, too large, not UTF-8, or holds a bidirectional control |
 | `E-LICENSE` | the licence is not a valid SPDX expression |
 | `E-CATALOG-SIGNATURE` | the catalog signature does not verify against the pinned key |
 | `E-CATALOG-SERIAL` | the catalog serial is lower than one accepted before, or equal with other bytes |
@@ -1254,6 +1263,9 @@ Warnings, which never block:
 - `E-PROTECTED-PATH`: a published bot directory is gone and an advisory delists the bot.
 - `E-DIGEST` or `E-FETCH`: the previous release's file could not be verified for the review.
 - `E-PARSE`: a collection names a bot the catalog does not list; it is left out.
+- `E-LINK`: a README link that is not an `https://` link (relative, `#anchor`, `http:`,
+  `mailto:`); the marketplace shows it as plain text.
+- `E-README`: a README whose quotes and lists nest deeper than the Markdown depth limit.
 - Any code, when staging or building the catalog, for a release row that was never
   published and is left out ([section 17](#17-artifacts-and-downloads)), including
   `E-KEY-UNKNOWN` for a key that is not accepted. The same failure of a published release
@@ -1280,6 +1292,14 @@ Codes also cover these cases, beyond the wording of the table:
   function, a failure of the random generator, and any file registry tools read from the
   registry repository that holds the first line of a secret key file. That key counts as
   leaked: remove the file, revoke the key and make a new one.
+- `E-README`: a README that is not UTF-8 or holds a bidirectional embedding, override or
+  isolate control.
+- `E-LINK`: an `https://` link in a README that breaks the link rules.
+- `E-FETCH`: a proxy that needs host names resolved on the client.
+
+The Zaun app adds three codes of its own for its install link: `E-NOT-LISTED`,
+`E-REGISTRY-UNCONFIGURED` and `E-SOURCE-UPLOAD`. Registry tools never report them;
+[integration.md](integration.md#6-the-apps-install-link) defines them.
 
 ## 24. Authorization
 
@@ -1302,13 +1322,15 @@ bot directory is never deleted, even by them: the publish workflow refuses to co
 remove a published bot, they delist it with an advisory.
 
 A file that exists on base but does not parse there decides nothing about who may change
-it. A broken publisher file is repaired only by a change whose author is a registry
-maintainer: `maintainer-override` is not enough, since base cannot say who owns the file
-and the repair could add maintainers without their consent. A broken `listing.toml` or
-`releases.toml` needs a registry maintainer's change, or one a registry maintainer approves
-with `maintainer-override`. Any other change to a broken file is refused (`E-PARSE`). A
-repair is checked as if the file were new: every release row in it is checked as a new
-row, and every maintainer and GitHub namespace in a publisher file is checked again.
+it. A broken publisher file, `listing.toml` or `releases.toml` is repaired only by a change
+whose author is a registry maintainer. `maintainer-override` is not enough: base cannot say
+who owns the file, a repaired publisher file could add maintainers without their consent,
+and a repaired listing would take its publisher from the change itself. Any other change to
+a broken file is refused (`E-PARSE`). A repair is checked as if the file were new: every
+release row in it is checked as a new row, and every maintainer and GitHub namespace in a
+publisher file is checked again. The other rules still apply to the repair, so a registry
+maintainer who is not a maintainer of the publisher also needs a second registry
+maintainer's `maintainer-override`.
 
 While any publisher file on base does not parse, nobody can tell which keys and namespaces
 that publisher holds. Until a registry maintainer repairs it, a change whose author is not a
@@ -1393,10 +1415,12 @@ From the report, registry CI sets three informational labels and removes them wh
 longer apply. They gate nothing.
 
 - `expands-permissions`: a new release asks for more than the previous one, the previous
-  one could not be verified, or a new bot's first release asks for anything.
+  one could not be verified, or a release with no earlier one to compare with (a new bot's
+  first, or any release of a bot whose `releases.toml` does not parse on base) asks for
+  anything.
 - `new-publisher`: the change adds a publisher file.
-- `new-bot`: the bot has no readable listing on base: it is new, or its listing does not
-  parse there.
+- `new-bot`: the bot's directory does not exist on base. A repaired listing is not a new
+  bot.
 
 ### Network checks
 
@@ -1449,13 +1473,23 @@ and text displays use **restricted Markdown**: the Zaun chat Markdown subset, wi
 - no images: an image is shown as its text;
 - links shown as text plus the destination host, following the link rules; a client MAY make
   them clickable only outside previews;
+- quotes and lists nested deeper than the Markdown depth limit shown as plain text;
 - nothing fetched while rendering.
 
 ### README
 
 A README is CommonMark rendered with raw HTML removed and an allowlist sanitizer. Images load
 only from files in the bot's own directory, rewritten to the marketplace's own paths; remote
-images are dropped. Heading ids get a fixed prefix. Links follow the link rules.
+images are dropped. Heading ids get a fixed prefix. Bidirectional embedding, override and
+isolate controls (U+202A to U+202E, U+2066 to U+2069) are removed. A link that follows the
+link rules is a link; any other link is shown as plain text. Quotes and lists nested deeper
+than the Markdown depth limit ([section 22](#22-limits)) are shown as plain text.
+
+Registry CI checks a README the same way. It MUST be UTF-8 (`E-README`). It MUST NOT hold
+those bidirectional controls, since they can make a link's host read backwards
+(`E-README`); the marks U+200E and U+200F, which right-to-left text needs, are allowed. An
+`https://` link MUST follow the link rules (`E-LINK`). Any other link, and nesting beyond
+the depth limit, is a warning.
 
 ## 26. Decisions
 
@@ -1553,8 +1587,8 @@ specification departs from them.
   registry cannot know which keys and namespaces it holds, so non-maintainer changes that add
   keys, claims or domain-namespace releases wait for its repair. Its repair needs a registry
   maintainer as author, not an override, because a repaired file could add maintainers who
-  never consented. A broken listing or releases file may also be repaired under
-  `maintainer-override`.
+  never consented. A broken listing or releases file needs one too: under an override alone,
+  the repaired listing would name its own publisher.
 
 ## 27. Key files
 

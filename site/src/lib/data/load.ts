@@ -2,15 +2,10 @@
 // The directory is what `zreg aggregate` wrote after verifying every source; the site trusts
 // nothing else. A missing directory is the empty state. A directory that exists but is not a
 // complete, current dataset fails the build loudly, so a broken run never ships as "no bots".
-// The site has no Node type definitions (see ./node-fs.d.ts), so `process` is reached through
-// globalThis and paths are joined by hand: the build runs on POSIX paths and Windows alike.
 import { existsSync, readFileSync } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
+import process from 'node:process';
 import type { DataManifest } from '../types';
-
-const proc = (globalThis as { process?: { env: Record<string, string | undefined>; cwd(): string } }).process;
-
-const join = (...parts: string[]): string => parts.join('/').replace(/\/+/g, '/');
-const absolute = (p: string): boolean => p.startsWith('/') || /^[A-Za-z]:[\\/]/.test(p);
 
 /** The data format version this site reads (manifest.json `spec`). */
 export const DATA_SPEC = 1;
@@ -18,10 +13,9 @@ export const DATA_SPEC = 1;
 /** The generated directory: $REGISTRY_DATA, else src/data/generated under the site root.
  * Astro runs from the site directory (npm scripts do), so the default is relative to it. */
 export function dataDir(): string {
-  const cwd = proc?.cwd() ?? '.';
-  const env = proc?.env.REGISTRY_DATA;
-  if (env && env.length > 0) return absolute(env) ? env : join(cwd, env);
-  return join(cwd, 'src', 'data', 'generated');
+  const env = process.env.REGISTRY_DATA;
+  if (env && env.length > 0) return isAbsolute(env) ? env : join(process.cwd(), env);
+  return join(process.cwd(), 'src', 'data', 'generated');
 }
 
 const cache = new Map<string, unknown>();

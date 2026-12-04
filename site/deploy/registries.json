@@ -1,0 +1,22 @@
+{
+  "$comment": "The registries the public marketplace shows, each pinned to its key. deploy-data.mjs refuses this file while any key or id still starts with REPLACE-WITH-. Copy key from the registry's registry.toml (the key line of its .pub file) and id from the id line of the same .pub file. Never derive these from a catalog.",
+  "spec": 1,
+  "production": true,
+  "site": "https://zaunchat.github.io/zaun-registry/",
+  "sources": [
+    {
+      "name": "official",
+      "kind": "official",
+      "catalog": "https://zaunchat.github.io/official-bots/catalog.json",
+      "id": "REPLACE-WITH-OFFICIAL-REGISTRY-ID",
+      "key": "REPLACE-WITH-OFFICIAL-REGISTRY-PUBLIC-KEY"
+    },
+    {
+      "name": "community",
+      "kind": "community",
+      "catalog": "https://zaunchat.github.io/community-bots/catalog.json",
+      "id": "REPLACE-WITH-COMMUNITY-REGISTRY-ID",
+      "key": "REPLACE-WITH-COMMUNITY-REGISTRY-PUBLIC-KEY"
+    }
+  ]
+}

@@ -300,7 +300,7 @@ const anyRegistries = registries().length > 0;
                 <fieldset class="facet">
                   <legend class="facet__legend">Works with</legend>
                   <label class="visually-hidden" for="browse-world">Bot world your host runs</label>
-                  <select id="browse-world" class="search-select" name="world">
+                  <select id="browse-world" class="search-select input input--s" name="world">
                     <option value="">Any host</option>
                     {worlds.map((w) => (
                       <option value={w}>Hosts on bot world {w}</option>
@@ -312,7 +312,7 @@ const anyRegistries = registries().length > 0;
               <fieldset class="facet">
                 <legend class="facet__legend">Package size</legend>
                 <label class="visually-hidden" for="browse-size">Package size</label>
-                <select id="browse-size" class="search-select" name="size">
+                <select id="browse-size" class="search-select input input--s" name="size">
                   <option value="">Any size</option>
                   {Object.entries(SIZE_LABEL).map(([v, l]) => (
                     <option value={v}>{l}</option>
@@ -322,7 +322,7 @@ const anyRegistries = registries().length > 0;
               <fieldset class="facet">
                 <legend class="facet__legend">Updated</legend>
                 <label class="visually-hidden" for="browse-recent">Updated within</label>
-                <select id="browse-recent" class="search-select" name="recent">
+                <select id="browse-recent" class="search-select input input--s" name="recent">
                   <option value="">Any time</option>
                   {RECENT_DAYS.map((d) => (
                     <option value={d}>In the last {d} days</option>
@@ -333,7 +333,7 @@ const anyRegistries = registries().length > 0;
                 <fieldset class="facet">
                   <legend class="facet__legend">Publisher</legend>
                   <label class="visually-hidden" for="browse-pub">Publisher</label>
-                  <select id="browse-pub" class="search-select" name="pub">
+                  <select id="browse-pub" class="search-select input input--s" name="pub">
                     <option value="">Any publisher</option>
                     {pubs.map(([name, slug]) => (
                       <option value={slug}>
@@ -347,7 +347,7 @@ const anyRegistries = registries().length > 0;
                 <fieldset class="facet">
                   <legend class="facet__legend">Licence</legend>
                   <label class="visually-hidden" for="browse-lic">Licence</label>
-                  <select id="browse-lic" class="search-select" name="lic">
+                  <select id="browse-lic" class="search-select input input--s" name="lic">
                     <option value="">Any licence</option>
                     {licences.map((l) => (
                       <option value={l}>{l}</option>
@@ -384,7 +384,7 @@ const anyRegistries = registries().length > 0;
               </p>
               <label class="browse__sort browse__js">
                 <span>Sort by</span>
-                <select class="search-select" name="sort" form="browse-facets" data-browse-sort>
+                <select class="search-select input input--s" name="sort" form="browse-facets" data-browse-sort>
                   <option value="relevance" data-sort-relevance>Best match (A to Z)</option>
                   <option value="name">Name</option>
                   <option value="updated">Recently updated</option>
@@ -446,9 +446,9 @@ const anyRegistries = registries().length > 0;
       )
     }
 
-    <template id="tpl-row-official"><BotRow bot={sample('official')} /></template>
-    <template id="tpl-row-community"><BotRow bot={sample('community')} /></template>
-    <template id="tpl-row-third_party"><BotRow bot={sample('third_party')} /></template>
+    <template id="tpl-row-official"><BotRow bot={sample('official')} link="/bots/" /></template>
+    <template id="tpl-row-community"><BotRow bot={sample('community')} link="/bots/" /></template>
+    <template id="tpl-row-third_party"><BotRow bot={sample('third_party')} link="/bots/" /></template>
     <template id="tpl-reads-all"><ReachSummary reach={{ network: [], readsAll: true }} /></template>
     <template id="tpl-reads-mentions"><ReachSummary reach={{ network: [], readsAll: false }} /></template>
   </div>

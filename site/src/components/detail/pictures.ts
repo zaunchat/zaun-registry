@@ -1,9 +1,7 @@
 // A bot's own verified pictures, for pages and the preview: only files zreg aggregate checked
 // against the signed catalog, only .png and .webp (the only kinds the site serves), with their
 // pixel size read from the file header at build time so nothing shifts while they load.
-// 'fs' rather than 'node:fs': src/lib/data/node-fs.d.ts narrows 'node:fs' to two text-only
-// functions; switch back once that file is gone (@types/node is now installed).
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dataDir } from '../../lib/data';
 import type { Picture } from '../../lib/markdown';
 import type { BotDetail } from '../../lib/types';

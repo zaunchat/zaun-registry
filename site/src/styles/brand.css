@@ -248,6 +248,8 @@
 .sw-link { background: var(--color-link); }
 .sw-danger { background: var(--color-danger); }
 .sw-warning { background: var(--color-warning); }
+/* The scrim is translucent: show it as it is used, over the ground. */
+.sw-scrim { background: linear-gradient(var(--color-scrim), var(--color-scrim)), var(--color-bg); }
 
 .tints {
   display: flex;

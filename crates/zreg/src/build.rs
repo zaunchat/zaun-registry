@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 
 use clap::Args as ClapArgs;
-use zaun_registry::build::{BuildInput, DirSource, FetchSource, PackageSource, build};
+use zaun_registry::build::{BuildInput, DirSource, FetchSource, LeftOut, PackageSource, build};
 use zaun_registry::spec::{HttpsUrl, RegistryConfig};
 
 use crate::fail::Fail;
@@ -154,13 +154,13 @@ pub fn run(args: &Args) -> Result<Outcome, Fail> {
     ));
     if !outcome.ok() {
         outcome.line("Some releases were left out (errors above); do not sign this catalog until they are fixed.");
-    } else if out
-        .diagnostics
-        .iter()
-        .any(|d| d.message.starts_with("left out"))
-    {
+    } else if !out.left_out.is_empty() {
         outcome.line("Some releases that were never published were left out (warnings above); they are tried again on the next build.");
     }
+    outcome.field(
+        "left_out",
+        out.left_out.iter().map(LeftOut::tag).collect::<Vec<_>>(),
+    );
     outcome.field("serial", c.serial);
     outcome.field("bots", c.bots.len());
     outcome.field("expires", c.expires);

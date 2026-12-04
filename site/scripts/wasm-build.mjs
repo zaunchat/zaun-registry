@@ -3,6 +3,11 @@
 //   node scripts/wasm-build.mjs              build it, or fail
 //   node scripts/wasm-build.mjs --optional   build it when the tools are here, else say so and
 //                                            exit 0 (the page then says the checker is missing)
+//   WASM_BUILD=skip                          do nothing and keep public/wasm/ as it is (for
+//                                            copies of the site, such as perf-build.mjs makes)
+//
+// `npm run build` runs it with --optional first (prebuild). A failed or skipped build leaves
+// public/wasm/ untouched; a deploy sets REQUIRE_VERIFIER=1 so a missing checker fails `npm test`.
 //
 // Steps: cargo build --release --target wasm32-unknown-unknown (size-tuned through CARGO_PROFILE_*
 // variables, so Cargo.toml is untouched), wasm-bindgen --target web (the exact version the
@@ -26,6 +31,10 @@ const STAGE = join(ROOT, 'target', 'wasm-pkg');
 const CRATE = 'zaun-registry-wasm';
 const STEM = 'zaun_registry_wasm';
 const optional = process.argv.includes('--optional');
+if (process.env.WASM_BUILD === 'skip') {
+  console.log('wasm-build: skipped (WASM_BUILD=skip); public/wasm/ is kept as it is.');
+  process.exit(0);
+}
 const PATH = [join(homedir(), '.cargo', 'bin'), process.env.PATH ?? ''].join(delimiter);
 const env = {
   ...process.env,
@@ -57,7 +66,9 @@ const found = (cmd, args = ['--version']) => {
 };
 
 // The CLI must match the crate version in Cargo.lock exactly, or the glue is wrong.
-const lock = readFileSync(join(ROOT, 'Cargo.lock'), 'utf8');
+const lockFile = join(ROOT, 'Cargo.lock');
+if (!existsSync(lockFile)) give_up(`${lockFile} is missing (the site is not inside the zaun-registry repository)`);
+const lock = readFileSync(lockFile, 'utf8');
 const want = lock.match(/name = "wasm-bindgen"\nversion = "([^"]+)"/)?.[1];
 if (!want) give_up('Cargo.lock does not pin wasm-bindgen');
 const bindgen = [process.env.WASM_BINDGEN, join(ROOT, 'target', 'tools', 'bin', 'wasm-bindgen'), 'wasm-bindgen'].find(

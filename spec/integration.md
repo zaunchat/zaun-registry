@@ -29,7 +29,8 @@ Three rules hold everywhere:
 5. [Bot source and badges](#5-bot-source-and-badges)
 6. [The app's install link](#6-the-apps-install-link)
 7. [Engine storage](#7-engine-storage)
-8. [Compatibility, per repository](#8-compatibility-per-repository)
+8. [Compatibility, per repository](#8-compatibility-per-repository), and
+   [of hosts and bot worlds](#compatibility-of-hosts-and-bot-worlds)
 9. [Known limits](#9-known-limits)
 
 ## 1. Protocol fields
@@ -143,13 +144,16 @@ key = "AZ3j6OPiClVPE5JW…"                        # the registry public key, ba
   `update_url`.
 - `private = true` lets fetches for this registry reach private and loopback addresses. It
   is off by default. It covers the catalog host. A package reaches private addresses only
-  when every host in the catalog's `artifact_hosts` and `redirect_hosts` is the catalog
-  host; a package host elsewhere must be public. So a registry cannot aim the host at
-  another internal machine.
+  when every host in the catalog's `artifact_hosts` is the catalog host. Then no redirect is
+  followed, because a registry never lists its catalog host as a redirect host. A package
+  host elsewhere must be public. So a registry cannot aim the host at another internal
+  machine. A registry on an internal network can also use `mirror_dir`.
 - **Through a proxy.** With `[bots] http_proxy`, the host looks up no name itself: the proxy
-  resolves and connects (`socks5h://` sends the name). A local lookup would leak the
-  registry's name to the local resolver. The private-address check needs a direct
-  connection, so through a proxy only the host and redirect lists limit a fetch.
+  resolves and connects (`socks5h://` and `http://` both send the name). The library's
+  fetcher does this on its own (`HttpFetch::with_proxy`); the host adds nothing. A local
+  lookup would leak the registry's name to the local resolver. The private-address check
+  needs a direct connection, so through a proxy only the host and redirect lists limit a
+  fetch, and `private` changes nothing.
 
 **Built-in registries.** The host has two built-in registries, `official` and `community`,
 with pinned keys. Until their real keys exist, each built-in key is a placeholder. The host
@@ -278,7 +282,8 @@ Errors from the registry library start with their code, for example
 - **`bot registry reset NAME|KEY_ID`** forgets the stored serial for that registry's id,
   after the operator confirms (`--yes` skips the question). A key id also works for a
   registry no longer configured, whose serial stays stored. It is the only way a host
-  forgets a serial, for example after a registry moves to a new key, or after a lagging
+  forgets a serial, for example to drop the old key's serial after a registry moves to a new
+  key (the new key starts with none, so it needs no reset), or after a lagging
   `mirror_dir` is refused as a rollback ([section 5](#installs-from-the-app)).
 
 ## 4. How the host resolves and verifies
@@ -452,7 +457,9 @@ Two details of the app:
   URL must be `https`.
 
 The app's refusals use the codes of the registry library where one fits (`E-FETCH`,
-`E-CATALOG-SERIAL`, `E-DIGEST`, …). Three are the app's own:
+`E-CATALOG-SERIAL`, `E-DIGEST`, …). Three are the app's own. Registry tools never report
+them, so they are not in the library's code list; the registry specification's code table
+points here:
 
 | Code | Meaning |
 |---|---|
@@ -503,6 +510,23 @@ export from a host without migration `0013` does not import into one with it.
 | zaun-client | `installBot(pkg, {grants?, rolePosition?, source?})` and `updateBot(botId, pkg, {source?})`; `BotCard.source`; `verifyCatalog` and `inspectPackage` | The new options are optional. Against an old host, `source` is ignored and the card has no `source` |
 | zaun-web | `/install-bot` route; marks on the bot card and list; `capabilitiesOf` keeps `voice` and `dms` | Hosts without `source` support show no mark |
 | zaun-bot | `zbot keygen`, `sign`, `pack --key`, `verify`, `check`, `release`, `submit` | Existing packages stay valid |
+
+### Compatibility of hosts and bot worlds
+
+A release names one bot world (`zaun:bot/bot@<version>`). A host runs it only when the world
+is in the host's supported list (`SUPPORTED_WORLDS` in the protocol), compared as exact
+strings. Registry CI accepts the worlds of the protocol revision it is built against.
+
+| zaun-host | Bot worlds it runs | Installs from a registry |
+|---|---|---|
+| before 0.3.0 | none: no hosted bots | no |
+| 0.3.x | `zaun:bot/bot@0.1.0` only; it does not check a package's world at install | no |
+| 0.4.x | `zaun:bot/bot@0.1.0`, `zaun:bot/bot@0.2.0` | no |
+| the first release with registry support | `zaun:bot/bot@0.1.0`, `zaun:bot/bot@0.2.0` | yes |
+
+A host refuses a registry release whose world it does not run, before it downloads the
+package, and says which worlds it runs. `zbot` packages bots for `zaun:bot/bot@0.2.0`, so
+they need a 0.4.x host or newer. When a host adds or drops a world, this table gains a row.
 
 ## 9. Known limits
 

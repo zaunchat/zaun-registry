@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{PackageSource, Published};
+use super::{LeftOut, PackageSource, Published, Staged};
 use crate::error::Diagnostic;
 use crate::fetch::Fetch;
 use crate::repo::RepoState;
@@ -44,6 +44,20 @@ pub struct BuildOutput {
     pub histories: BTreeMap<String, Vec<u8>>,
     /// `bots/<app_id>/<file>` path to bytes: READMEs, pictures and previews.
     pub files: BTreeMap<String, Vec<u8>>,
-    /// Warnings, and errors for releases left out.
+    /// Warnings, and errors for published releases that failed.
     pub diagnostics: Vec<Diagnostic>,
+    /// Releases never published that were left out with a warning; they are tried again on
+    /// the next build. Their findings are in `diagnostics`.
+    pub left_out: Vec<LeftOut>,
+}
+
+/// What [`super::stage`] found.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StageOutput {
+    /// The releases to re-host, in app id and row order.
+    pub staged: Vec<Staged>,
+    /// Warnings for rows left out, or an error when nothing could be staged.
+    pub diagnostics: Vec<Diagnostic>,
+    /// The rows left out with a warning; they are tried again on the next run.
+    pub left_out: Vec<LeftOut>,
 }

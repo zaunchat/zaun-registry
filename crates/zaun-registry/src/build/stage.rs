@@ -9,7 +9,8 @@ use zaun_community_protocol::crypto::content_hash;
 
 use super::Published;
 use super::bots::delisted;
-use super::dropped::{left_out, unaccepted};
+use super::dropped::{LeftOut, left_out, unaccepted};
+use super::io::StageOutput;
 use super::publishers::revoked_keys;
 use super::releases::{BotBuild, key_accepted};
 use crate::error::{Diagnostic, ErrorCode};
@@ -52,16 +53,13 @@ impl Staged {
 /// that fails is left out with a warning, so one publisher's broken upload or revoked key
 /// does not hold up every other release or the weekly re-sign.
 #[must_use]
-pub fn stage(
-    repo: &RepoState,
-    previous: Option<&Published>,
-    fetch: &dyn Fetch,
-) -> (Vec<Staged>, Vec<Diagnostic>) {
-    let (mut staged, mut out) = (Vec::new(), Vec::new());
+pub fn stage(repo: &RepoState, previous: Option<&Published>, fetch: &dyn Fetch) -> StageOutput {
+    let mut done = StageOutput::default();
+    let (staged, out) = (&mut done.staged, &mut done.diagnostics);
     let Some(registry) = &repo.registry else {
         let msg = "the registry has no valid registry.toml";
         out.push(Diagnostic::error(ErrorCode::Parse, msg).in_file("registry.toml"));
-        return (staged, out);
+        return done;
     };
     let delisted = delisted(repo);
     let revoked: BTreeSet<KeyId> = revoked_keys(repo, &mut Vec::new())
@@ -90,6 +88,7 @@ pub fn stage(
                 history.is_some_and(|h| h.releases.iter().any(|r| r.version == row.version));
             if !published && !key_accepted(&bot, row, &accepted, &revoked) {
                 out.push(left_out(false, unaccepted(row).in_file(&file)));
+                done.left_out.push(LeftOut::new(&dir.app_id, row));
                 continue;
             }
             accepted.insert(row.key);
@@ -104,12 +103,13 @@ pub fn stage(
                     package,
                 }),
                 Err(found) => {
-                    out.extend(found.into_iter().map(|d| left_out(false, d.in_file(&file))))
+                    out.extend(found.into_iter().map(|d| left_out(false, d.in_file(&file))));
+                    done.left_out.push(LeftOut::new(&dir.app_id, row));
                 }
             }
         }
     }
-    (staged, out)
+    done
 }
 
 /// The publisher's file of `row`: fetched, matched with the row's size and digest before it

@@ -94,13 +94,13 @@ const url = 'https://github.com/alice/zaun-weather/releases/download/v0.1.0/io.g
           <p>Fork <a class="link-external" href={community} rel={UGC_REL}>community-bots</a> and clone it. Download the official catalog next to your fork, so <code>zbot submit</code> can check your app id is not taken. The first time, add your GitHub login and numeric account id (<code>gh api users/alice --jq .id</code>).</p>
           <CopyField id="cmd-catalog" name="catalog download command" prompt="$" wrap value={`curl -fsSL -o ../catalog.json ${catalog} && curl -fsSL -o ../catalog.json.sig ${catalog}.sig`} />
           <CopyField id="cmd-submit" name="submit command" prompt="$" wrap value={`zbot submit --registry . --package ../zaun-weather/dist/io.github.alice.weather-0.1.0.zbot --url ${url} --publisher alice --github-login alice --github-id 583231`} />
-          <p class="small muted">It refuses until every line marked <code>TODO(zbot)</code> is filled in, then checks the whole registry, like CI. Run it again after each fix.</p>
+          <p class="small muted">It refuses until every line marked <code>TODO(zbot)</code> is filled in, then checks the whole registry like CI, except the README rules: CI also refuses a <code>README.md</code> with bidirectional control characters or an <code>https://</code> link to an IP address, a port or a user name. Run it again after each fix.</p>
         </li>
         <li>
           <h3 class="step__title">Open the pull requests</h3>
-          <p>A key cannot sign a release in the pull request that adds it. So a new publisher opens two: first the publisher file alone, then, after it merges, the bot. <code>zbot submit</code> prints the exact Git commands.</p>
+          <p>A key cannot sign a release in the pull request that adds it. So a new publisher opens two: first the publisher file alone, then, after it merges, the bot. Start the second from the registry’s updated <code>main</code>, so it does not carry the first again. <code>gh repo fork --clone</code> names the registry <code>upstream</code>.</p>
           <CopyField id="cmd-pr1" name="first pull request commands" prompt="$" wrap value={'git switch -c publisher-alice && git add publishers/alice.toml && git commit -m "Add publisher alice" && git push -u origin publisher-alice && gh pr create --fill'} />
-          <CopyField id="cmd-pr2" name="second pull request commands" prompt="$" wrap value={'git switch -c io.github.alice.weather-0.1.0 && git add bots/io.github.alice.weather && git commit -m "io.github.alice.weather 0.1.0" && git push -u origin io.github.alice.weather-0.1.0 && gh pr create --fill'} />
+          <CopyField id="cmd-pr2" name="second pull request commands" prompt="$" wrap value={'git fetch upstream && git switch -c io.github.alice.weather-0.1.0 upstream/main && git add bots/io.github.alice.weather && git commit -m "io.github.alice.weather 0.1.0" && git push -u origin io.github.alice.weather-0.1.0 && gh pr create --fill'} />
         </li>
         <li>
           <h3 class="step__title">Review, then it is listed</h3>

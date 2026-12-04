@@ -1,0 +1,48 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/zaun-registry",
+    # Planned (later phases):
+    # "crates/zreg",               # operator CLI: init, validate, build, sign, verify, aggregate, review
+    # "crates/zaun-registry-wasm", # browser verifier for .zbot files and catalogs
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+repository = "https://github.com/zaunchat/zaun-registry"
+publish = false
+license = "AGPL-3.0-only"
+
+[workspace.dependencies]
+zaun-community-protocol = { git = "https://github.com/zaunchat/zaun-community", branch = "registry" }
+schemars = "1.2"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+thiserror = "2.0"
+toml = "0.9"
+url = "2.5"
+icu_normalizer = { version = "2.4", default-features = false, features = ["compiled_data"] }
+icu_properties = "2.4"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+unused_qualifications = "warn"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "warn"
+expect_used = "warn"
+disallowed_methods = "deny"
+disallowed_types = "deny"
+
+# Builds against the local `registry` worktree of zaun-community until that branch is pushed.
+# Remove this table once the git dependency resolves on its own.
+[patch."https://github.com/zaunchat/zaun-community"]
+zaun-community-protocol = { path = "../zaun-community-registry/crates/zaun-community-protocol" }

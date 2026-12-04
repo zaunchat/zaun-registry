@@ -1,0 +1,575 @@
+{
+  "$id": "https://raw.githubusercontent.com/zaunchat/zaun-registry/main/schemas/history.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "History",
+  "description": "A history file.",
+  "type": "object",
+  "properties": {
+    "app_id": {
+      "description": "The bot.",
+      "$ref": "#/$defs/AppId"
+    },
+    "releases": {
+      "description": "Every release, yanked ones included, highest version first.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CatalogRelease"
+      }
+    },
+    "spec": {
+      "description": "Specification version; `1`.",
+      "const": 1
+    }
+  },
+  "required": [
+    "spec",
+    "app_id",
+    "releases"
+  ],
+  "$defs": {
+    "AppId": {
+      "description": "Lowercase reverse-DNS bot id.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 3,
+      "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+    },
+    "CapabilityFlag": {
+      "description": "A yes/no capability of a manifest.",
+      "oneOf": [
+        {
+          "description": "`message_content`.",
+          "type": "string",
+          "const": "message_content"
+        },
+        {
+          "description": "`members`.",
+          "type": "string",
+          "const": "members"
+        },
+        {
+          "description": "`presence`.",
+          "type": "string",
+          "const": "presence"
+        },
+        {
+          "description": "`timers`.",
+          "type": "string",
+          "const": "timers"
+        },
+        {
+          "description": "`attachments`.",
+          "type": "string",
+          "const": "attachments"
+        },
+        {
+          "description": "`voice`.",
+          "type": "string",
+          "const": "voice"
+        },
+        {
+          "description": "`dms`.",
+          "type": "string",
+          "const": "dms"
+        }
+      ]
+    },
+    "CatalogRelease": {
+      "description": "One verified release: the row, plus what the registry read from the package itself.",
+      "type": "object",
+      "properties": {
+        "changelog": {
+          "description": "What changed.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000,
+          "minLength": 1
+        },
+        "channel": {
+          "description": "Channel the version implies.",
+          "$ref": "#/$defs/Channel"
+        },
+        "created_at": {
+          "description": "The header's `created_at`, ms since the epoch.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "date": {
+          "description": "The day the release row was added.",
+          "$ref": "#/$defs/Date"
+        },
+        "delta": {
+          "description": "Compared with an earlier release; none for the first. For display only.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PermissionDelta"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "header_hash": {
+          "description": "`SHA3-256` of the signed header bytes.",
+          "$ref": "#/$defs/Sha3Hex"
+        },
+        "key": {
+          "description": "The key id of the signing key.",
+          "$ref": "#/$defs/KeyId"
+        },
+        "key_changed": {
+          "description": "The signing key differs from the bot's earlier releases (a maintainer-approved key\ntransition). Hosts treat this release as a new install, never an update.",
+          "type": "boolean"
+        },
+        "manifest": {
+          "description": "The verified manifest, as read from the package.",
+          "$ref": "#/$defs/ReleaseManifest"
+        },
+        "manifest_sha3": {
+          "description": "The header's `SHA3-256` of the manifest bytes. After download, a client checks that\nthe package's header holds the same value.",
+          "$ref": "#/$defs/Sha3Hex"
+        },
+        "provenance": {
+          "description": "The verified build attestation, when there is one.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provenance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sha3": {
+          "description": "`SHA3-256` of the whole file.",
+          "$ref": "#/$defs/Sha3Hex"
+        },
+        "size": {
+          "description": "Its size, bytes.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "source": {
+          "description": "The source the package was built from.",
+          "$ref": "#/$defs/SourceRef"
+        },
+        "url": {
+          "description": "The registry's immutable copy of the `.zbot` file.",
+          "$ref": "#/$defs/HttpsUrl"
+        },
+        "version": {
+          "description": "Version (equal to the header's).",
+          "$ref": "#/$defs/Version"
+        },
+        "world": {
+          "description": "The WIT world (`zaun:bot/bot@<version>`).",
+          "$ref": "#/$defs/World"
+        },
+        "yanked": {
+          "description": "Why it was withdrawn.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200,
+          "minLength": 1
+        }
+      },
+      "required": [
+        "version",
+        "channel",
+        "date",
+        "url",
+        "sha3",
+        "size",
+        "header_hash",
+        "manifest_sha3",
+        "key",
+        "world",
+        "created_at",
+        "manifest",
+        "source"
+      ]
+    },
+    "Change": {
+      "description": "A value that changed.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Before.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "to": {
+          "description": "After.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "Change2": {
+      "description": "A value that changed.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Before.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to": {
+          "description": "After.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "Change3": {
+      "description": "A value that changed.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Before.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "to": {
+          "description": "After.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        }
+      }
+    },
+    "Change4": {
+      "description": "A value that changed.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Before.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "to": {
+          "description": "After.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        }
+      }
+    },
+    "Channel": {
+      "description": "A release channel. It is never chosen: a version with a pre-release part\n(`1.2.0-beta.1`) is `prerelease`, any other is `stable`.",
+      "oneOf": [
+        {
+          "description": "No pre-release part.",
+          "type": "string",
+          "const": "stable"
+        },
+        {
+          "description": "A pre-release part.",
+          "type": "string",
+          "const": "prerelease"
+        }
+      ]
+    },
+    "ConfigKeyAdded": {
+      "description": "A setting a release adds.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "description": "The setting's key.",
+          "type": "string"
+        },
+        "secret": {
+          "description": "Whether the setting holds a secret, like a token.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key"
+      ]
+    },
+    "Date": {
+      "description": "Date, YYYY-MM-DD (UTC).",
+      "type": "string",
+      "maxLength": 10,
+      "minLength": 10,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "GitRev": {
+      "description": "Full git commit id.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 40,
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "HttpsUrl": {
+      "description": "https:// link with a DNS host name.",
+      "type": "string",
+      "maxLength": 2048,
+      "minLength": 12,
+      "pattern": "^https://[a-z0-9.-]+([/?#][\\x21-\\x5b\\x5d-\\x7e]*)?$"
+    },
+    "KeyId": {
+      "description": "Key id (PublisherId), base64url without padding.",
+      "type": "string",
+      "maxLength": 43,
+      "minLength": 43,
+      "pattern": "^[A-Za-z0-9_-]{43}$"
+    },
+    "PermissionDelta": {
+      "description": "The difference between the manifest of `from` and this release's manifest. Empty lists\nand unchanged values are left out. For display only.",
+      "type": "object",
+      "properties": {
+        "capabilities_added": {
+          "description": "Capabilities asked for now and not before.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityFlag"
+          }
+        },
+        "capabilities_removed": {
+          "description": "Capabilities no longer asked for.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityFlag"
+          }
+        },
+        "config_added": {
+          "description": "Settings added, with whether each is secret.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConfigKeyAdded"
+          }
+        },
+        "config_removed": {
+          "description": "Settings removed.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cpu_ms": {
+          "description": "`limits.cpu_ms`, when it changed.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Change4"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "events_added": {
+          "description": "Event types asked for now and not before.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "events_removed": {
+          "description": "Event types no longer asked for.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "from": {
+          "description": "The release compared with. In a catalog: the highest version below this one that is\nnot yanked. A client that knows the installed version shows the delta from it.",
+          "$ref": "#/$defs/Version"
+        },
+        "local_network_added": {
+          "description": "Local network addresses asked for now and not before.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "local_network_removed": {
+          "description": "Local network addresses no longer asked for.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "memory_bytes": {
+          "description": "`limits.memory_bytes`, when it changed.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Change3"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "network_added": {
+          "description": "Internet hosts asked for now and not before.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "network_removed": {
+          "description": "Internet hosts no longer asked for.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "permissions_added": {
+          "description": "Permission bits asked for now and not before (a decimal string, like manifests).",
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,19})$"
+        },
+        "permissions_removed": {
+          "description": "Permission bits no longer asked for.",
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,19})$"
+        },
+        "storage_bytes": {
+          "description": "The storage quota, bytes, when it changed.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Change"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "update_url": {
+          "description": "The manifest's `update_url`, when it changed.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Change2"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "from"
+      ]
+    },
+    "Provenance": {
+      "description": "Build provenance of a release: a build attestation the registry's CI verified.",
+      "type": "object",
+      "properties": {
+        "repo": {
+          "description": "The repository whose workflow made the attestation; equal to the listing's\n`source.repo`.",
+          "$ref": "#/$defs/HttpsUrl"
+        },
+        "subject_sha256": {
+          "description": "`SHA-256` of the component bytes, the attestation's subject.",
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "workflow": {
+          "description": "The workflow that built the component, `<path>@<ref>`.",
+          "type": "string",
+          "maxLength": 256,
+          "minLength": 1
+        }
+      },
+      "required": [
+        "repo",
+        "workflow",
+        "subject_sha256"
+      ]
+    },
+    "ReleaseManifest": {
+      "description": "The verified bot manifest JSON, as the registry read it from the package. The host's manifest rules apply.",
+      "type": "object",
+      "required": [
+        "app_id",
+        "version",
+        "name"
+      ]
+    },
+    "Sha256Hex": {
+      "description": "SHA-256, lowercase hex.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "Sha3Hex": {
+      "description": "SHA3-256, lowercase hex.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "SourceRef": {
+      "description": "`source` of a release.",
+      "type": "object",
+      "properties": {
+        "repo": {
+          "description": "The repository.",
+          "$ref": "#/$defs/HttpsUrl"
+        },
+        "repo_id": {
+          "description": "The numeric GitHub repository id, for repositories on `github.com`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "rev": {
+          "description": "The commit.",
+          "$ref": "#/$defs/GitRev"
+        }
+      },
+      "required": [
+        "repo",
+        "rev"
+      ]
+    },
+    "Version": {
+      "description": "SemVer 2.0.0 without build metadata.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 5,
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"
+    },
+    "World": {
+      "description": "WIT world, zaun:bot/bot@<version>.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 18,
+      "pattern": "^zaun:bot/bot@[0-9A-Za-z.-]+$"
+    }
+  }
+}

@@ -1,0 +1,203 @@
+{
+  "$id": "https://raw.githubusercontent.com/zaunchat/zaun-registry/main/schemas/advisory.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Advisory",
+  "description": "An advisory file. Maintainers write it; its id equals the file stem.",
+  "type": "object",
+  "properties": {
+    "affected": {
+      "description": "The bots and versions it covers. One app id may appear in several entries, one per\nrange.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Affected"
+      },
+      "maxItems": 32,
+      "minItems": 0
+    },
+    "details": {
+      "description": "The full text, restricted Markdown.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 8000,
+      "minLength": 1
+    },
+    "id": {
+      "description": "`ZBA-YYYY-NNNN`.",
+      "$ref": "#/$defs/AdvisoryId"
+    },
+    "published": {
+      "description": "When it was published.",
+      "$ref": "#/$defs/Date"
+    },
+    "references": {
+      "description": "Further reading.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/HttpsUrl"
+      },
+      "maxItems": 16,
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "revoked_keys": {
+      "description": "Publisher keys of this registry it revokes; they appear in the catalog's\n`revoked_keys`.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/KeyId"
+      },
+      "maxItems": 16,
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "severity": {
+      "description": "How serious it is.",
+      "$ref": "#/$defs/AdvisorySeverity"
+    },
+    "summary": {
+      "description": "One line.",
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1
+    },
+    "updated": {
+      "description": "When it last changed.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Date"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "withdrawn": {
+      "description": "When it was withdrawn because it was published in error. A withdrawn advisory affects\nnothing: no version counts as affected, no bot is delisted and no key is revoked by it.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Date"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "published",
+    "severity",
+    "summary"
+  ],
+  "$defs": {
+    "AdvisoryId": {
+      "description": "Advisory id.",
+      "type": "string",
+      "maxLength": 17,
+      "minLength": 13,
+      "pattern": "^ZBA-[0-9]{4}-[0-9]{4,8}$"
+    },
+    "AdvisorySeverity": {
+      "description": "How serious an advisory is.",
+      "oneOf": [
+        {
+          "description": "Little impact.",
+          "type": "string",
+          "const": "low"
+        },
+        {
+          "description": "Limited impact.",
+          "type": "string",
+          "const": "medium"
+        },
+        {
+          "description": "Serious impact; update soon.",
+          "type": "string",
+          "const": "high"
+        },
+        {
+          "description": "Severe impact; act now.",
+          "type": "string",
+          "const": "critical"
+        }
+      ]
+    },
+    "Affected": {
+      "description": "One affected bot: the versions `v` with `introduced <= v < fixed` in SemVer precedence.",
+      "type": "object",
+      "properties": {
+        "app_id": {
+          "description": "The bot.",
+          "$ref": "#/$defs/AppId"
+        },
+        "delisted": {
+          "description": "Removes the whole bot from the catalog, whatever the version range says.",
+          "type": "boolean"
+        },
+        "fixed": {
+          "description": "The first version without the problem; none means no fix yet.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Version"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "introduced": {
+          "description": "The first affected version; none means every version before `fixed`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Version"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "app_id"
+      ]
+    },
+    "AppId": {
+      "description": "Lowercase reverse-DNS bot id.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 3,
+      "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+    },
+    "Date": {
+      "description": "Date, YYYY-MM-DD (UTC).",
+      "type": "string",
+      "maxLength": 10,
+      "minLength": 10,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "HttpsUrl": {
+      "description": "https:// link with a DNS host name.",
+      "type": "string",
+      "maxLength": 2048,
+      "minLength": 12,
+      "pattern": "^https://[a-z0-9.-]+([/?#][\\x21-\\x5b\\x5d-\\x7e]*)?$"
+    },
+    "KeyId": {
+      "description": "Key id (PublisherId), base64url without padding.",
+      "type": "string",
+      "maxLength": 43,
+      "minLength": 43,
+      "pattern": "^[A-Za-z0-9_-]{43}$"
+    },
+    "Version": {
+      "description": "SemVer 2.0.0 without build metadata.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 5,
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"
+    }
+  }
+}

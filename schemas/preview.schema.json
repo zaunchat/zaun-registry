@@ -1,0 +1,1546 @@
+{
+  "$id": "https://raw.githubusercontent.com/zaunchat/zaun-registry/main/schemas/preview.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Preview",
+  "description": "A preview file.",
+  "type": "object",
+  "properties": {
+    "spec": {
+      "description": "Specification version; `1`.",
+      "const": 1
+    },
+    "steps": {
+      "description": "The steps, played in order.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Step"
+      },
+      "maxItems": 40,
+      "minItems": 1
+    },
+    "title": {
+      "description": "What the preview shows.",
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "spec",
+    "title",
+    "steps"
+  ],
+  "$defs": {
+    "CommandName": {
+      "description": "Slash command name.",
+      "type": "string",
+      "maxLength": 32,
+      "minLength": 1,
+      "pattern": "^[a-z0-9_-]{1,32}$"
+    },
+    "CustomId": {
+      "description": "Component custom_id.",
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1
+    },
+    "HttpsUrl": {
+      "description": "https:// link with a DNS host name.",
+      "type": "string",
+      "maxLength": 2048,
+      "minLength": 12,
+      "pattern": "^https://[a-z0-9.-]+([/?#][\\x21-\\x5b\\x5d-\\x7e]*)?$"
+    },
+    "InvokeOption": {
+      "description": "One option of an `invoke` step.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "The option name.",
+          "$ref": "#/$defs/CommandName"
+        },
+        "value": {
+          "description": "The value as shown.",
+          "type": "string",
+          "maxLength": 400,
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "value"
+      ]
+    },
+    "MediaItem": {
+      "description": "One picture of a media gallery.",
+      "type": "object",
+      "properties": {
+        "description": {
+          "description": "Alt text.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1024,
+          "minLength": 1
+        },
+        "media": {
+          "description": "The picture.",
+          "$ref": "#/$defs/MediaPath"
+        },
+        "spoiler": {
+          "description": "Blurred until clicked.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "media"
+      ]
+    },
+    "MediaPath": {
+      "description": "Listing-relative picture path (.webp or .png).",
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 5,
+      "pattern": "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*\\.(webp|png)$"
+    },
+    "MessageFlags": {
+      "enum": [
+        0,
+        64,
+        32768,
+        32832
+      ]
+    },
+    "PreviewComponent": {
+      "description": "A component, selected by its numeric `type`.",
+      "oneOf": [
+        {
+          "description": "Type 1: a row of 1–5 buttons or one select.",
+          "type": "object",
+          "properties": {
+            "components": {
+              "description": "The buttons or the select.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/PreviewComponent"
+              },
+              "maxItems": 5,
+              "minItems": 1
+            },
+            "id": {
+              "description": "Unique in the message.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "const": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "components"
+          ]
+        },
+        {
+          "description": "Type 2.",
+          "type": "object",
+          "properties": {
+            "custom_id": {
+              "description": "Styles 1–4: what a `click` step names.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CustomId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "disabled": {
+              "description": "Shown but not clickable.",
+              "type": "boolean"
+            },
+            "emoji": {
+              "description": "A Unicode emoji.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 16,
+              "minLength": 1
+            },
+            "id": {
+              "description": "Unique in the message.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "label": {
+              "description": "The text on it.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "style": {
+              "description": "1 primary, 2 secondary, 3 success, 4 danger, 5 link.",
+              "type": "integer",
+              "maximum": 5,
+              "minimum": 1
+            },
+            "type": {
+              "const": 2
+            },
+            "url": {
+              "description": "Style 5: the link. The preview shows its host and never opens it.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HttpsUrl"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "style"
+          ]
+        },
+        {
+          "description": "Type 3.",
+          "type": "object",
+          "properties": {
+            "custom_id": {
+              "description": "What a `select` step names.",
+              "$ref": "#/$defs/CustomId"
+            },
+            "disabled": {
+              "description": "Shown but not usable.",
+              "type": "boolean"
+            },
+            "id": {
+              "description": "Unique in the message.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "max_values": {
+              "description": "Most choices, default 1.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "maximum": 25,
+              "minimum": 0
+            },
+            "min_values": {
+              "description": "Fewest choices, default 1.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "maximum": 25,
+              "minimum": 0
+            },
+            "options": {
+              "description": "The choices.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SelectOption"
+              },
+              "maxItems": 25,
+              "minItems": 1
+            },
+            "placeholder": {
+              "description": "Shown while nothing is selected.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 150,
+              "minLength": 1
+            },
+            "required": {
+              "description": "Modal only; default true.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "type": {
+              "const": 3
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "custom_id",
+            "options"
+          ]
+        },
+        {
+          "description": "Type 4: modal only, inside a label.",
+          "type": "object",
+          "properties": {
+            "custom_id": {
+              "description": "What a `submit` step names.",
+              "$ref": "#/$defs/CustomId"
+            },
+            "id": {
+              "description": "Unique in the modal.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "max_length": {
+              "description": "Most characters.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "maximum": 4000,
+              "minimum": 0
+            },
+            "min_length": {
+              "description": "Fewest characters.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "maximum": 4000,
+              "minimum": 0
+            },
+            "placeholder": {
+              "description": "Shown while empty.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "required": {
+              "description": "Default true.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "style": {
+              "description": "1 one line, 2 several lines.",
+              "type": "integer",
+              "maximum": 2,
+              "minimum": 1
+            },
+            "type": {
+              "const": 4
+            },
+            "value": {
+              "description": "Prefilled text.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 4000,
+              "minLength": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "custom_id",
+            "style"
+          ]
+        },
+        {
+          "description": "Types 5–8: user, role, mentionable and channel selects. A preview shows only the\nplaceholder; it has no members, roles or channels to offer.",
+          "type": "object",
+          "properties": {
+            "custom_id": {
+              "description": "What a `select` step names.",
+              "$ref": "#/$defs/CustomId"
+            },
+            "disabled": {
+              "description": "Shown but not usable.",
+              "type": "boolean"
+            },
+            "id": {
+              "description": "Unique in the message.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "max_values": {
+              "description": "Most choices, default 1.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "maximum": 25,
+              "minimum": 0
+            },
+            "min_values": {
+              "description": "Fewest choices, default 1.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "maximum": 25,
+              "minimum": 0
+            },
+            "placeholder": {
+              "description": "Shown while nothing is selected.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 150,
+              "minLength": 1
+            },
+            "required": {
+              "description": "Modal only; default true.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "type": {
+              "const": 5
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "custom_id"
+          ]
+        },
+        {
+          "description": "Types 5–8: user, role, mentionable and channel selects. A preview shows only the\nplaceholder; it has no members, roles or channels to offer.",
+          "type": "object",
+          "properties": {
+            "custom_id": {
+              "description": "What a `select` step names.",
+              "$ref": "#/$defs/CustomId"
+            },
+            "disabled": {
+              "description": "Shown but not usable.",
+              "type": "boolean"
+            },
+            "id": {
+              "description": "Unique in the message.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "max_values": {
+              "description": "Most choices, default 1.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "maximum": 25,
+              "minimum": 0
+            },
+            "min_values": {
+              "description": "Fewest choices, default 1.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "maximum": 25,
+              "minimum": 0
+            },
+            "placeholder": {
+              "description": "Shown while nothing is selected.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 150,
+              "minLength": 1
+            },
+            "required": {
+              "description": "Modal only; default true.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "type": {
+              "const": 6
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "custom_id"
+          ]
+        },
+        {
+          "description": "Types 5–8: user, role, mentionable and channel selects. A preview shows only the\nplaceholder; it has no members, roles or channels to offer.",
+          "type": "object",
+          "properties": {
+            "custom_id": {
+              "description": "What a `select` step names.",
+              "$ref": "#/$defs/CustomId"
+            },
+            "disabled": {
+              "description": "Shown but not usable.",
+              "type": "boolean"
+            },
+            "id": {
+              "description": "Unique in the message.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "max_values": {
+              "description": "Most choices, default 1.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "maximum": 25,
+              "minimum": 0
+            },
+            "min_values": {
+              "description": "Fewest choices, default 1.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "maximum": 25,
+              "minimum": 0
+            },
+            "placeholder": {
+              "description": "Shown while nothing is selected.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 150,
+              "minLength": 1
+            },
+            "required": {
+              "description": "Modal only; default true.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "type": {
+              "const": 7
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "custom_id"
+          ]
+        },
+        {
+          "description": "Types 5–8: user, role, mentionable and channel selects. A preview shows only the\nplaceholder; it has no members, roles or channels to offer.",
+          "type": "object",
+          "properties": {
+            "custom_id": {
+              "description": "What a `select` step names.",
+              "$ref": "#/$defs/CustomId"
+            },
+            "disabled": {
+              "description": "Shown but not usable.",
+              "type": "boolean"
+            },
+            "id": {
+              "description": "Unique in the message.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "max_values": {
+              "description": "Most choices, default 1.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "maximum": 25,
+              "minimum": 0
+            },
+            "min_values": {
+              "description": "Fewest choices, default 1.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "maximum": 25,
+              "minimum": 0
+            },
+            "placeholder": {
+              "description": "Shown while nothing is selected.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 150,
+              "minLength": 1
+            },
+            "required": {
+              "description": "Modal only; default true.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "type": {
+              "const": 8
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "custom_id"
+          ]
+        },
+        {
+          "description": "Type 9: 1–3 text displays with a button or thumbnail beside them.",
+          "type": "object",
+          "properties": {
+            "accessory": {
+              "description": "A button or a thumbnail.",
+              "$ref": "#/$defs/PreviewComponent"
+            },
+            "components": {
+              "description": "The text displays.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/PreviewComponent"
+              },
+              "maxItems": 3,
+              "minItems": 1
+            },
+            "id": {
+              "description": "Unique in the message.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "const": 9
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "components",
+            "accessory"
+          ]
+        },
+        {
+          "description": "Type 10: Markdown text.",
+          "type": "object",
+          "properties": {
+            "content": {
+              "description": "Restricted Markdown.",
+              "type": "string",
+              "maxLength": 4000,
+              "minLength": 1
+            },
+            "id": {
+              "description": "Unique in the message.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "const": 10
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "content"
+          ]
+        },
+        {
+          "description": "Type 11: a small picture, only as a section's accessory.",
+          "type": "object",
+          "properties": {
+            "description": {
+              "description": "Alt text.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1024,
+              "minLength": 1
+            },
+            "id": {
+              "description": "Unique in the message.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "media": {
+              "description": "The picture.",
+              "$ref": "#/$defs/MediaPath"
+            },
+            "spoiler": {
+              "description": "Blurred until clicked.",
+              "type": "boolean"
+            },
+            "type": {
+              "const": 11
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "media"
+          ]
+        },
+        {
+          "description": "Type 12: 1–10 pictures.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique in the message.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "items": {
+              "description": "The pictures.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/MediaItem"
+              },
+              "maxItems": 10,
+              "minItems": 1
+            },
+            "type": {
+              "const": 12
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "items"
+          ]
+        },
+        {
+          "description": "Type 14: space or a line between components.",
+          "type": "object",
+          "properties": {
+            "divider": {
+              "description": "Draws a line; default true.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "id": {
+              "description": "Unique in the message.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "spacing": {
+              "description": "1 small, 2 large.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "maximum": 2,
+              "minimum": 1
+            },
+            "type": {
+              "const": 14
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "Type 17: a box around types 1, 9, 10, 12 and 14.",
+          "type": "object",
+          "properties": {
+            "accent_color": {
+              "description": "The side colour.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "maximum": 16777215,
+              "minimum": 0
+            },
+            "components": {
+              "description": "What it holds.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/PreviewComponent"
+              },
+              "maxItems": 40,
+              "minItems": 1
+            },
+            "id": {
+              "description": "Unique in the message.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "spoiler": {
+              "description": "Blurred until clicked.",
+              "type": "boolean"
+            },
+            "type": {
+              "const": 17
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "components"
+          ]
+        },
+        {
+          "description": "Type 18: a modal field's label around one input (3, 4, 5–8, 21, 22 or 23).",
+          "type": "object",
+          "properties": {
+            "component": {
+              "description": "The input.",
+              "$ref": "#/$defs/PreviewComponent"
+            },
+            "description": {
+              "description": "A second line.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "id": {
+              "description": "Unique in the modal.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "label": {
+              "description": "The label.",
+              "type": "string",
+              "maxLength": 45,
+              "minLength": 1
+            },
+            "type": {
+              "const": 18
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "label",
+            "component"
+          ]
+        },
+        {
+          "description": "Type 21: one choice, in a modal.",
+          "type": "object",
+          "properties": {
+            "custom_id": {
+              "description": "What a `submit` step names.",
+              "$ref": "#/$defs/CustomId"
+            },
+            "id": {
+              "description": "Unique in the modal.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "options": {
+              "description": "The choices.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SelectOption"
+              },
+              "maxItems": 10,
+              "minItems": 2
+            },
+            "required": {
+              "description": "Default true.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "type": {
+              "const": 21
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "custom_id",
+            "options"
+          ]
+        },
+        {
+          "description": "Type 22: several choices, in a modal.",
+          "type": "object",
+          "properties": {
+            "custom_id": {
+              "description": "What a `submit` step names.",
+              "$ref": "#/$defs/CustomId"
+            },
+            "id": {
+              "description": "Unique in the modal.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "max_values": {
+              "description": "Most choices, default all.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "maximum": 25,
+              "minimum": 0
+            },
+            "min_values": {
+              "description": "Fewest choices, default 0.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "maximum": 25,
+              "minimum": 0
+            },
+            "options": {
+              "description": "The choices.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SelectOption"
+              },
+              "maxItems": 10,
+              "minItems": 1
+            },
+            "required": {
+              "description": "Default true.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "type": {
+              "const": 22
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "custom_id",
+            "options"
+          ]
+        },
+        {
+          "description": "Type 23: one yes/no box, in a modal.",
+          "type": "object",
+          "properties": {
+            "custom_id": {
+              "description": "What a `submit` step names.",
+              "$ref": "#/$defs/CustomId"
+            },
+            "default": {
+              "description": "Checked initially.",
+              "type": "boolean"
+            },
+            "id": {
+              "description": "Unique in the modal.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0
+            },
+            "type": {
+              "const": 23
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "custom_id"
+          ]
+        }
+      ]
+    },
+    "PreviewEmbed": {
+      "description": "An embed.",
+      "type": "object",
+      "properties": {
+        "author": {
+          "description": "The author line.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PreviewEmbedAuthor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "color": {
+          "description": "The side colour.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "maximum": 16777215,
+          "minimum": 0
+        },
+        "description": {
+          "description": "Restricted Markdown.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4096,
+          "minLength": 1
+        },
+        "fields": {
+          "description": "Fields, in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PreviewEmbedField"
+          },
+          "maxItems": 25,
+          "minItems": 0
+        },
+        "footer": {
+          "description": "The footer line.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PreviewEmbedFooter"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "image": {
+          "description": "The large picture.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MediaPath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "thumbnail": {
+          "description": "The small picture.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MediaPath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "timestamp": {
+          "description": "A time it shows, ms since the epoch.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "title": {
+          "description": "The title.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 256,
+          "minLength": 1
+        },
+        "url": {
+          "description": "The title's link; needs a title. Shown, never opened.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HttpsUrl"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "PreviewEmbedAuthor": {
+      "description": "`author` of an embed.",
+      "type": "object",
+      "properties": {
+        "icon": {
+          "description": "A small picture.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MediaPath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "description": "The name.",
+          "type": "string",
+          "maxLength": 256,
+          "minLength": 1
+        },
+        "url": {
+          "description": "The name's link. Shown, never opened.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HttpsUrl"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "PreviewEmbedField": {
+      "description": "One field of an embed.",
+      "type": "object",
+      "properties": {
+        "inline": {
+          "description": "Shown beside neighbouring inline fields.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "The name.",
+          "type": "string",
+          "maxLength": 256,
+          "minLength": 1
+        },
+        "value": {
+          "description": "Restricted Markdown.",
+          "type": "string",
+          "maxLength": 1024,
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "value"
+      ]
+    },
+    "PreviewEmbedFooter": {
+      "description": "`footer` of an embed.",
+      "type": "object",
+      "properties": {
+        "icon": {
+          "description": "A small picture.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MediaPath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "description": "The text.",
+          "type": "string",
+          "maxLength": 2048,
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "text"
+      ]
+    },
+    "PreviewMessage": {
+      "description": "A message the bot sends.",
+      "type": "object",
+      "properties": {
+        "components": {
+          "description": "Components (at most 40 counting nested ones).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PreviewComponent"
+          },
+          "maxItems": 40,
+          "minItems": 0
+        },
+        "content": {
+          "description": "Restricted Markdown.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000,
+          "minLength": 1
+        },
+        "embeds": {
+          "description": "Embeds.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PreviewEmbed"
+          },
+          "maxItems": 10,
+          "minItems": 0
+        },
+        "flags": {
+          "description": "Only [`super::FLAG_EPHEMERAL`] and [`super::FLAG_COMPONENTS_V2`].",
+          "$ref": "#/$defs/MessageFlags"
+        }
+      },
+      "additionalProperties": false
+    },
+    "PreviewModal": {
+      "description": "A modal the bot opens.",
+      "type": "object",
+      "properties": {
+        "components": {
+          "description": "Labels and text displays.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PreviewComponent"
+          },
+          "maxItems": 5,
+          "minItems": 1
+        },
+        "custom_id": {
+          "description": "The modal's id.",
+          "$ref": "#/$defs/CustomId"
+        },
+        "title": {
+          "description": "Its title.",
+          "type": "string",
+          "maxLength": 45,
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "custom_id",
+        "title",
+        "components"
+      ]
+    },
+    "SelectOption": {
+      "description": "One option of a string select, radio group or checkbox group.",
+      "type": "object",
+      "properties": {
+        "default": {
+          "description": "Selected initially.",
+          "type": "boolean"
+        },
+        "description": {
+          "description": "A second line.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "emoji": {
+          "description": "A Unicode emoji.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 16,
+          "minLength": 1
+        },
+        "label": {
+          "description": "What the reader sees.",
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "value": {
+          "description": "What the bot receives; what a `select` step names.",
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "value"
+      ]
+    },
+    "Step": {
+      "description": "One step. \"You\" are the person trying the bot; the bot's name and picture come from its\nmanifest and listing.",
+      "oneOf": [
+        {
+          "description": "You run a slash command.",
+          "type": "object",
+          "properties": {
+            "command": {
+              "description": "The command, without `/`.",
+              "$ref": "#/$defs/CommandName"
+            },
+            "kind": {
+              "type": "string",
+              "const": "invoke"
+            },
+            "options": {
+              "description": "The options you fill in, in order.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/InvokeOption"
+              },
+              "maxItems": 25,
+              "minItems": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "command"
+          ]
+        },
+        {
+          "description": "You send a message.",
+          "type": "object",
+          "properties": {
+            "content": {
+              "description": "The text.",
+              "type": "string",
+              "maxLength": 400,
+              "minLength": 1
+            },
+            "kind": {
+              "type": "string",
+              "const": "user_message"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "content"
+          ]
+        },
+        {
+          "description": "The bot sends a message, or updates its last one.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "bot_message"
+            },
+            "message": {
+              "description": "The message.",
+              "$ref": "#/$defs/PreviewMessage"
+            },
+            "replace": {
+              "description": "Replace the bot's last message instead of sending a new one.",
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "message"
+          ]
+        },
+        {
+          "description": "You click a button of the bot's last message.",
+          "type": "object",
+          "properties": {
+            "custom_id": {
+              "description": "The button's `custom_id`.",
+              "$ref": "#/$defs/CustomId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "click"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "custom_id"
+          ]
+        },
+        {
+          "description": "You choose in a select of the bot's last message.",
+          "type": "object",
+          "properties": {
+            "custom_id": {
+              "description": "The select's `custom_id`.",
+              "$ref": "#/$defs/CustomId"
+            },
+            "kind": {
+              "type": "string",
+              "const": "select"
+            },
+            "values": {
+              "description": "The chosen option values (for entity selects, the names shown).",
+              "type": "array",
+              "items": {
+                "description": "One line of text: NFC, no control, bidirectional or invisible characters.",
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              "maxItems": 25,
+              "minItems": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "custom_id",
+            "values"
+          ]
+        },
+        {
+          "description": "The bot opens a modal.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "modal"
+            },
+            "modal": {
+              "description": "The modal.",
+              "$ref": "#/$defs/PreviewModal"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "modal"
+          ]
+        },
+        {
+          "description": "You submit the open modal.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "submit"
+            },
+            "values": {
+              "description": "What you entered, by input `custom_id`.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SubmittedValue"
+              },
+              "maxItems": 5,
+              "minItems": 0
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        }
+      ]
+    },
+    "SubmittedValue": {
+      "description": "One input of a `submit` step.",
+      "type": "object",
+      "properties": {
+        "custom_id": {
+          "description": "The input's `custom_id`.",
+          "$ref": "#/$defs/CustomId"
+        },
+        "value": {
+          "description": "What you entered, as shown.",
+          "type": "string",
+          "maxLength": 400,
+          "minLength": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "custom_id",
+        "value"
+      ]
+    }
+  }
+}

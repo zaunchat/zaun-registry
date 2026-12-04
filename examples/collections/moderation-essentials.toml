@@ -1,0 +1,6 @@
+# collections/<slug>.toml — written by the registry's maintainers only.
+# Schema: schemas/collection.schema.json
+
+title = "Moderation essentials"
+description = "Bots that help keep a community calm."
+bots = ["io.github.example.automod", "io.github.example.reports"]

@@ -1,0 +1,37 @@
+{
+  "spec": 1,
+  "title": "Ping and ask again",
+  "steps": [
+    { "kind": "invoke", "command": "ping" },
+    {
+      "kind": "bot_message",
+      "message": {
+        "content": "Pong! 42 ms",
+        "components": [
+          {
+            "type": 1,
+            "components": [
+              { "type": 2, "style": 2, "label": "Again", "custom_id": "ping:again" }
+            ]
+          }
+        ]
+      }
+    },
+    { "kind": "click", "custom_id": "ping:again" },
+    {
+      "kind": "bot_message",
+      "replace": true,
+      "message": {
+        "content": "Pong! 38 ms",
+        "components": [
+          {
+            "type": 1,
+            "components": [
+              { "type": 2, "style": 2, "label": "Again", "custom_id": "ping:again" }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

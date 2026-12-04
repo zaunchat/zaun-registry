@@ -1,0 +1,20 @@
+# bots/<app_id>/releases.toml — APPEND-ONLY. Do not write rows by hand: `zbot submit`
+# appends one [[release]] row per version after it has verified the signed package.
+# Once a row is merged, only `yanked` may be set on it.
+# Schema: schemas/releases.schema.json
+#
+# A row looks like this:
+#
+# [[release]]
+# version = "1.0.0"
+# channel = "stable"                 # "prerelease" exactly when the version has a -pre part
+# url = "https://github.com/example/zaun-ping/releases/download/v1.0.0/io.github.example.ping-1.0.0.zbot"
+# sha3 = "<SHA3-256 of the whole .zbot file, 64 lowercase hex digits>"
+# header_hash = "<SHA3-256 of the signed header, 64 lowercase hex digits>"
+# size = 123456                      # bytes of the .zbot file
+# key = "<key id of the signing key, 43 base64url characters>"
+# source_rev = "<full 40-hex git commit the package was built from>"
+# repo_id = 123456789                # numeric GitHub id of the source repository
+# date = "2026-12-01"
+# changelog = "First release."
+# yanked = "Reason, only if withdrawn"

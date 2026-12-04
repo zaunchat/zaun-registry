@@ -1,0 +1,1671 @@
+{
+  "$id": "https://raw.githubusercontent.com/zaunchat/zaun-registry/main/schemas/catalog.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Catalog",
+  "description": "The catalog.",
+  "type": "object",
+  "properties": {
+    "advisories": {
+      "description": "Every advisory, ordered by id.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Advisory"
+      }
+    },
+    "bots": {
+      "description": "Every listed bot, ordered by app id.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CatalogBot"
+      }
+    },
+    "collections": {
+      "description": "Curated collections, ordered by slug.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CatalogCollection"
+      }
+    },
+    "expires": {
+      "description": "When clients stop installing from it, Unix seconds; at most 45 days after\n`issued_at`.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "issued_at": {
+      "description": "When it was signed, Unix seconds.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "publishers": {
+      "description": "Every publisher with a listed bot, ordered by handle.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CatalogPublisher"
+      }
+    },
+    "registry": {
+      "description": "Who signed it.",
+      "$ref": "#/$defs/CatalogRegistry"
+    },
+    "revoked_keys": {
+      "description": "Proven publisher keys of this registry that no client should trust any more.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RevokedKey"
+      }
+    },
+    "serial": {
+      "description": "Strictly greater than every catalog this registry published before. In seconds: it\nis never more than a day ahead of a client's clock.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "spec": {
+      "description": "Specification version; `1`.",
+      "const": 1
+    }
+  },
+  "required": [
+    "spec",
+    "registry",
+    "serial",
+    "issued_at",
+    "expires",
+    "bots",
+    "publishers",
+    "advisories",
+    "collections",
+    "revoked_keys"
+  ],
+  "$defs": {
+    "Advisory": {
+      "description": "An advisory file. Maintainers write it; its id equals the file stem.",
+      "type": "object",
+      "properties": {
+        "affected": {
+          "description": "The bots and versions it covers. One app id may appear in several entries, one per\nrange.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Affected"
+          },
+          "maxItems": 32,
+          "minItems": 0
+        },
+        "details": {
+          "description": "The full text, restricted Markdown.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 8000,
+          "minLength": 1
+        },
+        "id": {
+          "description": "`ZBA-YYYY-NNNN`.",
+          "$ref": "#/$defs/AdvisoryId"
+        },
+        "published": {
+          "description": "When it was published.",
+          "$ref": "#/$defs/Date"
+        },
+        "references": {
+          "description": "Further reading.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HttpsUrl"
+          },
+          "maxItems": 16,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "revoked_keys": {
+          "description": "Publisher keys of this registry it revokes; they appear in the catalog's\n`revoked_keys`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/KeyId"
+          },
+          "maxItems": 16,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "severity": {
+          "description": "How serious it is.",
+          "$ref": "#/$defs/AdvisorySeverity"
+        },
+        "summary": {
+          "description": "One line.",
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "updated": {
+          "description": "When it last changed.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "withdrawn": {
+          "description": "When it was withdrawn because it was published in error. A withdrawn advisory affects\nnothing: no version counts as affected, no bot is delisted and no key is revoked by it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "published",
+        "severity",
+        "summary"
+      ]
+    },
+    "AdvisoryId": {
+      "description": "Advisory id.",
+      "type": "string",
+      "maxLength": 17,
+      "minLength": 13,
+      "pattern": "^ZBA-[0-9]{4}-[0-9]{4,8}$"
+    },
+    "AdvisorySeverity": {
+      "description": "How serious an advisory is.",
+      "oneOf": [
+        {
+          "description": "Little impact.",
+          "type": "string",
+          "const": "low"
+        },
+        {
+          "description": "Limited impact.",
+          "type": "string",
+          "const": "medium"
+        },
+        {
+          "description": "Serious impact; update soon.",
+          "type": "string",
+          "const": "high"
+        },
+        {
+          "description": "Severe impact; act now.",
+          "type": "string",
+          "const": "critical"
+        }
+      ]
+    },
+    "Affected": {
+      "description": "One affected bot: the versions `v` with `introduced <= v < fixed` in SemVer precedence.",
+      "type": "object",
+      "properties": {
+        "app_id": {
+          "description": "The bot.",
+          "$ref": "#/$defs/AppId"
+        },
+        "delisted": {
+          "description": "Removes the whole bot from the catalog, whatever the version range says.",
+          "type": "boolean"
+        },
+        "fixed": {
+          "description": "The first version without the problem; none means no fix yet.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Version"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "introduced": {
+          "description": "The first affected version; none means every version before `fixed`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Version"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "app_id"
+      ]
+    },
+    "AppId": {
+      "description": "Lowercase reverse-DNS bot id.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 3,
+      "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+    },
+    "BotFile": {
+      "description": "README.md, a picture path or a preview path.",
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 5,
+      "pattern": "^(README\\.md|[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*\\.(webp|png|json))$"
+    },
+    "CapabilityFlag": {
+      "description": "A yes/no capability of a manifest.",
+      "oneOf": [
+        {
+          "description": "`message_content`.",
+          "type": "string",
+          "const": "message_content"
+        },
+        {
+          "description": "`members`.",
+          "type": "string",
+          "const": "members"
+        },
+        {
+          "description": "`presence`.",
+          "type": "string",
+          "const": "presence"
+        },
+        {
+          "description": "`timers`.",
+          "type": "string",
+          "const": "timers"
+        },
+        {
+          "description": "`attachments`.",
+          "type": "string",
+          "const": "attachments"
+        },
+        {
+          "description": "`voice`.",
+          "type": "string",
+          "const": "voice"
+        },
+        {
+          "description": "`dms`.",
+          "type": "string",
+          "const": "dms"
+        }
+      ]
+    },
+    "CatalogBot": {
+      "description": "One bot.",
+      "type": "object",
+      "properties": {
+        "app_id": {
+          "description": "The bot.",
+          "$ref": "#/$defs/AppId"
+        },
+        "files": {
+          "description": "The listing's files published next to the catalog under `bots/<app_id>/`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FileRef"
+          }
+        },
+        "history": {
+          "description": "Every release, in `history/<app_id>.json`.",
+          "$ref": "#/$defs/HistoryRef"
+        },
+        "latest": {
+          "description": "The newest release of each channel that is not yanked.",
+          "$ref": "#/$defs/Latest"
+        },
+        "listing": {
+          "description": "Its listing, as merged.",
+          "$ref": "#/$defs/Listing"
+        }
+      },
+      "required": [
+        "app_id",
+        "listing",
+        "files",
+        "latest",
+        "history"
+      ]
+    },
+    "CatalogCollection": {
+      "description": "One collection.",
+      "type": "object",
+      "properties": {
+        "collection": {
+          "description": "The collection file.",
+          "$ref": "#/$defs/Collection"
+        },
+        "slug": {
+          "description": "The slug.",
+          "$ref": "#/$defs/Slug"
+        }
+      },
+      "required": [
+        "slug",
+        "collection"
+      ]
+    },
+    "CatalogPublisher": {
+      "description": "One publisher.",
+      "type": "object",
+      "properties": {
+        "handle": {
+          "description": "The handle.",
+          "$ref": "#/$defs/Handle"
+        },
+        "publisher": {
+          "description": "The publisher file. Its maintainers' logins are last-known names, for display.",
+          "$ref": "#/$defs/Publisher"
+        },
+        "verified_namespaces": {
+          "description": "Namespaces whose proof the registry's CI checked when it built this catalog.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VerifiedNamespace"
+          }
+        }
+      },
+      "required": [
+        "handle",
+        "publisher",
+        "verified_namespaces"
+      ]
+    },
+    "CatalogRegistry": {
+      "description": "`registry` of a catalog. Everything in it is the registry's own claim; a client knows a\nregistry by the key it pinned.",
+      "type": "object",
+      "properties": {
+        "artifact_hosts": {
+          "description": "Hosts a release `url` in this catalog may name.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HostName"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "catalog_url": {
+          "description": "Where this catalog is published.",
+          "$ref": "#/$defs/HttpsUrl"
+        },
+        "homepage": {
+          "description": "A page about the registry.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HttpsUrl"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "description": "The registry id: the key id of the key that signs this catalog.",
+          "$ref": "#/$defs/KeyId"
+        },
+        "name": {
+          "description": "Display name, always shown with the key fingerprint.",
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 1
+        },
+        "profile": {
+          "description": "What the registry says it is (never a badge on its own).",
+          "$ref": "#/$defs/Profile"
+        },
+        "redirect_hosts": {
+          "description": "Hosts a package download may be redirected to.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HostName"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "profile",
+        "catalog_url",
+        "artifact_hosts",
+        "redirect_hosts"
+      ]
+    },
+    "CatalogRelease": {
+      "description": "One verified release: the row, plus what the registry read from the package itself.",
+      "type": "object",
+      "properties": {
+        "changelog": {
+          "description": "What changed.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000,
+          "minLength": 1
+        },
+        "channel": {
+          "description": "Channel the version implies.",
+          "$ref": "#/$defs/Channel"
+        },
+        "created_at": {
+          "description": "The header's `created_at`, ms since the epoch.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "date": {
+          "description": "The day the release row was added.",
+          "$ref": "#/$defs/Date"
+        },
+        "delta": {
+          "description": "Compared with an earlier release; none for the first. For display only.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PermissionDelta"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "header_hash": {
+          "description": "`SHA3-256` of the signed header bytes.",
+          "$ref": "#/$defs/Sha3Hex"
+        },
+        "key": {
+          "description": "The key id of the signing key.",
+          "$ref": "#/$defs/KeyId"
+        },
+        "key_changed": {
+          "description": "The signing key differs from the bot's earlier releases (a maintainer-approved key\ntransition). Hosts treat this release as a new install, never an update.",
+          "type": "boolean"
+        },
+        "manifest": {
+          "description": "The verified manifest, as read from the package.",
+          "$ref": "#/$defs/ReleaseManifest"
+        },
+        "manifest_sha3": {
+          "description": "The header's `SHA3-256` of the manifest bytes. After download, a client checks that\nthe package's header holds the same value.",
+          "$ref": "#/$defs/Sha3Hex"
+        },
+        "provenance": {
+          "description": "The verified build attestation, when there is one.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provenance"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sha3": {
+          "description": "`SHA3-256` of the whole file.",
+          "$ref": "#/$defs/Sha3Hex"
+        },
+        "size": {
+          "description": "Its size, bytes.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "source": {
+          "description": "The source the package was built from.",
+          "$ref": "#/$defs/SourceRef"
+        },
+        "url": {
+          "description": "The registry's immutable copy of the `.zbot` file.",
+          "$ref": "#/$defs/HttpsUrl"
+        },
+        "version": {
+          "description": "Version (equal to the header's).",
+          "$ref": "#/$defs/Version"
+        },
+        "world": {
+          "description": "The WIT world (`zaun:bot/bot@<version>`).",
+          "$ref": "#/$defs/World"
+        },
+        "yanked": {
+          "description": "Why it was withdrawn.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200,
+          "minLength": 1
+        }
+      },
+      "required": [
+        "version",
+        "channel",
+        "date",
+        "url",
+        "sha3",
+        "size",
+        "header_hash",
+        "manifest_sha3",
+        "key",
+        "world",
+        "created_at",
+        "manifest",
+        "source"
+      ]
+    },
+    "Category": {
+      "description": "A marketplace category.",
+      "oneOf": [
+        {
+          "description": "Community life: welcomes, roles, events.",
+          "type": "string",
+          "const": "community"
+        },
+        {
+          "description": "Tools for developers and bot authors.",
+          "type": "string",
+          "const": "developer"
+        },
+        {
+          "description": "Fun and social.",
+          "type": "string",
+          "const": "fun"
+        },
+        {
+          "description": "Games.",
+          "type": "string",
+          "const": "games"
+        },
+        {
+          "description": "Bridges to other services.",
+          "type": "string",
+          "const": "integrations"
+        },
+        {
+          "description": "Moderation and safety.",
+          "type": "string",
+          "const": "moderation"
+        },
+        {
+          "description": "Music and audio.",
+          "type": "string",
+          "const": "music"
+        },
+        {
+          "description": "Productivity: reminders, polls, notes.",
+          "type": "string",
+          "const": "productivity"
+        },
+        {
+          "description": "General utilities.",
+          "type": "string",
+          "const": "utility"
+        }
+      ]
+    },
+    "Change": {
+      "description": "A value that changed.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Before.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "to": {
+          "description": "After.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "Change2": {
+      "description": "A value that changed.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Before.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to": {
+          "description": "After.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "Change3": {
+      "description": "A value that changed.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Before.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "to": {
+          "description": "After.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        }
+      }
+    },
+    "Change4": {
+      "description": "A value that changed.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Before.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "to": {
+          "description": "After.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        }
+      }
+    },
+    "Channel": {
+      "description": "A release channel. It is never chosen: a version with a pre-release part\n(`1.2.0-beta.1`) is `prerelease`, any other is `stable`.",
+      "oneOf": [
+        {
+          "description": "No pre-release part.",
+          "type": "string",
+          "const": "stable"
+        },
+        {
+          "description": "A pre-release part.",
+          "type": "string",
+          "const": "prerelease"
+        }
+      ]
+    },
+    "Collection": {
+      "description": "A collection file.",
+      "type": "object",
+      "properties": {
+        "bots": {
+          "description": "The bots, in order; each must be in the same registry.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AppId"
+          },
+          "maxItems": 48,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "description": {
+          "description": "What ties the bots together.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 280,
+          "minLength": 1
+        },
+        "title": {
+          "description": "Its title.",
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "bots"
+      ]
+    },
+    "CommandName": {
+      "description": "Slash command name.",
+      "type": "string",
+      "maxLength": 32,
+      "minLength": 1,
+      "pattern": "^[a-z0-9_-]{1,32}$"
+    },
+    "ConfigKeyAdded": {
+      "description": "A setting a release adds.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "description": "The setting's key.",
+          "type": "string"
+        },
+        "secret": {
+          "description": "Whether the setting holds a secret, like a token.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "key"
+      ]
+    },
+    "Date": {
+      "description": "Date, YYYY-MM-DD (UTC).",
+      "type": "string",
+      "maxLength": 10,
+      "minLength": 10,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "DeclaredCommand": {
+      "description": "A slash command the publisher says the bot registers.",
+      "type": "object",
+      "properties": {
+        "description": {
+          "description": "What it does.",
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "name": {
+          "description": "The name, without `/`.",
+          "$ref": "#/$defs/CommandName"
+        },
+        "options": {
+          "description": "Its options, in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DeclaredOption"
+          },
+          "maxItems": 25,
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "description"
+      ]
+    },
+    "DeclaredOption": {
+      "description": "One option of a declared command.",
+      "type": "object",
+      "properties": {
+        "description": {
+          "description": "What it is for.",
+          "type": "string",
+          "maxLength": 100,
+          "minLength": 1
+        },
+        "name": {
+          "description": "The name.",
+          "$ref": "#/$defs/CommandName"
+        },
+        "required": {
+          "description": "Whether the command needs it.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "description"
+      ]
+    },
+    "FileRef": {
+      "description": "A file of a listing (README, icon, screenshot, preview) and its digest.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Relative to `bots/<app_id>/` next to the catalog, like `README.md` or `icon.webp`.",
+          "$ref": "#/$defs/BotFile"
+        },
+        "sha3": {
+          "description": "`SHA3-256` of the file.",
+          "$ref": "#/$defs/Sha3Hex"
+        },
+        "size": {
+          "description": "Its size, bytes.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "path",
+        "sha3",
+        "size"
+      ]
+    },
+    "GitRev": {
+      "description": "Full git commit id.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 40,
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "Handle": {
+      "description": "Publisher handle.",
+      "type": "string",
+      "maxLength": 39,
+      "minLength": 1,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "HistoryRef": {
+      "description": "`history` of a bot. The file is always `history/<app_id>.json` next to the catalog.",
+      "type": "object",
+      "properties": {
+        "releases": {
+          "description": "How many releases it holds.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "sha3": {
+          "description": "`SHA3-256` of that file's exact bytes.",
+          "$ref": "#/$defs/Sha3Hex"
+        }
+      },
+      "required": [
+        "sha3",
+        "releases"
+      ]
+    },
+    "HostName": {
+      "description": "DNS host name (lowercase, at least one dot, no IP address).",
+      "type": "string",
+      "maxLength": 253,
+      "minLength": 3,
+      "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$"
+    },
+    "HttpsUrl": {
+      "description": "https:// link with a DNS host name.",
+      "type": "string",
+      "maxLength": 2048,
+      "minLength": 12,
+      "pattern": "^https://[a-z0-9.-]+([/?#][\\x21-\\x5b\\x5d-\\x7e]*)?$"
+    },
+    "KeyId": {
+      "description": "Key id (PublisherId), base64url without padding.",
+      "type": "string",
+      "maxLength": 43,
+      "minLength": 43,
+      "pattern": "^[A-Za-z0-9_-]{43}$"
+    },
+    "KeyStatus": {
+      "description": "The state of a publisher key.",
+      "oneOf": [
+        {
+          "description": "May sign new releases.",
+          "type": "string",
+          "const": "active"
+        },
+        {
+          "description": "Signed past releases; signs no new ones.",
+          "type": "string",
+          "const": "retired"
+        },
+        {
+          "description": "Compromised or withdrawn. Once proven, listed in the catalog's `revoked_keys`.",
+          "type": "string",
+          "const": "revoked"
+        }
+      ]
+    },
+    "Latest": {
+      "description": "`latest` of a bot.",
+      "type": "object",
+      "properties": {
+        "prerelease": {
+          "description": "The newest pre-release, only when it is newer than `stable`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CatalogRelease"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stable": {
+          "description": "The newest stable release.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CatalogRelease"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Links": {
+      "description": "`[links]` of a listing.",
+      "type": "object",
+      "properties": {
+        "docs": {
+          "description": "Its documentation.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HttpsUrl"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "homepage": {
+          "description": "The bot's home page.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HttpsUrl"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "support": {
+          "description": "Where to ask for help or report a problem.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HttpsUrl"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "Listing": {
+      "description": "A listing file.",
+      "type": "object",
+      "properties": {
+        "categories": {
+          "description": "1–3 categories.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Category"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "commands": {
+          "description": "Slash commands, as the publisher declares them. Nothing checks them against the bot.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DeclaredCommand"
+          },
+          "maxItems": 100,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "icon": {
+          "description": "A square picture of the bot.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MediaPath"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "license": {
+          "description": "The bot's licence, an SPDX expression.",
+          "$ref": "#/$defs/Spdx"
+        },
+        "links": {
+          "description": "Other links.",
+          "$ref": "#/$defs/Links"
+        },
+        "previews": {
+          "description": "Scripted previews, in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PreviewPath"
+          },
+          "maxItems": 4,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "publisher": {
+          "description": "The publisher's handle (`publishers/<handle>.toml`).",
+          "$ref": "#/$defs/Handle"
+        },
+        "screenshots": {
+          "description": "Screenshots, in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Screenshot"
+          },
+          "maxItems": 8,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "source": {
+          "description": "Where the source code lives.",
+          "$ref": "#/$defs/Source"
+        },
+        "summary": {
+          "description": "One line about what the bot does.",
+          "type": "string",
+          "maxLength": 140,
+          "minLength": 1
+        },
+        "tags": {
+          "description": "Search tags.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Tag"
+          },
+          "maxItems": 8,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "why": {
+          "description": "Why the bot asks for a permission or capability, keyed by its name (at most 64).",
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^([a-z_]+|[A-Z_]+)$": {
+              "description": "One line of text: NFC, no control, bidirectional or invisible characters.",
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "publisher",
+        "summary",
+        "categories",
+        "license",
+        "source"
+      ]
+    },
+    "Login": {
+      "description": "GitHub login.",
+      "type": "string",
+      "maxLength": 39,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$"
+    },
+    "Maintainer": {
+      "description": "One maintainer. Ownership checks use `github_id`; registry CI checks through the GitHub\nAPI that `login` is that account's current login.",
+      "type": "object",
+      "properties": {
+        "github_id": {
+          "description": "Numeric GitHub account id.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "login": {
+          "description": "GitHub login when the row was last checked; for display only.",
+          "$ref": "#/$defs/Login"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "login",
+        "github_id"
+      ]
+    },
+    "MediaPath": {
+      "description": "Listing-relative picture path (.webp or .png).",
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 5,
+      "pattern": "^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*\\.(webp|png)$"
+    },
+    "Namespace": {
+      "description": "Reverse-DNS namespace prefix.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 3,
+      "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+    },
+    "NamespaceClaim": {
+      "description": "One claimed namespace.",
+      "type": "object",
+      "properties": {
+        "github_id": {
+          "description": "For `io.github.<login>` only, and then required: the numeric id of the account that\nclaimed it, which was the pull request's author and had that login at the time. It is\none of the maintainers.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "name": {
+          "description": "The namespace.",
+          "$ref": "#/$defs/Namespace"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "PermissionDelta": {
+      "description": "The difference between the manifest of `from` and this release's manifest. Empty lists\nand unchanged values are left out. For display only.",
+      "type": "object",
+      "properties": {
+        "capabilities_added": {
+          "description": "Capabilities asked for now and not before.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityFlag"
+          }
+        },
+        "capabilities_removed": {
+          "description": "Capabilities no longer asked for.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CapabilityFlag"
+          }
+        },
+        "config_added": {
+          "description": "Settings added, with whether each is secret.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ConfigKeyAdded"
+          }
+        },
+        "config_removed": {
+          "description": "Settings removed.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cpu_ms": {
+          "description": "`limits.cpu_ms`, when it changed.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Change4"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "events_added": {
+          "description": "Event types asked for now and not before.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "events_removed": {
+          "description": "Event types no longer asked for.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "from": {
+          "description": "The release compared with. In a catalog: the highest version below this one that is\nnot yanked. A client that knows the installed version shows the delta from it.",
+          "$ref": "#/$defs/Version"
+        },
+        "local_network_added": {
+          "description": "Local network addresses asked for now and not before.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "local_network_removed": {
+          "description": "Local network addresses no longer asked for.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "memory_bytes": {
+          "description": "`limits.memory_bytes`, when it changed.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Change3"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "network_added": {
+          "description": "Internet hosts asked for now and not before.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "network_removed": {
+          "description": "Internet hosts no longer asked for.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "permissions_added": {
+          "description": "Permission bits asked for now and not before (a decimal string, like manifests).",
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,19})$"
+        },
+        "permissions_removed": {
+          "description": "Permission bits no longer asked for.",
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]{0,19})$"
+        },
+        "storage_bytes": {
+          "description": "The storage quota, bytes, when it changed.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Change"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "update_url": {
+          "description": "The manifest's `update_url`, when it changed.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Change2"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "from"
+      ]
+    },
+    "PreviewPath": {
+      "description": "Preview script path.",
+      "type": "string",
+      "maxLength": 96,
+      "minLength": 15,
+      "pattern": "^previews/[a-z0-9][a-z0-9._-]*\\.json$"
+    },
+    "Profile": {
+      "description": "What kind of registry this says it is. Clients never derive a badge from it: only the\npinned key that signed a catalog makes it Official or Community.",
+      "oneOf": [
+        {
+          "description": "The Zaun project's own registry; the reserved namespaces are open to it.",
+          "type": "string",
+          "const": "official"
+        },
+        {
+          "description": "The Zaun project's reviewed community registry.",
+          "type": "string",
+          "const": "community"
+        },
+        {
+          "description": "Anyone else's registry, public or not.",
+          "type": "string",
+          "const": "private"
+        }
+      ]
+    },
+    "Provenance": {
+      "description": "Build provenance of a release: a build attestation the registry's CI verified.",
+      "type": "object",
+      "properties": {
+        "repo": {
+          "description": "The repository whose workflow made the attestation; equal to the listing's\n`source.repo`.",
+          "$ref": "#/$defs/HttpsUrl"
+        },
+        "subject_sha256": {
+          "description": "`SHA-256` of the component bytes, the attestation's subject.",
+          "$ref": "#/$defs/Sha256Hex"
+        },
+        "workflow": {
+          "description": "The workflow that built the component, `<path>@<ref>`.",
+          "type": "string",
+          "maxLength": 256,
+          "minLength": 1
+        }
+      },
+      "required": [
+        "repo",
+        "workflow",
+        "subject_sha256"
+      ]
+    },
+    "Publisher": {
+      "description": "A publisher file.",
+      "type": "object",
+      "properties": {
+        "description": {
+          "description": "A short description.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 280,
+          "minLength": 1
+        },
+        "keys": {
+          "description": "Signing keys, oldest first. Rows are never removed.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PublisherKey"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "maintainers": {
+          "description": "GitHub accounts that may change this file and the publisher's bots.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Maintainer"
+          },
+          "maxItems": 16,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "name": {
+          "description": "Display name.",
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 1
+        },
+        "namespaces": {
+          "description": "App id prefixes the publisher claims.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NamespaceClaim"
+          },
+          "maxItems": 8,
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "url": {
+          "description": "The publisher's own site.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HttpsUrl"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "maintainers",
+        "keys"
+      ]
+    },
+    "PublisherKey": {
+      "description": "One signing key of a publisher. A key is **proven** once a release signed with it has\nbeen accepted for this publisher; until then it grants nothing but the right to sign the\npublisher's next release.",
+      "type": "object",
+      "properties": {
+        "added": {
+          "description": "When it was added.",
+          "$ref": "#/$defs/Date"
+        },
+        "id": {
+          "description": "The key id (`PublisherId`) that `zbot keygen` prints.",
+          "$ref": "#/$defs/KeyId"
+        },
+        "revoked": {
+          "description": "When it was revoked; required exactly when `status = \"revoked\"`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "description": "Its state.",
+          "$ref": "#/$defs/KeyStatus"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "added",
+        "status"
+      ]
+    },
+    "ReleaseManifest": {
+      "description": "The verified bot manifest JSON, as the registry read it from the package. The host's manifest rules apply.",
+      "type": "object",
+      "required": [
+        "app_id",
+        "version",
+        "name"
+      ]
+    },
+    "RevokedKey": {
+      "description": "A revoked publisher key.",
+      "type": "object",
+      "properties": {
+        "advisory": {
+          "description": "The advisory that explains it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AdvisoryId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "description": "The key id.",
+          "$ref": "#/$defs/KeyId"
+        },
+        "publisher": {
+          "description": "The publisher whose file owns the key, when its own file revoked it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Handle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revoked": {
+          "description": "When it was revoked.",
+          "$ref": "#/$defs/Date"
+        }
+      },
+      "required": [
+        "id",
+        "revoked"
+      ]
+    },
+    "Screenshot": {
+      "description": "One screenshot.",
+      "type": "object",
+      "properties": {
+        "alt": {
+          "description": "What it shows, for screen readers.",
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "path": {
+          "description": "The picture.",
+          "$ref": "#/$defs/MediaPath"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "alt"
+      ]
+    },
+    "Sha256Hex": {
+      "description": "SHA-256, lowercase hex.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "Sha3Hex": {
+      "description": "SHA3-256, lowercase hex.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "Slug": {
+      "description": "Collection slug.",
+      "type": "string",
+      "maxLength": 48,
+      "minLength": 1,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "Source": {
+      "description": "`[source]` of a listing.",
+      "type": "object",
+      "properties": {
+        "repo": {
+          "description": "The repository, like `https://github.com/alice/ping-bot` (no trailing `/` or `.git`).",
+          "$ref": "#/$defs/HttpsUrl"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "repo"
+      ]
+    },
+    "SourceRef": {
+      "description": "`source` of a release.",
+      "type": "object",
+      "properties": {
+        "repo": {
+          "description": "The repository.",
+          "$ref": "#/$defs/HttpsUrl"
+        },
+        "repo_id": {
+          "description": "The numeric GitHub repository id, for repositories on `github.com`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "rev": {
+          "description": "The commit.",
+          "$ref": "#/$defs/GitRev"
+        }
+      },
+      "required": [
+        "repo",
+        "rev"
+      ]
+    },
+    "Spdx": {
+      "description": "SPDX licence expression.",
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9 .+\\-:()]+$"
+    },
+    "Tag": {
+      "description": "Search tag.",
+      "type": "string",
+      "maxLength": 24,
+      "minLength": 2,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "VerifiedNamespace": {
+      "description": "A namespace and what proved it.",
+      "type": "object",
+      "properties": {
+        "github_id": {
+          "description": "For `io.github.<login>`: the account that claimed it, whose current login it is.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "key": {
+          "description": "For a domain namespace: the proven key its proof file lists.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KeyId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "namespace": {
+          "description": "The namespace.",
+          "$ref": "#/$defs/Namespace"
+        }
+      },
+      "required": [
+        "namespace"
+      ]
+    },
+    "Version": {
+      "description": "SemVer 2.0.0 without build metadata.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 5,
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"
+    },
+    "World": {
+      "description": "WIT world, zaun:bot/bot@<version>.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 18,
+      "pattern": "^zaun:bot/bot@[0-9A-Za-z.-]+$"
+    }
+  }
+}

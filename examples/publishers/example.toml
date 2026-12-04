@@ -1,0 +1,27 @@
+# publishers/<handle>.toml — the file stem is the publisher's handle.
+# Schema: schemas/publisher.schema.json
+
+name = "Example"
+url = "https://example.github.io"
+description = "Small bots that show how a Zaun registry listing looks."
+
+# Ownership checks use github_id. CI checks through the GitHub API that each login is the
+# current login of its github_id, and the login is shown as last known.
+[[maintainers]]
+login = "example"
+github_id = 1000001
+
+# io.github.<login> is granted only to the account with that login, which must open the
+# pull request that claims it; github_id records which account that was. A domain namespace
+# (like "org.example") has no github_id and needs a proof file instead.
+[[namespaces]]
+name = "io.github.example"
+github_id = 1000001
+
+# The key id `zbot keygen` prints (this one is a placeholder). One key belongs to one
+# publisher. Add a key in its own pull request; it can sign releases once merged. Rows are
+# never removed: a retired or revoked key stays listed.
+[[keys]]
+id = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+added = "2026-12-01"
+status = "active"

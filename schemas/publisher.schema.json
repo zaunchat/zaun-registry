@@ -1,0 +1,207 @@
+{
+  "$id": "https://raw.githubusercontent.com/zaunchat/zaun-registry/main/schemas/publisher.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Publisher",
+  "description": "A publisher file.",
+  "type": "object",
+  "properties": {
+    "description": {
+      "description": "A short description.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 280,
+      "minLength": 1
+    },
+    "keys": {
+      "description": "Signing keys, oldest first. Rows are never removed.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PublisherKey"
+      },
+      "maxItems": 16,
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "maintainers": {
+      "description": "GitHub accounts that may change this file and the publisher's bots.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Maintainer"
+      },
+      "maxItems": 16,
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "name": {
+      "description": "Display name.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 1
+    },
+    "namespaces": {
+      "description": "App id prefixes the publisher claims.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/NamespaceClaim"
+      },
+      "maxItems": 8,
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "url": {
+      "description": "The publisher's own site.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HttpsUrl"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "maintainers",
+    "keys"
+  ],
+  "$defs": {
+    "Date": {
+      "description": "Date, YYYY-MM-DD (UTC).",
+      "type": "string",
+      "maxLength": 10,
+      "minLength": 10,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "HttpsUrl": {
+      "description": "https:// link with a DNS host name.",
+      "type": "string",
+      "maxLength": 2048,
+      "minLength": 12,
+      "pattern": "^https://[a-z0-9.-]+([/?#][\\x21-\\x5b\\x5d-\\x7e]*)?$"
+    },
+    "KeyId": {
+      "description": "Key id (PublisherId), base64url without padding.",
+      "type": "string",
+      "maxLength": 43,
+      "minLength": 43,
+      "pattern": "^[A-Za-z0-9_-]{43}$"
+    },
+    "KeyStatus": {
+      "description": "The state of a publisher key.",
+      "oneOf": [
+        {
+          "description": "May sign new releases.",
+          "type": "string",
+          "const": "active"
+        },
+        {
+          "description": "Signed past releases; signs no new ones.",
+          "type": "string",
+          "const": "retired"
+        },
+        {
+          "description": "Compromised or withdrawn. Once proven, listed in the catalog's `revoked_keys`.",
+          "type": "string",
+          "const": "revoked"
+        }
+      ]
+    },
+    "Login": {
+      "description": "GitHub login.",
+      "type": "string",
+      "maxLength": 39,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$"
+    },
+    "Maintainer": {
+      "description": "One maintainer. Ownership checks use `github_id`; registry CI checks through the GitHub\nAPI that `login` is that account's current login.",
+      "type": "object",
+      "properties": {
+        "github_id": {
+          "description": "Numeric GitHub account id.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "login": {
+          "description": "GitHub login when the row was last checked; for display only.",
+          "$ref": "#/$defs/Login"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "login",
+        "github_id"
+      ]
+    },
+    "Namespace": {
+      "description": "Reverse-DNS namespace prefix.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 3,
+      "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+    },
+    "NamespaceClaim": {
+      "description": "One claimed namespace.",
+      "type": "object",
+      "properties": {
+        "github_id": {
+          "description": "For `io.github.<login>` only, and then required: the numeric id of the account that\nclaimed it, which was the pull request's author and had that login at the time. It is\none of the maintainers.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "name": {
+          "description": "The namespace.",
+          "$ref": "#/$defs/Namespace"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    },
+    "PublisherKey": {
+      "description": "One signing key of a publisher. A key is **proven** once a release signed with it has\nbeen accepted for this publisher; until then it grants nothing but the right to sign the\npublisher's next release.",
+      "type": "object",
+      "properties": {
+        "added": {
+          "description": "When it was added.",
+          "$ref": "#/$defs/Date"
+        },
+        "id": {
+          "description": "The key id (`PublisherId`) that `zbot keygen` prints.",
+          "$ref": "#/$defs/KeyId"
+        },
+        "revoked": {
+          "description": "When it was revoked; required exactly when `status = \"revoked\"`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "description": "Its state.",
+          "$ref": "#/$defs/KeyStatus"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "added",
+        "status"
+      ]
+    }
+  }
+}

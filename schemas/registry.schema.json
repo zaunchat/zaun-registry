@@ -1,0 +1,195 @@
+{
+  "$id": "https://raw.githubusercontent.com/zaunchat/zaun-registry/main/schemas/registry.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RegistryConfig",
+  "description": "`registry.toml` at the root of a bot repo.",
+  "type": "object",
+  "properties": {
+    "catalog_url": {
+      "description": "Where `catalog.json` is published. `catalog.json.sig`, `history/` and `bots/` sit\nnext to it.",
+      "$ref": "#/$defs/HttpsUrl"
+    },
+    "homepage": {
+      "description": "A page about the registry.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/HttpsUrl"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "key": {
+      "description": "The public key that signs `catalog.json`. The registry id is its key id.",
+      "$ref": "#/$defs/RegistryKey"
+    },
+    "name": {
+      "description": "Display name.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 1
+    },
+    "policy": {
+      "description": "Rules the registry's CI applies.",
+      "$ref": "#/$defs/Policy",
+      "default": {
+        "artifact_hosts": [
+          "github.com"
+        ],
+        "catalog_lifetime_days": 30,
+        "max_package_bytes": 68157440,
+        "redirect_hosts": [
+          "objects.githubusercontent.com",
+          "release-assets.githubusercontent.com"
+        ]
+      }
+    },
+    "profile": {
+      "description": "What kind of registry it is.",
+      "$ref": "#/$defs/Profile"
+    },
+    "spec": {
+      "description": "Specification version; `1`. It also governs every other input file in the repository.",
+      "const": 1
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "spec",
+    "name",
+    "profile",
+    "key",
+    "catalog_url"
+  ],
+  "$defs": {
+    "HostName": {
+      "description": "DNS host name (lowercase, at least one dot, no IP address).",
+      "type": "string",
+      "maxLength": 253,
+      "minLength": 3,
+      "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$"
+    },
+    "HttpsUrl": {
+      "description": "https:// link with a DNS host name.",
+      "type": "string",
+      "maxLength": 2048,
+      "minLength": 12,
+      "pattern": "^https://[a-z0-9.-]+([/?#][\\x21-\\x5b\\x5d-\\x7e]*)?$"
+    },
+    "Policy": {
+      "description": "`[policy]` of `registry.toml`. Every field has a default.",
+      "type": "object",
+      "properties": {
+        "artifact_hosts": {
+          "description": "Hosts an artifact URL may name. On `github.com` the URL must be a release download\nof the bot's `source.repo`.",
+          "type": "array",
+          "default": [
+            "github.com"
+          ],
+          "items": {
+            "$ref": "#/$defs/HostName"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "catalog_lifetime_days": {
+          "description": "How long a signed catalog is valid, days (1–45).",
+          "type": "integer",
+          "default": 30,
+          "maximum": 45,
+          "minimum": 1
+        },
+        "max_memory_bytes": {
+          "description": "The largest `limits.memory_bytes` a manifest may ask for, bytes; none means no cap.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "max_package_bytes": {
+          "description": "The largest `.zbot` file accepted, bytes (at most 65 MiB).",
+          "type": "integer",
+          "default": 68157440,
+          "maximum": 68157440,
+          "minimum": 1
+        },
+        "official": {
+          "description": "Community profile: the official registry, whose app ids this registry refuses.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UpstreamRegistry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "redirect_hosts": {
+          "description": "Hosts a download may be redirected to. A redirect never goes to an artifact host.",
+          "type": "array",
+          "default": [
+            "objects.githubusercontent.com",
+            "release-assets.githubusercontent.com"
+          ],
+          "items": {
+            "$ref": "#/$defs/HostName"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "Profile": {
+      "description": "What kind of registry this says it is. Clients never derive a badge from it: only the\npinned key that signed a catalog makes it Official or Community.",
+      "oneOf": [
+        {
+          "description": "The Zaun project's own registry; the reserved namespaces are open to it.",
+          "type": "string",
+          "const": "official"
+        },
+        {
+          "description": "The Zaun project's reviewed community registry.",
+          "type": "string",
+          "const": "community"
+        },
+        {
+          "description": "Anyone else's registry, public or not.",
+          "type": "string",
+          "const": "private"
+        }
+      ]
+    },
+    "RegistryKey": {
+      "description": "Composite public key, base64url without padding.",
+      "type": "string",
+      "maxLength": 2647,
+      "minLength": 2647,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "UpstreamRegistry": {
+      "description": "Another registry, named by its catalog and pinned key.",
+      "type": "object",
+      "properties": {
+        "catalog_url": {
+          "description": "Its `catalog.json`.",
+          "$ref": "#/$defs/HttpsUrl"
+        },
+        "key": {
+          "description": "Its catalog signing key.",
+          "$ref": "#/$defs/RegistryKey"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "catalog_url",
+        "key"
+      ]
+    }
+  }
+}

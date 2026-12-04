@@ -1,0 +1,19 @@
+# advisories/ZBA-YYYY-NNNN.toml — written by the registry's maintainers only.
+# Schema: schemas/advisory.schema.json
+
+id = "ZBA-2026-0001"
+published = "2026-12-02"
+severity = "high"
+summary = "Versions before 1.2.1 write the bot's API token to the host log."
+details = """
+The token was logged at start-up.
+
+Update to 1.2.1 and rotate the token.
+"""
+references = ["https://github.com/example/zaun-weather/security/advisories"]
+
+# Versions v with introduced <= v < fixed are affected.
+[[affected]]
+app_id = "io.github.example.weather"
+introduced = "1.0.0"
+fixed = "1.2.1"

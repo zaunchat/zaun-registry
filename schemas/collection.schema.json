@@ -1,0 +1,48 @@
+{
+  "$id": "https://raw.githubusercontent.com/zaunchat/zaun-registry/main/schemas/collection.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Collection",
+  "description": "A collection file.",
+  "type": "object",
+  "properties": {
+    "bots": {
+      "description": "The bots, in order; each must be in the same registry.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/AppId"
+      },
+      "maxItems": 48,
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "description": {
+      "description": "What ties the bots together.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 280,
+      "minLength": 1
+    },
+    "title": {
+      "description": "Its title.",
+      "type": "string",
+      "maxLength": 60,
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "title",
+    "bots"
+  ],
+  "$defs": {
+    "AppId": {
+      "description": "Lowercase reverse-DNS bot id.",
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 3,
+      "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+    }
+  }
+}

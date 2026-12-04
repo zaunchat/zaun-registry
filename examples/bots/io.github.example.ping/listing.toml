@@ -1,0 +1,23 @@
+# bots/<app_id>/listing.toml — how the bot is presented. You may change it in any pull request.
+# Schema: schemas/listing.schema.json
+
+publisher = "example"
+summary = "Answers /ping with the round-trip time, and a button to ask again."
+categories = ["utility"]
+tags = ["ping", "latency"]
+license = "MIT OR Apache-2.0"
+previews = ["previews/ping.json"]
+
+[source]
+repo = "https://github.com/example/zaun-ping"
+
+[links]
+docs = "https://github.com/example/zaun-ping#readme"
+support = "https://github.com/example/zaun-ping/issues"
+
+[[commands]]
+name = "ping"
+description = "Replies with the round-trip time."
+
+[why]
+SEND_MESSAGES = "To answer /ping in the channel where you run it."

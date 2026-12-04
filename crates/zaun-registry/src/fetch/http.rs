@@ -1,6 +1,8 @@
 //! [`Fetch`] over the network with `ureq` (blocking, rustls). Each request connects only to
-//! the addresses that were checked, follows no redirect itself, sends no cookies or
-//! credentials and asks for no content encoding, so the byte cap counts what is stored.
+//! the addresses that were checked, follows no redirect itself and sends no cookies or
+//! credentials. It accepts gzip, which ureq decodes; the byte cap counts the decoded bytes,
+//! so it still bounds what is stored, and the request timeout bounds the work. No request is
+//! conditional (`If-None-Match`): nothing is cached between runs to revalidate.
 
 use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
 
@@ -124,7 +126,7 @@ impl HttpFetch {
             .max_redirects(0)
             .http_status_as_error(false)
             .user_agent(USER_AGENT)
-            .accept_encoding("identity")
+            .accept_encoding("gzip")
             .timeout_connect(Some(policy.connect_timeout))
             .timeout_global(Some(policy.timeout))
             .proxy(proxy)

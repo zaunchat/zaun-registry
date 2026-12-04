@@ -126,11 +126,12 @@ In the order they arrive:
      month. This is an estimate from the file sizes, not a measurement of real visits.
      Later visits use the browser's cache.
    - A registry: hosts that turn on the daily update check fetch `catalog.json` every day.
-     The fetcher the host uses (the registry library's, over ureq without its gzip feature)
-     asks for neither gzip nor an unchanged copy, so each check costs the whole
-     file. At 1,000 bots (3.2 MB) that is about 96 MB per host per month, so about 1,000
-     such hosts reach the soft limit. Asking for gzip would make it about three times as
-     many (the demo catalog shrinks to 34%). Answering "not modified" when nothing changed would make it more still.
+     The fetcher the host uses (the registry library's) asks for gzip, which Pages serves;
+     the demo catalog shrinks to 34%. At 1,000 bots (3.2 MB, about 1.1 MB compressed)
+     that is about 33 MB per host per month, so about 3,000 such hosts reach the soft
+     limit. It does not ask for an unchanged copy (`If-None-Match`): the library keeps no
+     cache between checks, so each check still costs the whole compressed file. Answering
+     "not modified" when nothing changed would allow more hosts still.
    - Package downloads come from releases, which have no bandwidth limit.
 7. **Releases.** One release per bot version and one asset per release: neither the 2 GiB nor
    the 1,000-asset limit comes near.

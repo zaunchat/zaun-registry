@@ -28,7 +28,9 @@ pulldown-cmark.workspace = true
 # Network fetching is native only and behind the `net` feature; the browser verifier builds
 # without it.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-ureq = { workspace = true, optional = true }
+# `gzip`: catalogs and histories are JSON that GitHub Pages serves compressed. The body cap
+# counts decoded bytes, so a small compressed body cannot grow past it.
+ureq = { workspace = true, optional = true, features = ["gzip"] }
 
 [features]
 default = ["net"]

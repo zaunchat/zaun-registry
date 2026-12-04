@@ -16,6 +16,8 @@ use zaun_registry::spec::{Catalog, HttpsUrl};
 use zaun_registry::validate::{Label, MAINTAINER_OVERRIDE, PrInput, validate_pr};
 
 const OVER: [(&str, u64); 1] = [(MAINTAINER_OVERRIDE, ADMIN)];
+/// The override applied by a second maintainer, for changes the first one opens.
+const BY_REVIEWER: [(&str, u64); 1] = [(MAINTAINER_OVERRIDE, support::registry::REVIEWER)];
 
 #[test]
 fn an_override_never_grants_a_fresh_github_namespace() {
@@ -59,7 +61,7 @@ fn unreadable_base_files_block_everyone_but_a_maintainer_repair() {
         let repair = validate(
             &broken,
             &good,
-            &event(ADMIN, &OVER),
+            &event(ADMIN, &BY_REVIEWER),
             &github(),
             &MockFetch::new(),
             None,
@@ -78,7 +80,7 @@ fn a_repair_of_an_unreadable_base_file_still_checks_every_release() {
     let repair = validate(
         &broken,
         &good,
-        &event(ADMIN, &OVER),
+        &event(ADMIN, &BY_REVIEWER),
         &github(),
         &honest,
         None,
@@ -112,7 +114,7 @@ fn a_repair_of_an_unreadable_base_file_still_checks_every_release() {
     let report = validate(
         &broken,
         &head,
-        &event(ADMIN, &OVER),
+        &event(ADMIN, &BY_REVIEWER),
         &github(),
         &fetch,
         None,
@@ -151,6 +153,46 @@ fn moving_the_source_repository_needs_an_override() {
     assert_eq!(error_codes(&plain), ["E-SOURCE-REPO"]);
     let over = validate(&base, &head, &event(AUTHOR, &OVER), &gh, &fetch, None);
     assert!(over.passed(), "{:?}", over.diagnostics);
+    // A label applied before the last push does not carry over to the new commits; one
+    // applied after it counts. An unknown time counts as before.
+    let at = |applied: Option<u64>| {
+        let mut ev = event(AUTHOR, &OVER);
+        ev.head_since = Some(NOW);
+        ev.labels[0].applied_at = applied;
+        validate(&base, &head, &ev, &gh, &fetch, None)
+    };
+    for stale in [Some(NOW - 1), Some(NOW), None] {
+        let report = at(stale);
+        assert_eq!(error_codes(&report), ["E-LABEL-ACTOR", "E-SOURCE-REPO"]);
+        assert!(
+            report.diagnostics[0]
+                .message
+                .contains("before the last push")
+        );
+    }
+    assert!(at(Some(NOW + 1)).passed());
+    // Regression (label binding on `labeled` events): when the push time is unknown, the
+    // label still counts only while its actor's approval is of the current commit.
+    let unapproved = github_without_approval().repo("example", "zaun-ping2", 99);
+    let report = validate(
+        &base,
+        &head,
+        &event(AUTHOR, &OVER),
+        &unapproved,
+        &fetch,
+        None,
+    );
+    assert_eq!(error_codes(&report), ["E-LABEL-ACTOR", "E-SOURCE-REPO"]);
+    assert!(report.diagnostics[0].message.contains("has not approved"));
+}
+
+/// The tests' GitHub, except that the registry maintainer approved nothing.
+fn github_without_approval() -> zaun_registry::validate::MockGitHub {
+    zaun_registry::validate::MockGitHub::new()
+        .maintainer(ADMIN)
+        .account(AUTHOR, "example")
+        .account(ADMIN, "registry-admin")
+        .repo("example", "zaun-ping", REPO_ID)
 }
 
 #[test]
@@ -164,6 +206,7 @@ fn the_event_file_list_and_label_actors_are_checked() {
     ev.labels.push(Label {
         name: MAINTAINER_OVERRIDE.into(),
         actor: None,
+        applied_at: None,
     });
     let report = validate(&base, &base, &ev, &github(), &MockFetch::new(), None);
     assert_eq!(error_codes(&report), ["E-LABEL-ACTOR"]);

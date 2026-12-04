@@ -71,7 +71,6 @@ fn namespaces(state: &RepoState, registry: &RegistryConfig, out: &mut Vec<Diagno
 }
 
 fn keys(state: &RepoState, registry: &RegistryConfig, out: &mut Vec<Diagnostic>) {
-    let proven = state.proven_by_handle();
     let registry_ids: BTreeSet<KeyId> = std::iter::once(registry.id())
         .chain(registry.policy.official.iter().map(|o| o.key.id()))
         .collect();
@@ -85,31 +84,26 @@ fn keys(state: &RepoState, registry: &RegistryConfig, out: &mut Vec<Diagnostic>)
             }
         }
     }
-    let is_proven = |h: &str, k: &KeyId| proven.get(h).is_some_and(|s| s.contains(k));
-    let remove =
-        "A registry maintainer removes the key row from the file that does not own the key.";
+    // A signed key listed by several files is reported on each of them alike: after a
+    // transfer, the publisher that lists the bot now is not necessarily the key's owner,
+    // so the files do not say who owns it. Maintainers settle it.
+    let remove = "A registry maintainer finds out which publisher owns the key and removes the key row from every other file.";
     for (key, handles) in listed.iter().filter(|(_, hs)| hs.len() > 1) {
-        let owner = handles.iter().find(|h| is_proven(h, key));
         let signed = state.signed_by(key);
         for h in handles {
-            let d = match owner {
-                Some(o) if o != h => Diagnostic::error(
-                    ErrorCode::KeyDuplicate,
-                    format!("key {key} is a proven key of publisher {o}"),
-                )
-                .with_hint(remove),
-                Some(_) => continue,
-                None if signed => Diagnostic::error(
+            let d = if signed {
+                Diagnostic::error(
                     ErrorCode::KeyDuplicate,
                     format!("key {key} signed a release and is listed by several publishers, so its owner is unknown"),
                 )
-                .with_hint(remove),
-                None => Diagnostic::warning(
+                .with_hint(remove)
+            } else {
+                Diagnostic::warning(
                     ErrorCode::KeyDuplicate,
                     format!(
                         "key {key} is listed by several publishers; it reserves nothing until it signs a release"
                     ),
-                ),
+                )
             };
             out.push(d.in_file(file(h)));
         }

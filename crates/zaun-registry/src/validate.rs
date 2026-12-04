@@ -33,7 +33,7 @@ pub use pr::{
     Account, KEY_TRANSITION, Label, MAINTAINER_OVERRIDE, PrEvent, PrInput, PrReport, validate_pr,
 };
 pub use proof::{check_proof, parse_proof};
-pub use review::{ProvenanceStatus, ReleaseReview, ReviewSummary, escape_inline};
+pub use review::{OwnershipChange, ProvenanceStatus, ReleaseReview, ReviewSummary, escape_inline};
 pub use rows::{check_artifact_url, github_repo, is_reserved};
 
 use crate::error::{Diagnostic, Severity};

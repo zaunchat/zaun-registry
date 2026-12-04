@@ -32,6 +32,14 @@ pub(super) fn parse(files: BTreeMap<String, Vec<u8>>) -> Loaded {
 
 /// Path, size and LFS rules that hold before a file is parsed.
 fn admit(path: &str, bytes: &[u8]) -> Result<(), Diagnostic> {
+    if crate::keys::looks_like_secret(bytes) {
+        return Err(Diagnostic::error(
+            ErrorCode::KeyFile,
+            "this file holds a Zaun secret key, so anyone who can see the change can copy it",
+        )
+        .in_file(path)
+        .with_hint("Treat the key as leaked: remove the file, revoke the key (see SECURITY.md), and make a new one with `zbot keygen`."));
+    }
     check_path(path)?;
     let (cap, code) = size_cap(path);
     if bytes.len() > cap {

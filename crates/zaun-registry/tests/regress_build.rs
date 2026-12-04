@@ -6,7 +6,7 @@
 mod adversarial_common;
 mod support;
 
-use adversarial_common::{build_at, build_clean, errors, published, verify, whole};
+use adversarial_common::{build_at, build_clean, errors, left_out, published, verify, whole};
 use support::registry::{
     BOT, Files, NOW, asset_url, key_id, package, publisher_toml, row, serving,
 };
@@ -47,7 +47,8 @@ fn a_row_signed_by_a_key_the_publisher_never_listed_is_left_out() {
         (asset_url("1.2.0"), v3),
     ]);
     let out = build_at(&files, &fetch, None, NOW).unwrap();
-    assert_eq!(errors(&out.diagnostics), ["E-KEY-UNKNOWN"]);
+    assert_eq!(errors(&out.diagnostics), Vec::<&str>::new());
+    assert_eq!(left_out(&out.diagnostics), ["E-KEY-UNKNOWN"]);
     let latest = out.catalog.bots[0].latest.stable.as_ref().unwrap();
     assert_eq!(
         (latest.version.as_str(), latest.key),
@@ -86,9 +87,11 @@ fn a_published_release_that_fails_to_build_stops_publishing() {
         serving(&[(asset_url("1.0.0"), v1)]).reply(&asset_url("1.1.0"), MockReply::Status(503));
     let found = errors(&build_at(&files, &flaky, Some(&prev), NOW + 60).unwrap_err());
     assert_eq!(found, ["E-FETCH", "E-APPEND-ONLY"]);
-    // Without a previous catalog, the same failure only leaves the release out.
+    // Without a previous catalog, the same failure only leaves the release out, with a
+    // warning, so the rest of the catalog is still signed.
     let first = build_at(&files, &flaky, None, NOW).unwrap();
-    assert_eq!(errors(&first.diagnostics), ["E-FETCH"]);
+    assert_eq!(errors(&first.diagnostics), Vec::<&str>::new());
+    assert_eq!(left_out(&first.diagnostics), ["E-FETCH"]);
 }
 
 #[test]

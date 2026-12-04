@@ -28,6 +28,16 @@ pub fn errors(diagnostics: &[Diagnostic]) -> Vec<&'static str> {
         .collect()
 }
 
+/// The codes of releases a build or stage left out because they were never published
+/// (warnings that start "left out"), in order.
+pub fn left_out(diagnostics: &[Diagnostic]) -> Vec<&'static str> {
+    diagnostics
+        .iter()
+        .filter(|d| d.severity == Severity::Warning && d.message.starts_with("left out"))
+        .map(|d| d.code.as_str())
+        .collect()
+}
+
 /// Requires that the errors are exactly `expect`, and that each one is actionable: a
 /// message saying what is wrong and a hint saying what to do, which differ.
 #[track_caller]

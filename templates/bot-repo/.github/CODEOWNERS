@@ -1,0 +1,5 @@
+# Who must approve a change. The last matching line wins.
+# Registry maintainers review submissions; the core team owns workflows and policy.
+*                 @{{zreg:owner}}/registry-maintainers
+/.github/         @{{zreg:owner}}/core
+/registry.toml    @{{zreg:owner}}/core

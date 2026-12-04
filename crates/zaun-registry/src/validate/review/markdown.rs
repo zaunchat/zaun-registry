@@ -47,6 +47,23 @@ pub(super) fn code(text: &str) -> String {
     escape_inline(text, FIELD_MAX)
 }
 
+/// A world name (`zaun:bot/bot@0.2.0`) as a code span that copies correctly: only a world
+/// the host supports reaches a release review, so its `@` is kept when it is exactly
+/// `<package>/<world>@<version>` in plain ASCII; anything else is escaped as usual.
+pub(super) fn world(text: &str) -> String {
+    let plain = text.len() <= 100
+        && text.matches('@').count() == 1
+        && !text.starts_with('@')
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b":/@.-_".contains(&b));
+    if plain {
+        format!("`{text}`")
+    } else {
+        code(text)
+    }
+}
+
 pub(super) fn list(items: &[String]) -> String {
     items.iter().map(|i| code(i)).collect::<Vec<_>>().join(", ")
 }
@@ -56,9 +73,9 @@ impl ReviewSummary {
     /// out), source link, provenance, size and world, then every finding.
     #[must_use]
     pub fn to_markdown(&self, diagnostics: &[Diagnostic]) -> String {
-        let mut out = String::from("## Registry review\n\n");
+        let mut out = String::from("## Registry review\n");
         if let Some(app_id) = &self.app_id {
-            let _ = write!(out, "Bot {}", code(app_id.as_str()));
+            let _ = write!(out, "\nBot {}", code(app_id.as_str()));
             if let Some(p) = &self.publisher {
                 let _ = write!(out, " by publisher {}", code(p));
             }
@@ -67,10 +84,23 @@ impl ReviewSummary {
         if self.new_publisher {
             out.push_str("\nThis change adds a publisher.\n");
         }
+        if !self.publisher_files.is_empty() {
+            let _ = writeln!(
+                out,
+                "\nPublisher files changed: {}",
+                list(&self.publisher_files)
+            );
+        }
         if !self.ownership.is_empty() {
             out.push_str("\n### Ownership changes\n\n");
             for (handle, what, value) in &self.ownership {
-                let _ = writeln!(out, "- {} {what} {}", code(handle), code(value));
+                let value = match (what, value.split_once(" to ")) {
+                    (super::OwnershipChange::ChangesKeyStatus, Some((id, to))) => {
+                        format!("{} to {}", code(id), code(to))
+                    }
+                    _ => code(value),
+                };
+                let _ = writeln!(out, "- {} {} {value}", code(handle), what.as_str());
             }
         }
         out.push_str("\nNothing in this change was run. Values in code spans come from the change or its packages.\n");

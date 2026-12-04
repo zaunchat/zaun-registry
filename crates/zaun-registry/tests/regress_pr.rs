@@ -174,10 +174,17 @@ fn a_copied_key_id_is_settled_before_the_release_that_proves_it_merges() {
     let fetch = serving(&[(upload_url("1.0.0"), v1)]);
     // The release would make main fail whole-repository validation, so it is refused here.
     let r = validate(&base, &head, &event(AUTHOR, &[]), &github(), &fetch, None);
-    assert_eq!(error_codes(&r), ["E-KEY-DUPLICATE"]);
-    assert_eq!(
-        r.diagnostics[0].file.as_deref(),
-        Some("publishers/mallory.toml")
+    assert_eq!(error_codes(&r), ["E-KEY-DUPLICATE", "E-KEY-DUPLICATE"]);
+    assert!(
+        r.diagnostics
+            .iter()
+            .any(|d| d.file.as_deref() == Some("publishers/mallory.toml"))
+    );
+    // Regression: the message names no owner, since the files cannot tell who it is.
+    assert!(
+        r.diagnostics
+            .iter()
+            .all(|d| d.message.contains("owner is unknown"))
     );
     // A registry maintainer removes the copied row, which was never proven for mallory.
     let fixed_file = mallory.replace(
@@ -185,7 +192,7 @@ fn a_copied_key_id_is_settled_before_the_release_that_proves_it_merges() {
         &key_id("publisher-b").to_string(),
     );
     let removed = base.clone().with("publishers/mallory.toml", &fixed_file);
-    let over = [(MAINTAINER_OVERRIDE, ADMIN)];
+    let over = [(MAINTAINER_OVERRIDE, support::registry::REVIEWER)];
     let r = validate(
         &base,
         &removed,

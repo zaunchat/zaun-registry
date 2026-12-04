@@ -99,7 +99,7 @@ fn namespace(
             out.push(
                 Diagnostic::error(ErrorCode::Parse, msg)
                     .in_file(&file)
-                    .with_hint("Set `publisher` to the handle of an existing publisher file."),
+                    .with_hint(format!("Set `publisher` to the handle of an existing publisher file, or add publishers/{handle}.toml (in its own pull request, merged first).")),
             );
         }
     }

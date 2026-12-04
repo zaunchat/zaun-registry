@@ -122,7 +122,7 @@ fn parse_failure(file: &str, message: String) -> Diagnostic {
     } else {
         ErrorCode::Parse
     };
-    Diagnostic::error(code, message).in_file(file)
+    Diagnostic::error(code, super::plain_message(&message)).in_file(file)
 }
 
 /// Parses TOML text with no size cap or checks; prefer [`read`].

@@ -18,16 +18,16 @@ One owner per directory. Shared contracts change only through the Lead Architect
 | `crates/zaun-registry/src/error.rs`, `src/error/` | error codes, messages, hints | Lead Architect | AGPL-3.0-only |
 | `crates/zaun-registry/` (everything else) | validation, PR diff and ownership checks, catalog build | Registry data model and validation | AGPL-3.0-only |
 | `crates/zaun-registry/` catalog sign and verify | signing and verification | Signing and verification | AGPL-3.0-only |
-| `crates/zreg/` (planned) | operator CLI: init, validate, build, sign, verify, aggregate, review | Developer CLI | AGPL-3.0-only |
-| `crates/zaun-registry-wasm/` (planned) | browser verifier | Signing and verification | AGPL-3.0-only |
+| `crates/zreg/` | operator CLI: keygen, init, validate, review, stage, build, sign, verify (aggregate is planned) | Developer CLI | AGPL-3.0-only |
+| `crates/zaun-registry-wasm/` | browser verifier | Signing and verification | AGPL-3.0-only |
 | `schemas/` | generated; never edit by hand | (generated) | MIT |
 | `fixtures/` | valid and adversarial inputs | Supply-chain rules | AGPL-3.0-only |
 | `examples/` | example publisher and bot listing | Lead Architect | AGPL-3.0-only |
-| `templates/bot-repo/` (planned) | caller workflows, PR template, CONTRIBUTING, SECURITY | Publishing infrastructure | MIT |
-| `.github/workflows/` (planned) | reusable and own workflows | Publishing infrastructure | AGPL-3.0-only |
-| `site/` (planned) | Astro marketplace | Frontend roles | AGPL-3.0-only |
+| `templates/bot-repo/` | caller workflows, PR template, CONTRIBUTING, SECURITY | Publishing infrastructure | MIT |
+| `.github/workflows/` | reusable and own workflows | Publishing infrastructure | AGPL-3.0-only |
+| `site/` | Astro marketplace | Frontend roles | AGPL-3.0-only |
 | `site/src/styles/tokens.css`, brand page | visual identity | Design Director | AGPL-3.0-only |
-| `scripts/` (planned) | `e2e.sh`, `simulate-pr.sh` | Testing | AGPL-3.0-only |
+| `scripts/` | `demo-registry.sh`, `simulate-pr.sh`, `publish-local.sh` (`e2e.sh` planned) | Testing | AGPL-3.0-only |
 
 ## Build and test (the gate)
 
@@ -36,7 +36,11 @@ export PATH="$HOME/.cargo/bin:$PATH"            # toolchain 1.99.1 from rust-too
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-cargo deny check                                # when cargo-deny is installed
+cargo build -p zaun-registry-wasm --target wasm32-unknown-unknown --release
+nix shell nixpkgs#cargo-deny -c cargo deny --offline check
+nix shell nixpkgs#actionlint nixpkgs#zizmor -c sh -c 'actionlint && zizmor --offline .github templates/bot-repo/.github'
+scripts/demo-registry.sh && scripts/simulate-pr.sh && scripts/publish-local.sh
+(cd site && npm run build && npm test)
 ```
 
 `schemas/` must match the Rust types. After changing a type in `src/spec/`, regenerate:
@@ -68,6 +72,25 @@ zaun-community is pushed. Then: re-resolve the lock against GitHub, and delete t
 `~/.cargo/git` checkout of that URL that the redirect created. cargo-deny is not installed
 globally; run it with `nix shell nixpkgs#cargo-deny -c cargo deny --offline check`. The other
 GitHub-only checks are listed in `spec/threat-model.md` under "Unverified until pushed".
+
+## Needs the user's authorisation
+
+Agents never do these. They wait for the user:
+
+- generating the official and community registry keys (`zreg keygen`, outside every
+  repository), and putting their public keys into `official-bots/registry.toml` and
+  `community-bots/registry.toml` (both hold placeholders now);
+- creating the GitHub repositories (`official-bots`, `community-bots`), their rulesets
+  (branch and tag), the `publish` environment and its `ZREG_SIGNING_KEY` secret, the
+  `github-pages` environment restriction, Pages, immutable releases and the labels;
+- pushing any branch (zaun-registry, zaun-community `registry`, zaun-bot `registry`, the two
+  bot registries), and re-resolving `Cargo.lock` against GitHub afterwards;
+- removing the `[patch]` table from `Cargo.toml` (after zaun-community's `registry` branch is
+  pushed and the lock re-resolved): the release workflow refuses to build a release with it;
+- the first zreg release (`zreg-v0.1.0` tag) and its SHA-256, then pinning that commit,
+  version and SHA-256 in both bot registries' `validate.yml` and `publish.yml` and in
+  `templates/bot-repo/`;
+- the first publish of each registry (`first-build`).
 
 ## Rules
 

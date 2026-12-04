@@ -50,6 +50,7 @@ fn identity_is_the_numeric_author_id_never_the_login() {
         },
         labels: Vec::new(),
         changed_files: Vec::new(),
+        head_since: None,
     };
     let input = PrInput {
         base: &b.state,
@@ -259,9 +260,10 @@ fn namespaces_and_proven_keys_belong_to_one_publisher_whatever_the_handle_order(
             &run(handle, "org.example", "publisher-b"),
             &["E-NAMESPACE-TAKEN"],
         );
+        // Both files are named: the files alone cannot say who owns a signed key.
         refused(
             &run(handle, "org.mallory", "publisher-a"),
-            &["E-KEY-DUPLICATE"],
+            &["E-KEY-DUPLICATE", "E-KEY-DUPLICATE"],
         );
         // A GitHub namespace of a login that is not the author's.
         refused(

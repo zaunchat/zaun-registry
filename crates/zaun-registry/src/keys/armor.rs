@@ -92,7 +92,7 @@ pub(super) fn decode(text: &str) -> Result<Armor, Diagnostic> {
     let lines = lines.get(first..=last).unwrap_or_default();
     let [begin, kind, id, body, sum, end] = lines else {
         return Err(key_error(format!(
-            "a secret key file has 6 lines between its blank lines, not {}",
+            "this text has {} lines between its blank lines; a secret key file has 6",
             lines.len()
         )));
     };

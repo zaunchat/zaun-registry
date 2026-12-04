@@ -9,8 +9,8 @@ mod adversarial_common;
 mod support;
 
 use adversarial_common::{
-    accepted, build_at, build_clean, errors, pinned, pr_by, published, refused, resigned, sign,
-    verify, whole,
+    accepted, build_at, build_clean, errors, left_out, pinned, pr_by, published, refused, resigned,
+    sign, verify, whole,
 };
 use support::registry::{
     AUTHOR, BOT, Files, NOW, asset_url, key_id, package, publisher_toml, row, serving, upload_url,
@@ -274,7 +274,8 @@ fn a_rehosted_file_that_differs_from_the_merged_row_never_reaches_the_catalog() 
         let assets = serving(&[(asset_url("1.0.0"), v1.clone())])
             .reply(&asset_url("1.1.0"), MockReply::Body(bytes));
         let out = build_at(&head, &assets, None, NOW).unwrap();
-        let found = errors(&out.diagnostics);
+        let found = left_out(&out.diagnostics);
+        assert_eq!(errors(&out.diagnostics), Vec::<&str>::new());
         assert!(
             !found.is_empty() && found.iter().all(|c| *c == expect),
             "{found:?}"

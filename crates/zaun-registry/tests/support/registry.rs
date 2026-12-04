@@ -20,6 +20,8 @@ use super::zbot::{APP_ID, Parts, key, manifest};
 pub const AUTHOR: u64 = 1_000_001;
 /// A registry maintainer.
 pub const ADMIN: u64 = 9;
+/// A second registry maintainer, who reviews changes the first one opens.
+pub const REVIEWER: u64 = 8;
 /// Someone with no role.
 pub const STRANGER: u64 = 2_000_002;
 /// The source repository's numeric id.
@@ -172,10 +174,14 @@ impl Files {
 }
 
 /// GitHub as the tests know it: `example` (the author), `mallory`, a registry maintainer
-/// and the source repository.
+/// who approved the change's current commit, and the source repository.
 pub fn github() -> MockGitHub {
     MockGitHub::new()
         .maintainer(ADMIN)
+        .approval(ADMIN)
+        .maintainer(REVIEWER)
+        .approval(REVIEWER)
+        .account(REVIEWER, "registry-reviewer")
         .account(AUTHOR, "example")
         .account(STRANGER, "mallory")
         .account(ADMIN, "registry-admin")
@@ -194,9 +200,11 @@ pub fn event(author: u64, labels: &[(&str, u64)]) -> PrEvent {
             .map(|(n, a)| Label {
                 name: (*n).to_owned(),
                 actor: Some(*a),
+                applied_at: None,
             })
             .collect(),
         changed_files: Vec::new(),
+        head_since: None,
     }
 }
 

@@ -5,8 +5,12 @@
 //! inputs give the same bytes ([`canonical_json`]). Time is passed in, never read. The
 //! caller validates the branch first ([`crate::validate::check_repo`]), then signs
 //! [`BuildOutput::catalog_json`] with [`crate::signing::sign_catalog`].
+//!
+//! Before that, [`stage`] fetches and verifies the publisher's file of every release the
+//! last catalog does not hold, so the publish workflow can re-host it.
 
 mod bots;
+mod dropped;
 mod io;
 mod kept;
 mod latest;
@@ -15,6 +19,7 @@ mod previous;
 mod publishers;
 mod releases;
 mod source;
+mod stage;
 mod trust;
 
 use std::collections::BTreeSet;
@@ -23,6 +28,7 @@ pub use io::{BuildInput, BuildOutput};
 pub use output::canonical_json;
 pub use previous::{Published, next_serial};
 pub use source::{DirSource, FetchSource, PackageSource, asset_url};
+pub use stage::{Staged, stage};
 pub use trust::trust_signals;
 
 use crate::error::{Diagnostic, ErrorCode, Severity};

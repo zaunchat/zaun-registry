@@ -1,0 +1,21 @@
+# An example registry.toml for a community registry. `zreg init` writes the real one; this
+# file is a reference and is not installed. See schemas/registry.schema.json.
+spec = 1
+name = "Zaun Community Bots"
+profile = "community"
+# The `key` of the .pub file `zreg keygen` writes. Its key id is the registry id.
+key = "<base64url of the registry's public key>"
+catalog_url = "https://zaunchat.github.io/community-bots/catalog.json"
+homepage = "https://github.com/zaunchat/community-bots"
+
+# Every policy field has a default.
+[policy]
+max_package_bytes = 68157440
+artifact_hosts = ["github.com"]
+redirect_hosts = ["objects.githubusercontent.com", "release-assets.githubusercontent.com"]
+catalog_lifetime_days = 30
+
+# A community registry refuses every app id the official catalog lists.
+[policy.official]
+catalog_url = "https://zaunchat.github.io/official-bots/catalog.json"
+key = "<base64url of the official registry's public key>"

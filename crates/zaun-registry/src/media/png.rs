@@ -1,5 +1,8 @@
 //! PNG structure, without inflating: the signature, `IHDR` first, every chunk's length and
-//! CRC, at least one run of `IDAT`, and an `IEND` that ends the file.
+//! CRC, at least one run of `IDAT`, and an `IEND` that ends the file. Compressed text
+//! (`zTXt`, and `iTXt` with its compression flag set) is refused, since it would hide markup
+//! from the scan; an `iCCP` colour profile is compressed too and is allowed but not scanned
+//! (the site re-encodes pictures).
 
 use super::Header;
 use super::sniff::markup;
@@ -12,6 +15,14 @@ const CHUNK_MAX: u32 = (1 << 31) - 1;
 
 /// Chunks that carry metadata the site strips.
 const METADATA: [&[u8; 4]; 4] = [b"eXIf", b"tEXt", b"zTXt", b"iTXt"];
+
+/// Whether an `iTXt` chunk's compression flag (the byte after its keyword) is set.
+fn itxt_compressed(data: &[u8]) -> bool {
+    data.iter()
+        .position(|b| *b == 0)
+        .and_then(|nul| data.get(nul + 1))
+        .is_none_or(|flag| *flag != 0)
+}
 
 /// CRC-32 (ISO 3309, as PNG uses it) of `parts` in order.
 fn crc32(parts: &[&[u8]]) -> u32 {
@@ -105,9 +116,13 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Header, String> {
             b"acTL" | b"fcTL" | b"fdAT" => animated = true,
             b"IEND" if data.is_empty() => break,
             b"IEND" => return Err("IEND is not empty".to_owned()),
-            // Every uncompressed chunk that holds no pixels is searched for markup; zTXt and
-            // iCCP are compressed and are not inflated here (the site re-encodes pictures).
-            k if !matches!(k, b"zTXt" | b"iCCP") && markup(data).is_some() => {
+            b"zTXt" => return Err("compressed text (zTXt) is not accepted".to_owned()),
+            b"iTXt" if itxt_compressed(data) => {
+                return Err("compressed text (iTXt) is not accepted".to_owned());
+            }
+            // Every uncompressed chunk that holds no pixels is searched for markup; iCCP is
+            // compressed and is not inflated here.
+            k if k != b"iCCP" && markup(data).is_some() => {
                 return Err(format!(
                     "chunk {} holds HTML or SVG markup",
                     String::from_utf8_lossy(k)

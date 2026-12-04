@@ -6,7 +6,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::RepoState;
+use super::{PathKind, RepoState, classify};
 use crate::spec::{KeyId, NamespaceClaim};
 
 /// Whether namespace `a` sits under `b` or `b` under `a` (or they are equal).
@@ -29,13 +29,26 @@ impl RepoState {
             .collect()
     }
 
+    /// The publisher files that exist but could not be read or parsed. While any is left,
+    /// nobody can tell which keys and namespaces that publisher holds.
+    #[must_use]
+    pub fn broken_publishers(&self) -> Vec<&str> {
+        self.broken
+            .iter()
+            .filter(|p| matches!(classify(p), PathKind::Publisher(_)))
+            .map(String::as_str)
+            .collect()
+    }
+
     /// The proven keys of every publisher, by handle. A key is proven for publisher `P`
     /// when `P`'s file lists it and it signed a release row, and either a bot `P` lists now
     /// has such a row, or no other publisher file lists the key. So a key stays with its
     /// publisher after its bots are transferred, and never goes to a second file that
-    /// copied its id.
+    /// copied its id. While a publisher file is broken, the second rule is off: the
+    /// broken file may list the key too (fail closed).
     #[must_use]
     pub fn proven_by_handle(&self) -> BTreeMap<String, BTreeSet<KeyId>> {
+        let sole_lister_counts = self.broken_publishers().is_empty();
         let mut signed: BTreeSet<KeyId> = BTreeSet::new();
         let mut current: BTreeMap<&str, BTreeSet<KeyId>> = BTreeMap::new();
         for bot in self.bots.values() {
@@ -64,7 +77,7 @@ impl RepoState {
                 .map(|k| k.id)
                 .filter(|k| {
                     mine.is_some_and(|m| m.contains(k))
-                        || (signed.contains(k) && listers.get(k) == Some(&1))
+                        || (sole_lister_counts && signed.contains(k) && listers.get(k) == Some(&1))
                 })
                 .collect();
             out.insert(handle.clone(), proven);

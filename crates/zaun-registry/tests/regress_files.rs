@@ -29,9 +29,24 @@ fn a_stored_serial_is_never_lowered_by_another_writer() {
     let id: KeyId = public.id;
     let (mut a, mut b) = (FileSeenStore::new(&path), FileSeenStore::new(&path));
     a.put(&id, seen(10)).unwrap();
-    // A second verifier that read the state before `a` wrote it stores an older serial.
-    b.put(&id, seen(5)).unwrap();
+    // A second verifier that read the state before `a` wrote it stores an older serial:
+    // refused under the lock, and the stored serial stays.
+    assert_eq!(
+        b.put(&id, seen(5)).unwrap_err().code.as_str(),
+        "E-CATALOG-SERIAL"
+    );
     assert_eq!(a.get(&id).unwrap().unwrap().serial, 10);
+    // Regression: the same serial with another hash is evidence of two catalogs, kept.
+    let other = Seen {
+        serial: 10,
+        sha3: Sha3Hex::from_bytes(&[8; 32]),
+    };
+    assert_eq!(
+        b.put(&id, other).unwrap_err().code.as_str(),
+        "E-CATALOG-SERIAL"
+    );
+    assert_eq!(a.get(&id).unwrap().unwrap(), seen(10));
+    b.put(&id, seen(10)).unwrap();
     b.put(&id, seen(11)).unwrap();
     assert_eq!(a.get(&id).unwrap().unwrap().serial, 11);
     // No temporary file is left behind.
@@ -69,4 +84,11 @@ fn markup_in_any_chunk_without_pixels_is_refused() {
     }
     let plain = png::gray(64, 64, &[(b"prVt", b"just data")]);
     assert!(inspect_image("icon.png", &plain, MediaRole::Icon).is_ok());
+    // Regression: compressed text could hide markup from the scan, so it is refused.
+    let ztxt = png::gray(64, 64, &[(b"zTXt", b"Comment\0\0x\x9c")]);
+    assert!(inspect_image("icon.png", &ztxt, MediaRole::Icon).is_err());
+    let itxt = png::gray(64, 64, &[(b"iTXt", b"Comment\0\x01\0\0\0x\x9c")]);
+    assert!(inspect_image("icon.png", &itxt, MediaRole::Icon).is_err());
+    let plain_itxt = png::gray(64, 64, &[(b"iTXt", b"Comment\0\0\0\0\0hello")]);
+    assert!(inspect_image("icon.png", &plain_itxt, MediaRole::Icon).is_ok());
 }

@@ -27,9 +27,11 @@ pub(super) fn check(ctx: &mut Ctx<'_>, handle: &str) {
     };
     let base = ctx.input.base.publishers.get(handle);
     // A file that does not parse on base: only a registry maintainer may repair it, and
-    // the repair is checked like a new file in every other way (fail closed).
+    // the repair is checked like a new file in every other way (fail closed). The override
+    // label is not enough: base cannot say who owns the file, and the repair may add
+    // maintainers without their approval.
     let unreadable = base.is_none() && ctx.input.base.has(&file);
-    if unreadable && !ctx.auth.maintainer && !ctx.auth.overridden {
+    if unreadable && !ctx.auth.maintainer {
         return ctx.push(ErrorCode::Parse, unreadable_base(&file), &file);
     }
     let author = ctx.author();
@@ -118,6 +120,11 @@ fn keys(ctx: &mut Ctx<'_>, handle: &str, base: &Publisher, head: &Publisher, fil
             }
             Some(_) => continue,
         };
-        ctx.push(ErrorCode::AppendOnly, msg, file);
+        ctx.push_hinted(
+            ErrorCode::AppendOnly,
+            msg,
+            file,
+            "Key rows stay in the file for good; only `status` may move forward (active, retired, revoked). Add a new [[keys]] row for a new key.",
+        );
     }
 }

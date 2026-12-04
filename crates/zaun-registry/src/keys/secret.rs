@@ -123,11 +123,22 @@ impl SecretKeyFile {
     /// `E-KEY-FILE` when the file is missing, readable by group or others, too large,
     /// malformed, damaged or of the other kind.
     pub fn read(path: &Path, kind: KeyKind) -> Result<Self, Diagnostic> {
-        let bytes = fsio::read(path, SECRET_FILE_BYTES_MAX, Access::Owner)?;
         let in_file = |d: Diagnostic| d.in_file(path.display().to_string());
+        // A `.pub` file is not secret, so its mode says nothing; name the mistake first.
+        if path.extension().is_some_and(|e| e == "pub") && PublicKeyFile::read(path).is_ok() {
+            return Err(in_file(super::public_not_secret()));
+        }
+        let bytes = fsio::read(path, SECRET_FILE_BYTES_MAX, Access::Owner)?;
         let text = std::str::from_utf8(&bytes)
             .map_err(|_| in_file(key_error("the secret key file is not UTF-8")))?;
         Self::from_armor(text)
+            .map_err(|d| {
+                if PublicKeyFile::from_text(text).is_ok() {
+                    super::public_not_secret()
+                } else {
+                    d
+                }
+            })
             .and_then(|f| f.expect_kind(kind))
             .map_err(in_file)
     }

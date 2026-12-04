@@ -1,0 +1,291 @@
+# Reusable: the required check for a pull request to a bot registry repository.
+#
+# A registry repository calls this from a `pull_request_target` workflow (see
+# templates/bot-repo/.github/workflows/validate.yml). `pull_request_target` runs the base
+# branch's workflow with a token for the base repository, so this workflow treats the pull
+# request as data only:
+#
+# - The base branch is checked out by SHA into `base/`. Maintainers, publishers and keys are
+#   read from it only.
+# - The pull request head is checked out by `pull_request.head.sha` into `head/`, without
+#   credentials, LFS or submodules. Nothing from it is run, sourced, installed or cached.
+# - zreg is a released binary pinned by SHA-256 and kept in $RUNNER_TEMP, outside both
+#   checkouts.
+# - The `validate` job posts the `zaun-registry/validate` commit status on the head SHA. That
+#   status is the required check.
+# - The `review` job checks out nothing. It renders the review comment with `zreg review` and
+#   sets the labels. It takes the pull request number from the event, never from the report.
+#
+# How zreg is obtained, and why: this workflow downloads the zreg release named by
+# `zreg-version` and refuses it unless its SHA-256 equals `zreg-sha256`. It never builds zreg
+# from source. A source build would compile hundreds of crates on every pull request, and the
+# job may not use a cache, because a cache shared with pull request runs can be poisoned.
+# There is no build step and no toolchain here, so a source build cannot happen by accident.
+# The release itself is built and attested by zaun-registry's release-zreg.yml.
+name: Validate submission
+
+on:
+  workflow_call:
+    inputs:
+      zreg-version:
+        description: The zreg release to run, such as 0.1.0 (the tag is zreg-v<version>).
+        type: string
+        required: true
+      zreg-sha256:
+        description: SHA-256 of zreg-v<version>-x86_64-unknown-linux-musl.tar.gz, from its .sha256 file.
+        type: string
+        required: true
+      known-catalogs:
+        description: >-
+          Optional. Space-separated https URLs of other signed catalogs (with catalog.json.sig
+          next to each) whose bot names a new name must not look like. Each must verify with
+          this registry's key or the official key. The official catalog is always included.
+        type: string
+        required: false
+        default: ""
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  validate:
+    name: Validate the change
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # zreg reads pull request reviews, changed files and label events through the API
+    # (read access); the commit status is the only write.
+    permissions:
+      contents: read # check out the base and the head
+      issues: read # label events (who applied a label, and when)
+      pull-requests: read # reviews and changed files
+      statuses: write # the zaun-registry/validate commit status
+    concurrency:
+      group: zaun-registry-validate-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    outputs:
+      report: ${{ steps.validate.outputs.report }}
+    steps:
+      - name: Refuse any event but pull_request_target
+        if: github.event_name != 'pull_request_target'
+        run: |
+          echo "::error::validate-submission.yml runs only on pull_request_target events."
+          exit 1
+
+      # First, so a run that fails early never leaves an older green status standing on a
+      # commit whose labels changed.
+      - name: Mark the head commit as pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+            -f state=pending -f context=zaun-registry/validate \
+            -f description="Checking this change" -f target_url="$RUN_URL" > /dev/null
+
+      - name: Install zreg (pinned by SHA-256)
+        env:
+          ZREG_VERSION: ${{ inputs.zreg-version }}
+          ZREG_SHA256: ${{ inputs.zreg-sha256 }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$ZREG_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error title=zreg-version::Set zreg-version to a zreg release version, such as 0.1.0."
+            exit 1
+          fi
+          if ! [[ "$ZREG_SHA256" =~ ^[0-9a-f]{64}$ ]] || [[ "$ZREG_SHA256" =~ ^0+$ ]]; then
+            echo "::error title=zreg-sha256::Set zreg-sha256 to the SHA-256 in the release's .sha256 file (64 lowercase hex digits)."
+            exit 1
+          fi
+          name="zreg-v${ZREG_VERSION}-x86_64-unknown-linux-musl"
+          url="https://github.com/zaunchat/zaun-registry/releases/download/zreg-v${ZREG_VERSION}/${name}.tar.gz"
+          dir="$RUNNER_TEMP/zreg"
+          mkdir -p "$dir/bin"
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 3 --max-filesize 104857600 -o "$dir/zreg.tar.gz" "$url"
+          echo "$ZREG_SHA256  $dir/zreg.tar.gz" | sha256sum --check --strict --quiet
+          tar -xzf "$dir/zreg.tar.gz" -C "$dir" --no-same-owner --no-same-permissions "$name/zreg"
+          install -m 0755 "$dir/$name/zreg" "$dir/bin/zreg"
+          echo "$dir/bin" >> "$GITHUB_PATH"
+          "$dir/bin/zreg" --version
+
+      - name: Check out the base branch (trusted registry data)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: base
+          persist-credentials: false
+          lfs: false
+          submodules: false
+
+      # Data only: no step uses head/ as a working directory, and nothing in it is run.
+      - name: Check out the pull request head (data only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          persist-credentials: false
+          lfs: false
+          submodules: false
+
+      - name: Validate (zreg validate --pr)
+        id: validate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          KNOWN: ${{ inputs.known-catalogs }}
+        run: |
+          set +e -uo pipefail
+          known=()
+          read -ra urls <<< "$KNOWN"
+          for url in "${urls[@]}"; do
+            known+=(--known "$url")
+          done
+          mkdir -p "$RUNNER_TEMP/report"
+          report="$RUNNER_TEMP/report/report.json"
+          # zreg strips control characters from what it prints; stop-commands also keeps
+          # any text from the change from being read as a workflow command.
+          token="$(openssl rand -hex 16)"
+          echo "::stop-commands::$token"
+          zreg validate --pr --base base --head head --event "$GITHUB_EVENT_PATH" \
+            --github api "${known[@]}" --report-out "$report"
+          code=$?
+          echo "::$token::"
+          case "$code" in
+            0) result=passed ;;
+            1) result=refused ;;
+            *) result=error ;;
+          esac
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          if [[ -f "$report" ]]; then
+            echo "report=true" >> "$GITHUB_OUTPUT"
+          fi
+          case "$result" in
+            passed) echo "### zaun-registry/validate: passed" >> "$GITHUB_STEP_SUMMARY" ;;
+            refused) echo "### zaun-registry/validate: refused. The findings are in the log above and in the review comment." >> "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "### zaun-registry/validate: could not run (exit $code). See the log above." >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
+          exit "$code"
+
+      - name: Upload the report
+        if: ${{ !cancelled() && steps.validate.outputs.report == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zaun-registry-report
+          path: ${{ runner.temp }}/report/report.json
+          retention-days: 14
+          if-no-files-found: error
+          overwrite: true # a re-run of the job replaces its own upload
+
+      - name: Report the result on the head commit
+        if: ${{ !cancelled() && github.event_name == 'pull_request_target' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RESULT: ${{ steps.validate.outputs.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          case "$RESULT" in
+            passed) state=success; text="Every registry check passed" ;;
+            refused) state=failure; text="Refused: see the findings in the run" ;;
+            *) state=error; text="The check could not run: see the run" ;;
+          esac
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+            -f state="$state" -f context=zaun-registry/validate \
+            -f description="$text" -f target_url="$RUN_URL" > /dev/null
+
+  review:
+    name: Review comment and labels
+    needs: validate
+    if: ${{ !cancelled() && needs.validate.outputs.report == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pull-requests: write # the review comment and the review labels
+    # Its own group: sharing the validate group would let an older run's review cancel a
+    # newer run's validation and leave the status pending.
+    concurrency:
+      group: zaun-registry-review-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - name: Install zreg (pinned by SHA-256)
+        env:
+          ZREG_VERSION: ${{ inputs.zreg-version }}
+          ZREG_SHA256: ${{ inputs.zreg-sha256 }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$ZREG_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error title=zreg-version::Set zreg-version to a zreg release version, such as 0.1.0."
+            exit 1
+          fi
+          if ! [[ "$ZREG_SHA256" =~ ^[0-9a-f]{64}$ ]] || [[ "$ZREG_SHA256" =~ ^0+$ ]]; then
+            echo "::error title=zreg-sha256::Set zreg-sha256 to the SHA-256 in the release's .sha256 file (64 lowercase hex digits)."
+            exit 1
+          fi
+          name="zreg-v${ZREG_VERSION}-x86_64-unknown-linux-musl"
+          url="https://github.com/zaunchat/zaun-registry/releases/download/zreg-v${ZREG_VERSION}/${name}.tar.gz"
+          dir="$RUNNER_TEMP/zreg"
+          mkdir -p "$dir/bin"
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 3 --max-filesize 104857600 -o "$dir/zreg.tar.gz" "$url"
+          echo "$ZREG_SHA256  $dir/zreg.tar.gz" | sha256sum --check --strict --quiet
+          tar -xzf "$dir/zreg.tar.gz" -C "$dir" --no-same-owner --no-same-permissions "$name/zreg"
+          install -m 0755 "$dir/$name/zreg" "$dir/bin/zreg"
+          echo "$dir/bin" >> "$GITHUB_PATH"
+
+      - name: Download the report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: zaun-registry-report
+          path: ${{ runner.temp }}/report
+
+      # zreg review escapes every value from the change and derives the labels again from
+      # the summary, so only `expands-permissions`, `new-publisher` and `new-bot` can come
+      # out.
+      - name: Render the review
+        run: |
+          set -euo pipefail
+          zreg --format json review --report "$RUNNER_TEMP/report/report.json" > "$RUNNER_TEMP/review.json"
+
+      - name: Post the comment and set the labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          review="$RUNNER_TEMP/review.json"
+          if ! jq -e --argjson pr "$PR" --arg sha "$HEAD_SHA" \
+              '.pull_request == $pr and .head_sha == $sha' "$review" > /dev/null; then
+            echo "::error::The report is not about this pull request and head commit; nothing was posted."
+            exit 1
+          fi
+          # A newer push has its own run; a comment about an older head would mislead.
+          now="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)"
+          if [[ "$now" != "$HEAD_SHA" ]]; then
+            echo "The pull request head moved to $now; this run's review was not posted."
+            exit 0
+          fi
+          body="$RUNNER_TEMP/comment.md"
+          jq -r '"<!-- zaun-registry:review -->\n" + .comment' "$review" > "$body"
+          ids="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- zaun-registry:review -->"))) | .id')"
+          existing="${ids%%$'\n'*}"
+          if [[ -n "$existing" ]]; then
+            jq -n --rawfile body "$body" '{body: $body}' \
+              | gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" --input - > /dev/null
+          else
+            jq -n --rawfile body "$body" '{body: $body}' \
+              | gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --input - > /dev/null
+          fi
+          # Only these names are ever added or removed.
+          current="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name')"
+          for label in expands-permissions new-publisher new-bot; do
+            if jq -e --arg l "$label" '.labels | index($l) != null' "$review" > /dev/null; then
+              gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=$label" > /dev/null
+            elif grep -qxF "$label" <<< "$current"; then
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/$label" > /dev/null
+            fi
+          done

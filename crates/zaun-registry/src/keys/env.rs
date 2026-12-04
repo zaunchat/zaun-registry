@@ -32,6 +32,16 @@ impl SecretKeyFile {
         if value.trim().is_empty() {
             return Ok(None);
         }
+        // A path where the contents belong is a common CI mistake. The value is never
+        // quoted, even when it is only a path.
+        if !value.contains(super::SECRET_ARMOR_BEGIN) && !value.trim().contains('\n') {
+            return Err(key_error(format!(
+                "{var} must hold the key file's contents, not its path or name"
+            ))
+            .with_hint(format!(
+                "Set {var} to the whole text of the secret key file, or pass --key PATH instead."
+            )));
+        }
         let with_var = |d: Diagnostic| Diagnostic {
             message: format!("{var}: {}", d.message),
             ..d
@@ -52,7 +62,7 @@ impl SecretKeyFile {
         }
         Self::from_env(kind)?.ok_or_else(|| {
             key_error(format!("no {kind} key was given")).with_hint(format!(
-                "Pass the key file, or set {} to its contents.",
+                "Pass --key PATH (the secret key file), or set {} to the file's contents.",
                 kind.env_var()
             ))
         })
@@ -81,6 +91,16 @@ mod tests {
         let wrong = SecretKeyFile::from_env_value(KeyKind::Registry, value(&armor)).unwrap_err();
         assert_eq!(wrong.code.as_str(), "E-KEY-FILE");
         assert!(wrong.message.starts_with("ZREG_SIGNING_KEY: "));
+        let path = SecretKeyFile::from_env_value(
+            KeyKind::Publisher,
+            value("/home/me/.config/zbot/publisher.key"),
+        )
+        .unwrap_err();
+        assert!(path.message.contains("not its path"), "{path:?}");
+        assert!(
+            !format!("{path:?}").contains("/home/me"),
+            "the value is never quoted"
+        );
         let body = armor.lines().nth(3).unwrap();
         let cut = armor.replace(body, &body[..40]);
         let err = SecretKeyFile::from_env_value(KeyKind::Publisher, value(&cut)).unwrap_err();

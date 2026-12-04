@@ -14,10 +14,14 @@ pub trait SeenStore {
     /// `E-CATALOG-SERIAL` when the state cannot be read.
     fn get(&self, registry: &KeyId) -> Result<Option<Seen>, Diagnostic>;
 
-    /// Stores `seen` for `registry`, replacing what was there.
+    /// Stores `seen` for `registry`, replacing a lower serial. It never lowers the stored
+    /// serial and never replaces the hash stored for the same serial: either means another
+    /// verifier accepted a newer catalog, or the registry signed two catalogs with one
+    /// serial, and is refused.
     ///
     /// # Errors
-    /// `E-CATALOG-SERIAL` when the state cannot be written.
+    /// `E-CATALOG-SERIAL` when the state cannot be written, or `seen` would lower the
+    /// serial or change the hash of the stored one.
     fn put(&mut self, registry: &KeyId, seen: Seen) -> Result<(), Diagnostic>;
 
     /// Forgets `registry`. Only an explicit operator action calls this (for example after a
@@ -26,6 +30,29 @@ pub trait SeenStore {
     /// # Errors
     /// `E-CATALOG-SERIAL` when the state cannot be written.
     fn reset(&mut self, registry: &KeyId) -> Result<(), Diagnostic>;
+}
+
+/// `Err` when `seen` would lower the stored serial, or give the stored serial another hash.
+pub(super) fn refuse_older(stored: Option<&Seen>, seen: &Seen) -> Result<(), Diagnostic> {
+    let Some(stored) = stored else { return Ok(()) };
+    let why = if stored.serial > seen.serial {
+        format!(
+            "a catalog with the higher serial {} was recorded meanwhile; serial {} is older",
+            stored.serial, seen.serial
+        )
+    } else if stored.serial == seen.serial && stored.sha3 != seen.sha3 {
+        format!(
+            "serial {} was already recorded for a different catalog: the registry signed two catalogs with one serial",
+            seen.serial
+        )
+    } else {
+        return Ok(());
+    };
+    Err(
+        Diagnostic::error(crate::error::ErrorCode::CatalogSerial, why).with_hint(
+            "Fetch the catalog again; report two catalogs with one serial to the registry's maintainers.",
+        ),
+    )
 }
 
 /// A [`SeenStore`] in memory, for tests and short-lived verifiers.
@@ -46,6 +73,7 @@ impl SeenStore for MemorySeenStore {
     }
 
     fn put(&mut self, registry: &KeyId, seen: Seen) -> Result<(), Diagnostic> {
+        refuse_older(self.0.get(registry), &seen)?;
         self.0.insert(*registry, seen);
         Ok(())
     }

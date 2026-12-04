@@ -11,7 +11,8 @@ use super::release::Channel;
 const REVERSE_DNS: &str = r"^[a-z0-9-]+(\.[a-z0-9-]+)+$";
 
 /// Namespaces that are public suffixes: many unrelated people own names under them, so no one
-/// publisher may hold one. Registry CI also checks the Public Suffix List.
+/// publisher may hold one. This short list is the only check: the full Public Suffix List is
+/// not consulted (a known limitation).
 pub const PUBLIC_SUFFIX_NAMESPACES: [&str; 12] = [
     "io.github",
     "com.github",

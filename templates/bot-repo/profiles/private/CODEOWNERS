@@ -1,0 +1,3 @@
+# Who must approve a change. The last matching line wins.
+# If {{zreg:owner}} is a user account rather than an organisation, write @{{zreg:owner}}.
+*                 @{{zreg:owner}}/registry-maintainers

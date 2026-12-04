@@ -3,12 +3,13 @@
 
 use std::collections::BTreeSet;
 
+use super::dropped::{left_out, unaccepted};
 use super::source::{PackageSource, asset_url};
 use crate::delta::permission_delta;
 use crate::error::{Diagnostic, ErrorCode};
 use crate::spec::{
-    AppId, CatalogRelease, History, HttpsUrl, KeyId, Listing, Publisher, ReleaseRow, SourceRef,
-    World,
+    AppId, CatalogRelease, History, HttpsUrl, KeyId, KeyStatus, Listing, Publisher, ReleaseRow,
+    SourceRef, World,
 };
 use crate::validate::package_mismatches;
 
@@ -23,15 +24,25 @@ pub(super) struct BotBuild<'a> {
     pub(super) publisher: Option<&'a Publisher>,
 }
 
-/// Whether `row`, the `i`th row, is signed by a key the registry accepted for this bot: a
-/// key its publisher's file lists, or the key of an earlier row of the bot that was
-/// published or accepted (a bot keeps its key across a transfer). PR validation checks the
-/// rest; this catches a row that reached the branch without it (SEC-2).
-fn key_accepted(bot: &BotBuild<'_>, row: &ReleaseRow, accepted: &BTreeSet<KeyId>) -> bool {
-    accepted.contains(&row.key)
-        || bot
-            .publisher
-            .is_some_and(|p| p.keys.iter().any(|k| k.id == row.key))
+/// Whether `row` is signed by a key the registry accepts for this bot: a key its
+/// publisher's file lists and does not revoke, or the key of an earlier row of the bot that
+/// was published or accepted (a bot keeps its key across a transfer), and in either case a
+/// key that no publisher file or advisory revokes. PR validation checks the rest; this
+/// catches a row that reached the branch without it, or whose key was revoked since
+/// (SEC-2).
+pub(super) fn key_accepted(
+    bot: &BotBuild<'_>,
+    row: &ReleaseRow,
+    accepted: &BTreeSet<KeyId>,
+    revoked: &BTreeSet<KeyId>,
+) -> bool {
+    !revoked.contains(&row.key)
+        && (accepted.contains(&row.key)
+            || bot.publisher.is_some_and(|p| {
+                p.keys
+                    .iter()
+                    .any(|k| k.id == row.key && k.status != KeyStatus::Revoked)
+            }))
 }
 
 /// The releases of `bot` whose package verified and matched its row, highest version first.
@@ -51,12 +62,8 @@ pub(super) fn verified(
         let published = bot
             .previous
             .is_some_and(|h| h.releases.iter().any(|r| r.version == row.version));
-        if !published && !key_accepted(bot, row, &accepted) {
-            let msg = format!(
-                "{}: signed by key {}, which the bot's publisher file does not list",
-                row.version, row.key
-            );
-            out.push(Diagnostic::error(ErrorCode::KeyUnknown, msg).in_file(&file));
+        if !published && !key_accepted(bot, row, &accepted, revoked) {
+            out.push(left_out(false, unaccepted(row).in_file(&file)));
             continue;
         }
         accepted.insert(row.key);
@@ -70,22 +77,24 @@ pub(super) fn verified(
         let (url, pkg) = match checked {
             Ok(found) => found,
             Err(d) => {
-                out.push(d.in_file(&file));
+                out.push(left_out(published, d.in_file(&file)));
                 continue;
             }
         };
         let wrong = package_mismatches(bot.app_id, row, &pkg);
         if !wrong.is_empty() {
-            out.extend(wrong.into_iter().map(|d| d.in_file(&file)));
+            out.extend(
+                wrong
+                    .into_iter()
+                    .map(|d| left_out(published, d.in_file(&file))),
+            );
             continue;
         }
         let world = match pkg.header.world.parse::<World>() {
             Ok(world) => world,
             Err(e) => {
-                out.push(
-                    Diagnostic::error(ErrorCode::World, format!("{}: {e}", row.version))
-                        .in_file(&file),
-                );
+                let d = Diagnostic::error(ErrorCode::World, format!("{}: {e}", row.version));
+                out.push(left_out(published, d.in_file(&file)));
                 continue;
             }
         };

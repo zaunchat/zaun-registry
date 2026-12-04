@@ -24,9 +24,16 @@ sha2.workspace = true
 unicode-security.workspace = true
 spdx.workspace = true
 
-# Network fetching is native only; the browser verifier builds without it.
+# Network fetching is native only and behind the `net` feature; the browser verifier builds
+# without it.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-ureq.workspace = true
+ureq = { workspace = true, optional = true }
+
+[features]
+default = ["net"]
+# `fetch::HttpFetch` and its HTTPS stack (ureq with rustls). Without it the `Fetch` trait,
+# `MockFetch` and `FetchPolicy` remain, so a consumer can bring its own transport.
+net = ["dep:ureq"]
 
 [lints]
 workspace = true

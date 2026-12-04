@@ -1,0 +1,300 @@
+# Reusable: build, sign, attest and release a bot from the publisher's own repository.
+#
+# Call it on a version tag (`v1.2.0`) in the bot's repository:
+#
+#   on:
+#     push:
+#       tags: ["v*"]
+#   permissions: {}
+#   jobs:
+#     release:
+#       permissions:
+#         contents: write
+#         id-token: write
+#         attestations: write
+#       uses: zaunchat/zaun-registry/.github/workflows/build-bot.yml@<commit sha> # <tag>
+#       with:
+#         zbot-version: "0.2.0"
+#         zbot-sha256: "<SHA-256 of zbot-v0.2.0-x86_64-unknown-linux-musl.tar.gz>"
+#
+# Jobs:
+#   build    no secrets, read-only token. Installs the bot's dependencies and runs
+#            `zbot build`. The bot's own build scripts run here, so this job holds nothing
+#            worth stealing.
+#   release  the Environment `zbot-release` (by default), which holds ZBOT_SIGNING_KEY.
+#            `zbot release` packs, signs and verifies; the tag must be `v<version>`. The
+#            component and the package get a build provenance attestation, and the package is
+#            attached to the tag's GitHub release (draft, upload, publish). The step summary
+#            prints the `zbot submit` command for the registry.
+#
+# zbot is a released binary from zaunchat/zaun-bot, pinned by SHA-256.
+name: Build bot
+
+on:
+  workflow_call:
+    inputs:
+      zbot-version:
+        description: The zbot release to use, such as 0.2.0 (the tag is v<version> in zaunchat/zaun-bot).
+        type: string
+        required: true
+      zbot-sha256:
+        description: SHA-256 of zbot-v<version>-x86_64-unknown-linux-musl.tar.gz, from its .sha256 file.
+        type: string
+        required: true
+      directory:
+        description: The bot project, holding zaun-bot.toml and Cargo.toml or package.json.
+        type: string
+        required: false
+        default: "."
+      node-version:
+        description: Node.js version for TypeScript and JavaScript bots.
+        type: string
+        required: false
+        default: "24"
+      environment:
+        description: The Environment that holds ZBOT_SIGNING_KEY. Restrict it to v* tags.
+        type: string
+        required: false
+        default: zbot-release
+    secrets:
+      ZBOT_SIGNING_KEY:
+        description: >-
+          The publisher key file (whole text). Prefer a secret of the release Environment;
+          a secret passed here is used only when the Environment has none.
+        required: false
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build the component
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      component: ${{ steps.build.outputs.component }}
+    steps:
+      - name: Run only for a version tag
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" != tag || ! "$GITHUB_REF_NAME" =~ ^v[0-9] ]]; then
+            echo "::error::build-bot.yml releases a version tag such as v1.2.0, not $GITHUB_REF."
+            exit 1
+          fi
+
+      - name: Check out the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        if: hashFiles(format('{0}/package.json', inputs.directory)) != ''
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          package-manager-cache: false
+
+      - name: Install the bot's dependencies
+        env:
+          DIR: ${{ inputs.directory }}
+        run: |
+          set -euo pipefail
+          if [[ -f "$DIR/package.json" ]]; then
+            npm ci --prefix "$DIR"
+          fi
+          if [[ -f "$DIR/Cargo.toml" ]]; then
+            (cd "$DIR" && rustup target add wasm32-wasip2)
+          fi
+
+      - name: Install zbot (pinned by SHA-256)
+        env:
+          ZBOT_VERSION: ${{ inputs.zbot-version }}
+          ZBOT_SHA256: ${{ inputs.zbot-sha256 }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$ZBOT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error title=zbot-version::Set zbot-version to a zbot release version, such as 0.2.0."
+            exit 1
+          fi
+          if ! [[ "$ZBOT_SHA256" =~ ^[0-9a-f]{64}$ ]] || [[ "$ZBOT_SHA256" =~ ^0+$ ]]; then
+            echo "::error title=zbot-sha256::Set zbot-sha256 to the SHA-256 in the release's .sha256 file (64 lowercase hex digits)."
+            exit 1
+          fi
+          name="zbot-v${ZBOT_VERSION}-x86_64-unknown-linux-musl"
+          url="https://github.com/zaunchat/zaun-bot/releases/download/v${ZBOT_VERSION}/${name}.tar.gz"
+          dir="$RUNNER_TEMP/zbot"
+          mkdir -p "$dir/bin"
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 3 --max-filesize 104857600 -o "$dir/zbot.tar.gz" "$url"
+          echo "$ZBOT_SHA256  $dir/zbot.tar.gz" | sha256sum --check --strict --quiet
+          tar -xzf "$dir/zbot.tar.gz" -C "$dir" --no-same-owner --no-same-permissions "$name/zbot"
+          install -m 0755 "$dir/$name/zbot" "$dir/bin/zbot"
+          echo "$dir/bin" >> "$GITHUB_PATH"
+
+      - name: Build (zbot build)
+        id: build
+        env:
+          DIR: ${{ inputs.directory }}
+        run: |
+          set -euo pipefail
+          zbot build "$DIR" | tee "$RUNNER_TEMP/build.log"
+          component="$(sed -n 's/^built //p' "$RUNNER_TEMP/build.log" | tail -n 1)"
+          if [[ -z "$component" || ! -f "$component" ]]; then
+            echo "::error::zbot build did not name the component it wrote."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/component"
+          cp "$component" "$RUNNER_TEMP/component/"
+          echo "component=$(basename "$component")" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the component
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zaun-bot-component
+          path: ${{ runner.temp }}/component/
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true # a re-run of the job replaces its own upload
+
+  release:
+    name: Sign, attest and release
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: write # attach the package to the tag's release
+      id-token: write # sign the provenance attestation
+      attestations: write # store the attestation
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the component
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: zaun-bot-component
+          path: ${{ runner.temp }}/component
+
+      - name: Install zbot (pinned by SHA-256)
+        env:
+          ZBOT_VERSION: ${{ inputs.zbot-version }}
+          ZBOT_SHA256: ${{ inputs.zbot-sha256 }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$ZBOT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error title=zbot-version::Set zbot-version to a zbot release version, such as 0.2.0."
+            exit 1
+          fi
+          if ! [[ "$ZBOT_SHA256" =~ ^[0-9a-f]{64}$ ]] || [[ "$ZBOT_SHA256" =~ ^0+$ ]]; then
+            echo "::error title=zbot-sha256::Set zbot-sha256 to the SHA-256 in the release's .sha256 file (64 lowercase hex digits)."
+            exit 1
+          fi
+          name="zbot-v${ZBOT_VERSION}-x86_64-unknown-linux-musl"
+          url="https://github.com/zaunchat/zaun-bot/releases/download/v${ZBOT_VERSION}/${name}.tar.gz"
+          dir="$RUNNER_TEMP/zbot"
+          mkdir -p "$dir/bin"
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 3 --max-filesize 104857600 -o "$dir/zbot.tar.gz" "$url"
+          echo "$ZBOT_SHA256  $dir/zbot.tar.gz" | sha256sum --check --strict --quiet
+          tar -xzf "$dir/zbot.tar.gz" -C "$dir" --no-same-owner --no-same-permissions "$name/zbot"
+          install -m 0755 "$dir/$name/zbot" "$dir/bin/zbot"
+          echo "$dir/bin" >> "$GITHUB_PATH"
+
+      # The key reaches only this step, through the environment; zbot never prints it.
+      - name: Pack, sign and verify (zbot release)
+        id: release
+        env:
+          DIR: ${{ inputs.directory }}
+          COMPONENT: ${{ needs.build.outputs.component }}
+          ZBOT_SIGNING_KEY: ${{ secrets.ZBOT_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$ZBOT_SIGNING_KEY" ]]; then
+            echo "::error title=ZBOT_SIGNING_KEY::No publisher key: add ZBOT_SIGNING_KEY (the whole key file text) as a secret of the release Environment."
+            exit 1
+          fi
+          out="$RUNNER_TEMP/dist"
+          zbot release "$DIR" --component "$RUNNER_TEMP/component/$COMPONENT" \
+            --source-repo "$GITHUB_REPOSITORY" --source-rev "$GITHUB_SHA" \
+            --repo-id "$GITHUB_REPOSITORY_ID" -o "$out" --format json > "$RUNNER_TEMP/release.json"
+          package="$(jq -r .file "$RUNNER_TEMP/release.json")"
+          zbot verify "$package" --format json > "$RUNNER_TEMP/verify.json"
+          app_id="$(jq -r .app_id "$RUNNER_TEMP/verify.json")"
+          version="$(jq -r .version "$RUNNER_TEMP/verify.json")"
+          if ! [[ "$app_id" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)+$ && "$version" =~ ^[0-9A-Za-z.-]+$ ]]; then
+            echo "::error::The package's app_id or version has an unexpected shape."
+            exit 1
+          fi
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but zaun-bot.toml says version $version. Tag v$version instead."
+            exit 1
+          fi
+          {
+            echo "package=$package"
+            echo "record=${package%.zbot}.release.toml"
+            echo "asset=$(basename "$package")"
+            echo "app-id=$app_id"
+            echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/component/${{ needs.build.outputs.component }}
+            ${{ steps.release.outputs.package }}
+
+      # With files given, `gh release create` makes a draft, uploads each file, then publishes
+      # (gh 2.104 documents this), so a new release locks with every file in place when
+      # immutable releases are on.
+      - name: Attach the package to the tag's release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ steps.release.outputs.package }}
+          RECORD: ${{ steps.release.outputs.record }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          files=("$PACKAGE")
+          if [[ -f "$RECORD" ]]; then
+            files+=("$RECORD")
+          fi
+          if gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft > "$RUNNER_TEMP/draft" 2> /dev/null \
+              && [[ "$(cat "$RUNNER_TEMP/draft")" == false ]]; then
+            if ! gh release upload "$GITHUB_REF_NAME" "${files[@]}"; then
+              echo "::error::The release $GITHUB_REF_NAME exists and did not take the package (an immutable release cannot change). Push the tag without creating a release, and let this workflow create it."
+              exit 1
+            fi
+          else
+            prerelease=()
+            if [[ "$VERSION" == *-* ]]; then
+              prerelease=(--prerelease)
+            fi
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag \
+              --title "$GITHUB_REF_NAME" --notes "Signed Zaun bot package, built by build-bot.yml." "${prerelease[@]}"
+          fi
+
+      - name: Print the submit command
+        env:
+          ASSET: ${{ steps.release.outputs.asset }}
+          APP_ID: ${{ steps.release.outputs.app-id }}
+        run: |
+          set -euo pipefail
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$ASSET"
+          {
+            echo "## Released $APP_ID $GITHUB_REF_NAME"
+            echo
+            echo "Download the package and its release record, then submit them from your fork of the registry:"
+            echo
+            echo '```sh'
+            echo "gh release download $GITHUB_REF_NAME --repo $GITHUB_REPOSITORY --pattern '${ASSET%.zbot}.*'"
+            echo "zbot submit --registry ../community-bots --package $ASSET --url $url --publisher <your handle>"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "zbot submit --registry ../community-bots --package $ASSET --url $url --publisher <your handle>"

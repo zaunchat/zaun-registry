@@ -34,7 +34,7 @@ macro_rules! codes {
 
 codes! {
     /// A file is not valid TOML or JSON, or does not match its format.
-    Parse = "E-PARSE", "Fix the file so it matches its JSON Schema in schemas/.";
+    Parse = "E-PARSE", "Fix the file so it matches its format: https://github.com/zaunchat/zaun-registry/tree/main/schemas";
     /// A text, list or file is over a limit.
     Limit = "E-LIMIT", "Shorten it; the limits table of the registry spec lists every limit.";
     /// The app id is not under one of the publisher's namespaces.
@@ -80,7 +80,7 @@ codes! {
     /// The package is malformed or its hashes do not match.
     Package = "E-PACKAGE", "Rebuild the package with `zbot release`.";
     /// The package is unsigned.
-    Unsigned = "E-UNSIGNED", "Sign the package with `zbot release` (registries refuse unsigned packages).";
+    Unsigned = "E-UNSIGNED", "Sign it with `zbot sign FILE` or build it with `zbot release`; registries refuse unsigned packages.";
     /// The package signature does not verify.
     Signature = "E-SIGNATURE", "Sign again with your registered key; the file may be damaged.";
     /// The signing key is not an active key of the publisher.
@@ -109,7 +109,7 @@ codes! {
     /// A name looks like an existing one of another publisher.
     Confusable = "E-CONFUSABLE", "Choose a name that is easy to tell apart, or ask maintainers for an override.";
     /// A preview script is invalid.
-    Preview = "E-PREVIEW", "Fix the preview so it matches schemas/preview.schema.json.";
+    Preview = "E-PREVIEW", "Fix the preview so it matches https://github.com/zaunchat/zaun-registry/blob/main/schemas/preview.schema.json";
     /// The README is missing or too large.
     Readme = "E-README", "Add a README.md to the bot directory.";
     /// The licence is not a valid SPDX expression.

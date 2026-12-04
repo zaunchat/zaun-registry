@@ -12,7 +12,7 @@ license.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-zaun-registry = { path = "../zaun-registry" }
+zaun-registry = { path = "../zaun-registry", default-features = false }
 zaun-community-protocol.workspace = true
 serde.workspace = true
 serde_json.workspace = true

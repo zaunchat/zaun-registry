@@ -11,7 +11,8 @@ mod support;
 use std::path::Path;
 
 use adversarial_common::{
-    accepted, build_at, build_clean, errors, pr, pr_by, raw_row, refused, verify, whole,
+    accepted, build_at, build_clean, errors, left_out, pr, pr_by, published, raw_row, refused,
+    verify, whole,
 };
 use support::registry::{
     ADMIN, AUTHOR, BOT, Files, NOW, STRANGER, asset_url, github, key_id, package, publisher_toml,
@@ -75,9 +76,11 @@ fn stages(name: &str, base: &Files, bytes: &[u8], row: &str, expect: &[&str]) ->
     );
     let fetch = serving(&[(asset_url("1.0.0"), bytes.to_vec())]);
     let out = build_at(&head, &fetch, None, NOW).unwrap();
+    // A release that was never published is left out with a warning at build, so one
+    // broken upload never freezes the registry.
     check(
         "build (fetch)",
-        errors(&out.diagnostics),
+        left_out(&out.diagnostics),
         out.catalog.bots.len(),
     );
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
@@ -87,8 +90,12 @@ fn stages(name: &str, base: &Files, bytes: &[u8], row: &str, expect: &[&str]) ->
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("io.github.example.ping-1.0.0.zbot"), bytes).unwrap();
     let out = build_from_dir(&head, &dir);
-    let found: Vec<&str> = errors(&out.diagnostics);
+    let found: Vec<&str> = left_out(&out.diagnostics);
+    let stray = errors(&out.diagnostics);
     check("build (dir)", found, out.catalog.bots.len());
+    if !stray.is_empty() {
+        failed.push(format!("{name} at build (dir): errors {stray:?}"));
+    }
     failed
 }
 
@@ -183,10 +190,17 @@ fn a_revoked_key_never_signs_and_is_published_as_revoked() {
         &["E-KEY-REVOKED"],
     );
     // The merged base builds: the key is listed as revoked and nothing it signed is latest.
-    let out = build_at(&base, &serving(&[(asset_url("1.0.0"), v1)]), None, NOW).unwrap();
-    let v = verify(&out, NOW).unwrap();
+    let assets = serving(&[(asset_url("1.0.0"), v1.clone())]);
+    let clean = Files::base("private", Some(&row("1.0.0", &v1)));
+    let prev = published(&build_clean(&clean, &assets));
+    let out = build_at(&base, &assets, Some(&prev), NOW + 60).unwrap();
+    let v = verify(&out, NOW + 60).unwrap();
     assert_eq!(v.catalog.revoked_keys[0].id, key_id("publisher-a"));
     assert!(v.catalog.bots[0].latest.stable.is_none());
+    // A release it signs that was never published is never published now.
+    let out = build_at(&base, &assets, None, NOW).unwrap();
+    assert_eq!(left_out(&out.diagnostics), ["E-KEY-UNKNOWN"]);
+    assert!(out.catalog.bots.is_empty());
 }
 
 /// Base: keys A and B, 1.0.0 by A. Head: 1.1.0 by B.

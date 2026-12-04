@@ -1,0 +1,17 @@
+# Keeps the pinned actions and the site's npm packages current. Cargo is not listed while
+# Cargo.toml patches zaun-community-protocol to a local sibling checkout; add it once that
+# patch is gone.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+  - package-ecosystem: npm
+    directory: /site
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

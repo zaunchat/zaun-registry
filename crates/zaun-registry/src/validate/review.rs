@@ -3,13 +3,16 @@
 //! itself; every string that came from the change is escaped when rendered (SEC-15).
 
 mod markdown;
+mod ownership;
 mod release_md;
 mod requested;
 
 pub use markdown::escape_inline;
+pub use ownership::OwnershipChange;
 pub(crate) use requested::flag_name;
 use requested::requested;
 
+use serde::{Deserialize, Serialize};
 use zaun_community_protocol::command::object::Manifest;
 
 use crate::delta::permission_delta;
@@ -18,7 +21,8 @@ use crate::spec::{AppId, GitRev, HttpsUrl, KeyId, PermissionDelta, ReleaseRow, V
 use crate::validate::rows::github_repo;
 
 /// Whether the release's build provenance was checked.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ProvenanceStatus {
     /// Not checked: attestation checks are not built yet.
     #[default]
@@ -26,7 +30,8 @@ pub enum ProvenanceStatus {
 }
 
 /// What a maintainer should look at for one new release.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ReleaseReview {
     /// The new version.
     pub version: Version,
@@ -109,8 +114,11 @@ impl ReleaseReview {
     }
 }
 
-/// The review of one change.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// The review of one change. Its JSON form is what `zreg validate --pr --report-out` writes
+/// and `zreg review` reads back; rendering ([`ReviewSummary::to_markdown`]) escapes every
+/// value again, so a report file is never trusted to hold safe Markdown.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ReviewSummary {
     /// The bot the change touches.
     pub app_id: Option<AppId>,
@@ -122,21 +130,36 @@ pub struct ReviewSummary {
     pub new_publisher: bool,
     /// One entry per new release, in order.
     pub releases: Vec<ReleaseReview>,
-    /// Ownership changes in publisher files: namespaces claimed, maintainers and keys added,
-    /// key statuses changed, each as `(publisher handle, what, value)`.
-    pub ownership: Vec<(String, &'static str, String)>,
+    /// Ownership changes in publisher files: namespaces claimed, maintainers and keys added
+    /// or removed, key statuses changed, each as `(publisher handle, what, value)`.
+    pub ownership: Vec<(String, OwnershipChange, String)>,
+    /// The publisher files the change adds or edits, by path.
+    #[serde(default)]
+    pub publisher_files: Vec<String>,
 }
 
 impl ReviewSummary {
-    /// The labels the review job adds: `expands-permissions` and `new-publisher`.
+    /// The labels the review job adds: `expands-permissions`, `new-publisher` and
+    /// `new-bot`. A new bot's first release asks for everything it asks for, so it counts
+    /// as expanding permissions when it asks for anything.
     #[must_use]
     pub fn labels(&self) -> Vec<&'static str> {
         let mut out = Vec::new();
-        if self.releases.iter().any(ReleaseReview::widens) {
+        let first_asks = |r: &ReleaseReview| {
+            r.delta.is_none() && (!r.requested.is_empty() || !r.new_network_hosts.is_empty())
+        };
+        if self
+            .releases
+            .iter()
+            .any(|r| r.widens() || (self.new_bot && first_asks(r)))
+        {
             out.push("expands-permissions");
         }
         if self.new_publisher {
             out.push("new-publisher");
+        }
+        if self.new_bot {
+            out.push("new-bot");
         }
         out
     }

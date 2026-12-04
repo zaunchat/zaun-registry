@@ -475,3 +475,77 @@ as unverified until checked on real repositories:
 - the label actor visible through the API (SEC-13);
 - schedule keep-alive for the weekly re-sign (RG-38);
 - CORS on release downloads for the app (SEC-28).
+
+The Phase 2 workflows and `zreg --github api` add these. None of them has run on GitHub.
+
+**Pull request check**
+
+- The ruleset pins the `zaun-registry/validate` status to the GitHub Actions app as its
+  source; the repository's default workflow permissions are read-only; "Allow GitHub Actions
+  to create and approve pull requests" is off.
+- The commit status posted from `pull_request_target` attaches to the pull request, and a
+  run cancelled by job-level concurrency inside a reusable workflow leaves it pending (which
+  fails closed).
+- `actions/checkout` fetches a fork's `pull_request.head.sha` from the base repository.
+- The workflow token with `contents: read`, `issues: read`, `pull-requests: read` and
+  `statuses: write` can read `collaborators/{login}/permission`, issue events, reviews and
+  changed files. A 403 there fails every pull request.
+- What `role_name` returns for custom roles and for organisation base permissions, and that
+  each registry organisation's base repository permission is none or read.
+- `pull_request.updated_at` in an `opened`, `synchronize` or `reopened` payload is at or
+  after the push or reopen.
+- A review's `commit_id` is the commit it approved, so a gating label counts only with an
+  approval of the current head.
+- Outputs of a failed `validate` job reach the `review` job, and `pull-requests: write` alone
+  allows issue comments and labels on a pull request.
+- Re-running an old `pull_request_target` run reads the current labels and reviews.
+- A pull request whose base changes to `main` triggers the `edited` event.
+
+**Publishing**
+
+- A reusable workflow's job with `environment: publish` (or `zbot-release`) reads that
+  Environment's secret when the caller passes none, and the Environment is restricted to
+  `main`.
+- The `github-pages` environment allows deployments only from `main`.
+- `github.event.repository.default_branch` is set inside the reusable workflow on `push`,
+  `schedule` and `workflow_dispatch` runs. The publish workflow refuses to run when it is
+  empty, so a missing value would stop the weekly re-sign.
+- Draft, upload through `upload_url`, re-download with the token, then `PATCH draft=false`
+  publishes a release; asset downloads from drafts work with the token.
+- A published release exposes `immutable: true` when immutable releases are on. The publish
+  workflow refuses to continue otherwise, so a different field name would stop publishing
+  until it is fixed.
+- `.../releases/download/<app_id>%40<version>/<asset>` resolves for a tag that contains `@`.
+- `gh release create <tag> <files>` creates a draft, uploads, then publishes.
+- `PUT .../actions/workflows/<file>/enable` resets the 60-day schedule timer, and
+  `github.workflow_ref` names the caller's file.
+- Job-level concurrency on the sign and deploy jobs of a reusable workflow keeps two
+  signers apart.
+- Uploading the unsigned site as an artifact in the build job and downloading it in the
+  sign job keeps every file byte for byte.
+- `zreg build --first-build` refuses unless `catalog_url` answers 404: GitHub Pages answers
+  404 for a site or file that does not exist yet.
+
+**Tag rulesets**
+
+- `zreg-v*` in zaun-registry, `*@*` in each registry (who may create, move or delete the
+  re-host tags, and whether GitHub Actions can be the only actor), and `v*` in bot
+  repositories (the `zbot-release` Environment only matches the tag pattern).
+
+**Builds and releases**
+
+- `actions/attest-build-provenance` on the component and the package, and
+  `gh attestation verify` on them (`build-bot.yml`).
+- musl builds on `ubuntu-24.04-arm` and the x86_64-apple-darwin build on `macos-15`.
+- The release job refuses a `[patch]` table and a tag that is not on `main`; this needs the
+  full history from `actions/checkout` with `fetch-depth: 0`.
+- `--locked` builds and `cargo deny` on CI, once zaun-community's `registry` branch is
+  pushed and `Cargo.lock` is re-resolved against GitHub. Until then CI checks out that
+  branch unpinned, for CI only; releases refuse to build that way.
+- Dependabot accepts `cooldown` and updates SHA-pinned reusable-workflow refs that carry a
+  tag comment (zaun-registry itself; bot registries have no Dependabot file).
+
+**GitHub API client (`zreg --github api`)**
+
+- The request code and the retry loop (network errors, 403, 429 and 5xx) against the real
+  API. Paging, `Link` parsing and answer parsing are tested on saved answers only.

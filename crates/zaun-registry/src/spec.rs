@@ -30,6 +30,7 @@ mod manifest;
 mod names;
 mod parse;
 mod path;
+mod plain;
 pub mod preview;
 mod publisher;
 mod registry;
@@ -61,6 +62,7 @@ pub use manifest::{ReleaseManifest, check_display_text};
 pub use names::{AdvisoryId, CommandName, CustomId, Handle, Login, Slug, Tag};
 pub use parse::{Format, Syntax, from_json, from_toml, json_depth, read};
 pub use path::{BotFile, MediaPath, PreviewPath};
+pub use plain::plain_message;
 pub use preview::{Preview, PreviewModal, Step};
 pub use publisher::{KeyStatus, Maintainer, NamespaceClaim, Publisher, PublisherKey};
 pub use registry::{

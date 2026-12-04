@@ -7,11 +7,12 @@
 //!
 //! A [`Fetch`] supplies one exchange at a time ([`Fetch::resolve`], [`Fetch::exchange`]);
 //! the rules in [`Fetch::get`] are shared, so [`MockFetch`] in tests runs the same checks
-//! as [`HttpFetch`] on the network.
+//! as `HttpFetch` on the network. `HttpFetch` needs the `net` feature (on by default) and
+//! a native target.
 
 mod addr;
 mod follow;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "net", not(target_arch = "wasm32")))]
 mod http;
 mod mock;
 mod policy;
@@ -21,7 +22,7 @@ use std::net::IpAddr;
 use url::Url;
 
 pub use addr::is_public;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "net", not(target_arch = "wasm32")))]
 pub use http::HttpFetch;
 pub use mock::{MockFetch, MockReply};
 pub use policy::FetchPolicy;

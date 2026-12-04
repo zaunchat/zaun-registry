@@ -90,7 +90,10 @@ impl FileSeenStore {
     }
 
     /// Runs `change` on the state under the lock, then saves it.
-    fn update(&self, change: impl FnOnce(&mut State)) -> Result<(), Diagnostic> {
+    fn update(
+        &self,
+        change: impl FnOnce(&mut State) -> Result<(), Diagnostic>,
+    ) -> Result<(), Diagnostic> {
         let mut lock = self.path.as_os_str().to_owned();
         lock.push(".lock");
         let lock = std::fs::OpenOptions::new()
@@ -101,7 +104,7 @@ impl FileSeenStore {
             .map_err(|e| self.fail(e))?;
         lock.lock().map_err(|e| self.fail(e))?;
         let mut state = self.load()?;
-        change(&mut state);
+        change(&mut state)?;
         self.save(&state)
         // The lock is released when `lock` is dropped.
     }
@@ -125,25 +128,26 @@ impl SeenStore for FileSeenStore {
     fn put(&mut self, registry: &KeyId, seen: Seen) -> Result<(), Diagnostic> {
         self.update(|state| {
             let key = registry.to_string();
-            // Another verifier may have stored a higher serial meanwhile: keep the highest.
-            if state
-                .registries
-                .get(&key)
-                .is_some_and(|e| e.serial > seen.serial)
-            {
-                return;
-            }
+            // Another verifier may have stored a higher serial meanwhile: that is refused,
+            // under the lock, never silently kept or overwritten.
+            let stored = state.registries.get(&key).map(|e| Seen {
+                serial: e.serial,
+                sha3: e.sha3.clone(),
+            });
+            super::seen::refuse_older(stored.as_ref(), &seen)?;
             let entry = Entry {
                 serial: seen.serial,
                 sha3: seen.sha3,
             };
             state.registries.insert(key, entry);
+            Ok(())
         })
     }
 
     fn reset(&mut self, registry: &KeyId) -> Result<(), Diagnostic> {
         self.update(|state| {
             state.registries.remove(&registry.to_string());
+            Ok(())
         })
     }
 }

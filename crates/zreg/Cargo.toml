@@ -1,0 +1,27 @@
+[package]
+name = "zreg"
+description = "Operator CLI for Zaun bot registries: keys, scaffolding, validation, review, staging, catalog build, signing and verification."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "zreg"
+path = "src/main.rs"
+
+[dependencies]
+zaun-registry = { path = "../zaun-registry" }
+zaun-community-protocol.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+url.workspace = true
+ureq.workspace = true
+
+[lints]
+workspace = true

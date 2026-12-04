@@ -45,8 +45,26 @@ pub(super) fn append_only(ctx: &mut Ctx<'_>, base: &[ReleaseRow], head: &Release
     }
 }
 
-/// The manifest of the highest base release that is not yanked, for the review's delta and
-/// the name check. The file at the row's url is the publisher's and may have been replaced
+/// Keys that a base publisher file or a base advisory (not withdrawn) revokes.
+fn revoked_on_base(ctx: &Ctx<'_>) -> std::collections::BTreeSet<crate::spec::KeyId> {
+    let base = ctx.input.base;
+    let by_file = base.publishers.values().flat_map(|p| {
+        p.keys
+            .iter()
+            .filter(|k| k.status == crate::spec::KeyStatus::Revoked)
+            .map(|k| k.id)
+    });
+    let by_advisory = base
+        .advisories
+        .values()
+        .filter(|a| a.withdrawn.is_none())
+        .flat_map(|a| a.revoked_keys.iter().copied());
+    by_file.chain(by_advisory).collect()
+}
+
+/// The manifest of the highest base release that is not yanked and whose key is not
+/// revoked, for the review's delta and the name check. When base has releases but none of
+/// them can serve, the delta is unknown and the change counts as widening. The file at the row's url is the publisher's and may have been replaced
 /// or deleted since, so it counts only when it is the merged file: same size, SHA3, header
 /// hash, key, app id and version. Otherwise the previous release is unverified (a warning):
 /// the delta is unknown, the change is labelled as widening, and the name is checked anew.
@@ -56,12 +74,28 @@ pub(super) fn previous_manifest(
     base: &[ReleaseRow],
     file: &str,
 ) -> Before {
+    let revoked = revoked_on_base(ctx);
     let Some(row) = base
         .iter()
-        .filter(|r| r.yanked.is_none())
+        .filter(|r| r.yanked.is_none() && !revoked.contains(&r.key))
         .max_by(|a, b| a.version.precedence(&b.version))
     else {
-        return Before::default();
+        let Some(last) = base.iter().max_by(|a, b| a.version.precedence(&b.version)) else {
+            return Before::default();
+        };
+        let msg = format!(
+            "every earlier release is yanked or signed by a revoked key, so the permission delta is unknown (latest: {})",
+            last.version
+        );
+        ctx.out.push(
+            Diagnostic::warning(ErrorCode::Yanked, msg)
+                .in_file(file)
+                .with_hint("Maintainers: review every permission of the new release."),
+        );
+        return Before {
+            manifest: None,
+            unverified: Some(last.version.clone()),
+        };
     };
     let found =
         fetch_package(ctx.input.fetch, &ctx.registry.policy, &row.url).and_then(|(_, pkg)| {

@@ -73,6 +73,14 @@ fn errors(d: &[Diagnostic]) -> Vec<&'static str> {
         .collect()
 }
 
+/// Releases left out because they were never published (warnings).
+fn left_out(d: &[Diagnostic]) -> Vec<&'static str> {
+    d.iter()
+        .filter(|d| d.severity == Severity::Warning && d.message.starts_with("left out"))
+        .map(|d| d.code.as_str())
+        .collect()
+}
+
 #[test]
 fn builds_the_same_bytes_twice_and_signs_them() {
     let s = setup();
@@ -172,7 +180,8 @@ fn a_rehosted_file_that_differs_is_left_out() {
         MockReply::Body(package("1.1.0", "publisher-a", "")),
     );
     let out = run(&s.files, &swapped, None).unwrap();
-    let found = errors(&out.diagnostics);
+    assert_eq!(errors(&out.diagnostics), Vec::<&str>::new());
+    let found = left_out(&out.diagnostics);
     assert!(
         !found.is_empty() && found.iter().all(|c| *c == "E-DIGEST"),
         "{found:?}"
@@ -196,9 +205,17 @@ fn revoked_keys_and_delisting() {
         "publishers/example.toml",
         &publisher_toml(&[("publisher-a", "revoked")]),
     );
-    let out = run(&revoked, &s.fetch, None).unwrap();
+    // Published releases stay, as if yanked; unpublished ones are never published.
+    let prev = published(&run(&s.files, &s.fetch, None).unwrap());
+    let out = run(&revoked, &s.fetch, Some(&prev)).unwrap();
     assert_eq!(out.catalog.revoked_keys[0].id, key_id("publisher-a"));
     assert!(out.catalog.bots[0].latest.stable.is_none());
+    let out = run(&revoked, &s.fetch, None).unwrap();
+    assert_eq!(
+        left_out(&out.diagnostics),
+        ["E-KEY-UNKNOWN", "E-KEY-UNKNOWN"]
+    );
+    assert!(out.catalog.bots.is_empty());
     let advisory = "id = \"ZBA-2026-0002\"\npublished = \"2026-12-03\"\nseverity = \"critical\"\nsummary = \"Malicious.\"\n\n[[affected]]\napp_id = \"io.github.example.ping\"\ndelisted = true\n";
     let delisted = s
         .files
@@ -222,7 +239,7 @@ fn unsigned_packages_never_reach_the_catalog() {
         .reply(&asset_url("1.0.0"), MockReply::Body(unsigned));
     let out = run(&s.files, &fetch, None).unwrap();
     assert!(
-        errors(&out.diagnostics).contains(&"E-UNSIGNED"),
+        left_out(&out.diagnostics).contains(&"E-UNSIGNED"),
         "{:?}",
         out.diagnostics
     );

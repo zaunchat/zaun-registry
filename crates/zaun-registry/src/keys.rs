@@ -18,6 +18,17 @@ mod secret;
 pub use public::{PUBLIC_FILE_BYTES_MAX, PublicKeyFile, public_key_from_b64};
 pub use secret::{SECRET_FILE_BYTES_MAX, SecretKeyFile};
 
+/// The first line of a secret key file. Text that contains it is a secret key: it is
+/// never quoted, and a registry refuses a file that holds it.
+pub const SECRET_ARMOR_BEGIN: &str = armor::BEGIN;
+
+/// Whether `bytes` hold a secret key file's first line anywhere.
+#[must_use]
+pub fn looks_like_secret(bytes: &[u8]) -> bool {
+    let needle = SECRET_ARMOR_BEGIN.as_bytes();
+    bytes.windows(needle.len()).any(|w| w == needle)
+}
+
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Diagnostic, ErrorCode};
@@ -79,6 +90,12 @@ impl std::fmt::Display for KeyKind {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.as_str())
     }
+}
+
+/// The error for a public `.pub` file given where the secret key file is expected.
+pub(crate) fn public_not_secret() -> Diagnostic {
+    key_error("this is a public key file (.pub), not the secret key file")
+        .with_hint("Pass the secret key file: the same name without .pub. Keep it private.")
 }
 
 /// An `E-KEY-FILE` error.

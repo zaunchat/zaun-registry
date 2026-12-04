@@ -45,7 +45,10 @@ pub(super) fn check(ctx: &mut Ctx<'_>, app_id: &str) {
         let msg = format!(
             "publisher {handle} is not on the base branch; merge its file in an earlier change"
         );
-        return ctx.push(ErrorCode::Ownership, msg, &file);
+        let hint = format!(
+            "Open a pull request with only publishers/{handle}.toml first; after it merges, open this one again with bots/{app_id}/ only."
+        );
+        return ctx.push_hinted(ErrorCode::Ownership, msg, &file, &hint);
     };
     if !ctx.maintains(&handle) && !ctx.auth.overridden {
         ctx.push(

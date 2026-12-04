@@ -27,6 +27,14 @@ impl Ctx<'_> {
             .push(Diagnostic::error(code, message).in_file(file));
     }
 
+    pub(crate) fn push_hinted(&mut self, code: ErrorCode, message: String, file: &str, hint: &str) {
+        self.out.push(
+            Diagnostic::error(code, message)
+                .in_file(file)
+                .with_hint(hint.to_owned()),
+        );
+    }
+
     pub(crate) fn author(&self) -> u64 {
         self.input.event.author.github_id
     }

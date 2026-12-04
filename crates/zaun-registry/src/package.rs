@@ -21,6 +21,7 @@ mod container;
 pub(crate) use container::diagnostic as protocol_diagnostic;
 mod manifest;
 mod wasm;
+mod world;
 
 use zaun_community_protocol::keys::PublicKey;
 use zaun_community_protocol::signed::BotPackage;
@@ -30,6 +31,7 @@ use crate::spec::limits::PACKAGE_BYTES_MAX;
 use crate::spec::{KeyId, Policy, ReleaseManifest, Sha3Hex, Sha256Hex};
 
 pub use wasm::{host_features, validate_component};
+pub use world::component_world;
 
 /// The registry policy limits a package must meet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,6 +104,7 @@ pub fn inspect(bytes: &[u8], limits: &PackageLimits) -> Result<VerifiedPackage, 
     wasm::check_world(&verified.header.world)?;
     let manifest = manifest::check(&verified.manifest, limits)?;
     validate_component(&verified.component)?;
+    world::check_matches(&verified.header.world, &verified.component)?;
     let component_sha256 = wasm::sha256(&verified.component)?;
     Ok(VerifiedPackage {
         key: KeyId::of(&public_key),

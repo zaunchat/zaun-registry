@@ -10,7 +10,7 @@ mod support;
 
 use std::net::{IpAddr, Ipv4Addr};
 
-use adversarial_common::{accepted, build_at, errors, pr_by, refused};
+use adversarial_common::{accepted, build_at, errors, left_out, pr_by, refused};
 use support::registry::{
     AUTHOR, Files, LISTING, NOW, asset_url, key_id, package, package_for, publisher_toml,
     registry_toml, row, serving, upload_url,
@@ -140,7 +140,8 @@ fn the_build_applies_the_same_download_rules() {
         MockReply::Redirect("https://evil.example/x.zbot".into()),
     );
     let out = build_at(&head, &evil, None, NOW).unwrap();
-    assert_eq!(errors(&out.diagnostics), ["E-REDIRECT"]);
+    assert_eq!(left_out(&out.diagnostics), ["E-REDIRECT"]);
+    assert_eq!(errors(&out.diagnostics), Vec::<&str>::new());
     let latest = out.catalog.bots[0].latest.stable.as_ref().unwrap();
     assert_eq!(
         latest.version.as_str(),

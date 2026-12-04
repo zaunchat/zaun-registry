@@ -204,7 +204,7 @@ fn a_transfer_keeps_old_rows_valid() {
     let approved = validate(
         &base,
         &head,
-        &event(ADMIN, &[(MAINTAINER_OVERRIDE, ADMIN)]),
+        &event(ADMIN, &[(MAINTAINER_OVERRIDE, support::registry::REVIEWER)]),
         &github(),
         &fetch,
         None,

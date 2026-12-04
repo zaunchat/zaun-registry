@@ -3,8 +3,7 @@ resolver = "3"
 members = [
     "crates/zaun-registry",
     "crates/zaun-registry-wasm", # browser verifier for .zbot files and catalogs
-    # Planned (later phases):
-    # "crates/zreg",               # operator CLI: init, validate, build, sign, verify, aggregate, review
+    "crates/zreg",               # operator CLI: keygen, init, validate, review, stage, build, sign, verify
 ]
 
 [workspace.package]
@@ -35,6 +34,8 @@ sha2 = "0.11"
 unicode-security = "0.1.2"
 # Licence expressions in listings.
 spdx = "0.13"
+# The operator CLI.
+clap = { version = "4.6.10", features = ["derive"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

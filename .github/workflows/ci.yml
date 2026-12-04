@@ -1,0 +1,208 @@
+# zaun-registry's own checks on every push to main and every pull request: formatting,
+# lints, tests, the browser verifier for wasm32, cargo deny, a `zreg init` smoke test, the
+# marketplace site, and the workflow files (actionlint, zizmor and the rules below).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  rust:
+    name: Rust
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: zaun-registry
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: zaun-registry
+          persist-credentials: false
+
+      # Until the zaun-community `registry` branch is published, Cargo.toml patches
+      # zaun-community-protocol to the sibling directory ../zaun-community-registry.
+      - name: Does Cargo.toml patch zaun-community to a sibling checkout?
+        id: patch
+        run: |
+          if grep -q '^\[patch\."https://github.com/zaunchat/zaun-community"\]' Cargo.toml; then
+            echo "sibling=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out zaun-community (registry branch) as the sibling
+        if: steps.patch.outputs.sibling == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: zaunchat/zaun-community
+          ref: registry
+          path: zaun-community-registry
+          persist-credentials: false
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: |
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo clippy -p zaun-registry --no-default-features --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Browser verifier (wasm32)
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build -p zaun-registry-wasm --target wasm32-unknown-unknown --release --locked
+
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+        with:
+          tool: cargo-deny
+
+      - name: cargo deny
+        run: cargo deny --locked check
+
+      - name: zreg init makes a registry that validates
+        run: |
+          set -euo pipefail
+          cargo build -p zreg --locked
+          zreg=target/debug/zreg
+          work="$RUNNER_TEMP/init"
+          mkdir -p "$work/keys"
+          "$zreg" keygen "$work/keys/registry.key"
+          for profile in official private; do
+            "$zreg" init "$work/$profile-bots" --profile "$profile" --name "Smoke $profile" \
+              --url "https://example.github.io/$profile-bots" --key "$work/keys/registry.key.pub" \
+              --source-owner example
+            "$zreg" validate --repo "$work/$profile-bots"
+          done
+          rm -rf "$work"
+
+  site:
+    name: Marketplace site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install, build and test
+        run: |
+          npm ci
+          npm run build
+          npm test
+
+  workflows:
+    name: Workflow files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install actionlint (pinned by SHA-256)
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/actionlint"
+          mkdir -p "$dir"
+          file="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$dir/$file" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$file"
+          echo "$ACTIONLINT_SHA256  $dir/$file" | sha256sum --check --strict --quiet
+          tar -xzf "$dir/$file" -C "$dir" actionlint
+          echo "$dir" >> "$GITHUB_PATH"
+
+      - name: Install zizmor
+        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+        with:
+          tool: zizmor
+
+      - name: actionlint
+        run: actionlint .github/workflows/*.yml templates/bot-repo/.github/workflows/*.yml
+
+      - name: zizmor
+        run: zizmor --offline .github templates/bot-repo/.github
+
+      # The rules of the threat model that a linter does not check: every action pinned to a
+      # full commit SHA, no caches, no self-hosted runners, pull_request_target only where it
+      # is reviewed, checkouts without credentials, nothing run from the head checkout, and
+      # no default token permissions.
+      - name: Workflow rules
+        run: |
+          set -euo pipefail
+          fail=0
+          refuse() { echo "::error file=$1::$2"; fail=1; }
+          for f in .github/workflows/*.yml templates/bot-repo/.github/workflows/*.yml; do
+            while IFS= read -r line; do
+              ref="${line#*uses: }"
+              ref="${ref%% *}"
+              [[ "$ref" == ./* ]] && continue
+              if ! [[ "$line" =~ uses:\ [^@\ ]+@[0-9a-f]{40}\ \#\ [^\ ]+ ]]; then
+                refuse "$f" "not pinned to a full commit SHA with its tag in a comment: $ref"
+              fi
+            done < <(grep -E '^\s*(- )?uses: ' "$f" || true)
+            # The pattern is split so this file does not match itself.
+            if grep -vE '^\s*#' "$f" | grep -nE 'actions/''cache|^\s+cache:|self''-hosted|working-directory: *head|cd +head'; then
+              refuse "$f" "uses a cache, a runner that is not GitHub-hosted, or the head checkout as a directory"
+            fi
+            if grep -q 'actions/setup-node@' "$f" && ! grep -q 'package-manager-cache: false' "$f"; then
+              refuse "$f" "setup-node must set package-manager-cache: false"
+            fi
+            checkouts="$(grep -cE '^\s*(- )?uses: actions/checkout@' "$f" || true)"
+            plain="$(grep -cE '^\s+persist-credentials: false' "$f" || true)"
+            if [[ "$checkouts" != "$plain" ]]; then
+              refuse "$f" "every checkout must turn persist-credentials off"
+            fi
+            if ! grep -qx 'permissions: {}' "$f"; then
+              refuse "$f" "the workflow must start from permissions: {}"
+            fi
+            if grep -qE '^\s+pull_request_target:' "$f" && [[ "$f" != templates/bot-repo/.github/workflows/validate.yml ]]; then
+              refuse "$f" "pull_request_target is allowed only in the bot-repo validate.yml caller"
+            fi
+            # Only the required check may post commit statuses (SEC-16).
+            if grep -vE '^\s*#' "$f" | grep -qE '^\s+statuses: *write' \
+                && [[ "$f" != .github/workflows/validate-submission.yml && "$f" != templates/bot-repo/.github/workflows/validate.yml ]]; then
+              refuse "$f" "statuses: write is allowed only in validate-submission.yml and the bot-repo validate.yml caller"
+            fi
+          done
+          exit "$fail"

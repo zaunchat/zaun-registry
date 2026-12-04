@@ -3,7 +3,7 @@
 
 use std::fmt::Write as _;
 
-use super::markdown::{code, list};
+use super::markdown::{code, list, world};
 use super::{ReleaseReview, flag_name};
 use crate::spec::{CapabilityFlag, PermissionDelta};
 
@@ -77,18 +77,14 @@ pub(super) fn release(out: &mut String, r: &ReleaseReview) {
             line(out, "**Reaches internet hosts**", &r.new_network_hosts);
         }
     }
-    let _ = writeln!(out, "- Size: {} bytes · world {}", r.size, code(&r.world));
+    let _ = writeln!(out, "- Size: {} bytes · world {}", r.size, world(&r.world));
     let key = r.key.to_string();
     let changed = if r.key_changed {
         " · **key changed: hosts treat this as a new install**"
     } else {
         ""
     };
-    let _ = writeln!(
-        out,
-        "- Signing key {}{changed}",
-        code(key.get(..8).unwrap_or(&key))
-    );
+    let _ = writeln!(out, "- Signing key {}{changed}", code(&key));
     if let Some(link) = &r.compare {
         let _ = writeln!(out, "- Source: <{link}>");
     }

@@ -2,6 +2,7 @@
 
 mod authority;
 mod bot;
+mod broken;
 mod claims;
 mod ctx;
 mod event;
@@ -111,7 +112,11 @@ pub fn validate_pr(input: &PrInput<'_>) -> PrReport {
     ctx.summary.new_publisher = ctx.changes.iter().any(|(path, change)| {
         *change == Change::Added && matches!(classify(path), PathKind::Publisher(_))
     });
+    broken::check(&mut ctx, &publishers, &bots);
     for handle in &publishers {
+        ctx.summary
+            .publisher_files
+            .push(format!("publishers/{handle}.toml"));
         publisher::check(&mut ctx, handle);
     }
     for app_id in &bots {
@@ -127,7 +132,12 @@ pub fn validate_pr(input: &PrInput<'_>) -> PrReport {
     for d in check_repo(head, &repo_ctx) {
         let waived = d.severity == Severity::Warning
             && matches!(d.code, ErrorCode::ReservedWord | ErrorCode::Confusable);
-        let brought = d.severity == Severity::Error && !before.contains(&d);
+        // Compared by code and file, not message text: a message that names something
+        // else (another publisher) must not make an error already on base look new.
+        let brought = d.severity == Severity::Error
+            && !before
+                .iter()
+                .any(|b| b.code == d.code && b.file == d.file && b.severity == d.severity);
         if !waived && (brought || ctx.concerns(&d)) {
             ctx.out.push(d);
         }

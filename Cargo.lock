@@ -1626,7 +1626,7 @@ dependencies = [
 
 [[package]]
 name = "zaun-community-protocol"
-version = "0.3.0"
+version = "0.4.1"
 dependencies = [
  "aes-gcm",
  "base64",
@@ -1650,6 +1650,7 @@ version = "0.1.0"
 dependencies = [
  "icu_normalizer",
  "icu_properties",
+ "pulldown-cmark",
  "schemars",
  "serde",
  "serde_json",
@@ -1763,7 +1764,6 @@ name = "zreg"
 version = "0.1.0"
 dependencies = [
  "clap",
- "pulldown-cmark",
  "serde",
  "serde_json",
  "thiserror",

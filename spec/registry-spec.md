@@ -1268,6 +1268,8 @@ Warnings, which never block:
 - `E-LINK`: a README link that is not an `https://` link (relative, `#anchor`, `http:`,
   `mailto:`); the marketplace shows it as plain text.
 - `E-README`: a README whose quotes and lists nest deeper than the Markdown depth limit.
+- `E-README` or `E-LINK`, in the publish run, for a README the catalog published last lists
+  unchanged ([section 25](#readme)).
 - Any code, when staging or building the catalog, for a release row that was never
   published and is left out ([section 17](#17-artifacts-and-downloads)), including
   `E-KEY-UNKNOWN` for a key that is not accepted. The same failure of a published release
@@ -1492,6 +1494,13 @@ those bidirectional controls, since they can make a link's host read backwards
 (`E-README`); the marks U+200E and U+200F, which right-to-left text needs, are allowed. An
 `https://` link MUST follow the link rules (`E-LINK`). Any other link, and nesting beyond
 the depth limit, is a warning.
+
+A pull request check reports these findings for every README the change adds or changes. The
+publish run checks every README of the default branch against the catalog it published last:
+a README that catalog lists with the same `SHA3-256` was checked when it merged, so its
+findings are warnings there. A newer, stricter registry tool therefore cannot stop the
+scheduled re-sign of listings already published; the README's next change must meet the
+rules. A README that is new or changed since the last catalog is checked in full.
 
 ## 26. Decisions
 

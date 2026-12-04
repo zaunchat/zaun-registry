@@ -11,7 +11,10 @@
 //!   team, logins, repository ids, label actors) come through [`GitHub`]; any failure fails
 //!   the check (SEC-43).
 //!
-//! Both return every finding, not just the first, as [`Diagnostic`]s naming their files.
+//! - [`readme`] checks READMEs the way the marketplace renders them: a pull request check
+//!   runs it on the READMEs a change touches, and the whole-tree check on every README.
+//!
+//! All return every finding, not just the first, as [`Diagnostic`]s naming their files.
 
 mod bots;
 mod files;
@@ -21,6 +24,7 @@ mod mismatch;
 mod pr;
 mod proof;
 mod publishers;
+pub mod readme;
 mod review;
 mod rows;
 mod why;

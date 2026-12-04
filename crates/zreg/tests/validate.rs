@@ -210,3 +210,94 @@ fn an_expired_official_catalog_freezes_validation_and_publishing_loudly() {
         assert!(!out.exists(), "nothing is written");
     }
 }
+
+/// A README a stricter rule now refuses, published by an older zreg, does not stop the next
+/// publish run (`--previous`): its errors become warnings until the README next changes.
+#[test]
+fn a_published_readme_does_not_block_publishing() {
+    let dir = tmp("validate-previous");
+    let v1 = package("1.0.0", "publisher-a", "");
+    let readme = format!("{BOT}/README.md");
+    let old = Files::base("private", Some(&row("1.0.0", &v1))).with(&readme, "# Ping \u{202e}x\n");
+    let repo = dir.join("repo");
+    write_tree(&old, &repo);
+    let pkgs = packages_dir(&dir.join("assets"), &[("1.0.0", &v1)]);
+    let site = dir.join("site");
+    let now = NOW.to_string();
+    let b = zreg(&[
+        "build",
+        "--repo",
+        s(&repo),
+        "--packages",
+        s(&pkgs),
+        "--asset-base",
+        ASSETS,
+        "--first-build",
+        "--live-catalog",
+        "no-live-catalog.json",
+        "--out",
+        s(&site),
+        "--now",
+        &now,
+    ]);
+    assert_eq!(b.code, 0, "{b:?}");
+    let key = common::key_file(&dir, "registry", KeyKind::Registry);
+    let signed = zreg(&[
+        "sign",
+        "--key",
+        s(&key),
+        s(&site.join("catalog.json")),
+        "--now",
+        &now,
+    ]);
+    assert_eq!(signed.code, 0, "{signed:?}");
+    let validate = |repo: &Path, previous: bool| {
+        let mut args = vec![
+            "--format",
+            "json",
+            "validate",
+            "--repo",
+            s(repo),
+            "--now",
+            &now,
+        ];
+        if previous {
+            args.extend(["--previous", s(&site)]);
+        }
+        zreg(&args)
+    };
+    // Without the published catalog, the README is an error.
+    assert_eq!(validate(&repo, false).code, 1);
+    // With it, the unchanged README is a warning that says why.
+    let run = validate(&repo, true);
+    assert_eq!(run.code, 0, "{run:?}");
+    let d = &run.json()["diagnostics"];
+    assert!(
+        d.as_array().unwrap().iter().any(|d| d["code"] == "E-README"
+            && d["severity"] == "warning"
+            && d["message"]
+                .as_str()
+                .unwrap()
+                .contains("published unchanged")),
+        "{d}"
+    );
+    // A changed README is checked in full again.
+    let changed = dir.join("changed");
+    write_tree(&old.with(&readme, "# Ping \u{202e}y\n"), &changed);
+    assert_eq!(validate(&changed, true).code, 1);
+    // A catalog that does not verify with registry.toml's key is refused.
+    std::fs::write(site.join("catalog.json.sig"), "zaun-sig-v1 x\n").unwrap();
+    let bad = validate(&repo, true);
+    assert_eq!(bad.code, 1, "{bad:?}");
+    assert!(
+        bad.json()["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["message"]
+                .as_str()
+                .unwrap()
+                .starts_with("previous catalog")),
+        "{bad:?}"
+    );
+}

@@ -111,11 +111,13 @@ hidden elsewhere: the same limits appear where they apply in the specification.
 
 ## A stricter zreg can stop a registry
 
-Whole-tree `zreg validate` treats README findings as errors, and the publish workflow runs it
-before every publish, including the weekly re-sign. If a newer zreg adds a rule that an old,
-already merged README breaks, publishing stops until the README is fixed. The catalog then
-expires about 30 days later, and hosts refuse new installs from it. Run the new zreg on a
-registry before raising its pinned version.
+The publish workflow runs whole-tree `zreg validate` before every publish, including the
+weekly re-sign. README findings no longer stop it: the run passes the live catalog with
+`--previous`, and a README that catalog lists unchanged gets warnings instead of errors.
+Other whole-tree rules have no such allowance. If a newer zreg adds one that an old, already
+merged file breaks, publishing stops until the file is fixed. The catalog then expires about
+30 days later, and hosts refuse new installs from it. Run the new zreg on a registry, with
+`--previous` and the live catalog, before raising its pinned version.
 
 ## The app's install page is only partly tried
 

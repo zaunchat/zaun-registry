@@ -23,6 +23,7 @@ wasmparser.workspace = true
 sha2.workspace = true
 unicode-security.workspace = true
 spdx.workspace = true
+pulldown-cmark.workspace = true
 
 # Network fetching is native only and behind the `net` feature; the browser verifier builds
 # without it.

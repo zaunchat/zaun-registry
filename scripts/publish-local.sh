@@ -5,7 +5,7 @@
 #
 # Steps, on a copy of the demo community registry with one newly merged release
 # (Quick Poll 1.1.0-beta.1):
-#   1. validate the default branch;
+#   1. validate the default branch against the live catalog (--previous), as CI does;
 #   2. stage: fetch and verify every release the live catalog does not hold, and write the
 #      re-hosting plan. The publisher's download URLs are served from a local directory
 #      (the hidden --packages-from option), so the real download rules still run;
@@ -81,7 +81,7 @@ expect_rc 0 zbot submit --registry "$PUB/repo" --package "$pkg" --publisher mira
 note "added $APP $VERSION ($(stat -c %s "$pkg") bytes)"
 
 step "1. Validate the default branch"
-expect_rc 0 zreg validate --repo "$PUB/repo" "${official[@]}"
+expect_rc 0 zreg validate --repo "$PUB/repo" --previous "$LIVE" "${official[@]}"
 
 step "2. Stage the releases the live catalog does not hold"
 expect_rc 0 zreg --format json stage --repo "$PUB/repo" --previous "$LIVE" --out "$PUB/stage" \

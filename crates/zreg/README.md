@@ -236,7 +236,8 @@ token for your repository.
 It runs on every push to `main`, once a week, and by hand. One run at a time, never
 cancelled halfway. Its jobs run in order, and a failure stops everything after it:
 
-1. **verify**: `zreg validate` of the whole default branch. No secrets.
+1. **verify**: `zreg validate --previous <live catalog>` of the whole default branch. No
+   secrets.
 2. **stage**: `zreg stage` fetches and fully verifies every release the live catalog does not
    hold yet. No secrets.
 3. **release**: copies each staged package into a GitHub release of this repository, tagged
@@ -311,10 +312,11 @@ Scaffolds a registry, as above. Options:
 Checks a whole tree:
 
 ```sh
-zreg validate [--repo DIR]
+zreg validate [--repo DIR] [--previous URL_OR_DIR]
 ```
 
-This is the check the publish workflow runs on `main`. It does not know who made a change, so
+This is the check the publish workflow runs on `main`, with `--previous` set to the live
+catalog. It does not know who made a change, so
 it does not check authorship, the package download or that merged rows are unchanged. The
 pull request check below does.
 
@@ -323,7 +325,11 @@ UTF-8, or that holds a bidirectional embedding, override or isolate control, is 
 (`E-README`). An `https://` link that breaks the link rules (an IP address, a port, a user
 name) is an error (`E-LINK`). Other links, such as `#install`, `docs/setup.md` or `http://`
 links, are a warning: the marketplace shows them as plain text. The pull request check reads
-only the READMEs the change adds or edits. `zbot submit` does not run these README rules yet.
+only the READMEs the change adds or edits. With `--previous` (the last published catalog,
+verified with the key in `registry.toml`), a README that catalog lists unchanged gets
+warnings instead of errors: it was checked when it merged, and a stricter `zreg` must not
+stop the weekly re-sign. `zbot submit` does not run these README rules yet; they are in the
+library as `zaun_registry::validate::readme` for it to call.
 
 A community registry also checks app ids against the official catalog. By default it
 fetches `policy.official.catalog_url` from `registry.toml`. To use a file instead:

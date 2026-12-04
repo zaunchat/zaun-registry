@@ -77,7 +77,7 @@ pub fn run(args: &Args) -> Result<Outcome, Fail> {
         known: &known,
     });
     let mut diagnostics = extra;
-    let readmes = super::readme::check_changed(&base.state, &head.state);
+    let readmes = zaun_registry::validate::readme::check_changed(&base.state, &head.state);
     for d in result.diagnostics.into_iter().chain(readmes) {
         if !diagnostics.contains(&d) {
             diagnostics.push(d);
@@ -128,7 +128,10 @@ fn finish(
         if passed {
             "passed".to_owned()
         } else {
-            format!("refused ({errors} errors)")
+            format!(
+                "refused ({})",
+                crate::report::count(errors, "error", "errors")
+            )
         }
     ));
     outcome.field("passed", passed);

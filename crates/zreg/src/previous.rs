@@ -7,9 +7,9 @@
 use clap::Args as ClapArgs;
 use zaun_registry::build::Published;
 use zaun_registry::fetch::Fetch;
-use zaun_registry::signing::verify_history;
+use zaun_registry::signing::{VerifiedCatalog, verify_history};
 use zaun_registry::spec::limits::HISTORY_BYTES_MAX;
-use zaun_registry::spec::{HistoryRef, RegistryKey};
+use zaun_registry::spec::{Catalog, HistoryRef, RegistryKey};
 use zaun_registry::{Diagnostic, ErrorCode};
 
 use crate::fail::Fail;
@@ -39,6 +39,38 @@ fn catalog_source(text: &str) -> Result<Source, Fail> {
     })
 }
 
+fn tag(source: &Source, d: Diagnostic) -> Diagnostic {
+    Diagnostic {
+        message: format!("previous catalog {source}: {}", d.message),
+        ..d
+    }
+}
+
+/// The verified previous catalog at `source`, without its histories.
+fn verified_at(
+    source: &Source,
+    key: &RegistryKey,
+    now: u64,
+    fetch: &dyn Fetch,
+) -> Result<Result<VerifiedCatalog, Diagnostic>, Fail> {
+    Ok(verified(source, key, now, fetch)?.map_err(|d| {
+        tag(source, d).with_hint(
+            "Pass the catalog this registry published last, signed by the key in registry.toml.",
+        )
+    }))
+}
+
+/// The verified previous catalog alone (no histories), or the finding that refuses it.
+pub fn catalog(
+    text: &str,
+    key: &RegistryKey,
+    now: u64,
+    fetch: &dyn Fetch,
+) -> Result<Result<Catalog, Diagnostic>, Fail> {
+    let source = catalog_source(text)?;
+    Ok(verified_at(&source, key, now, fetch)?.map(|c| c.catalog))
+}
+
 /// The verified previous catalog and histories, or the findings that refuse it.
 pub fn load(
     text: &str,
@@ -47,18 +79,10 @@ pub fn load(
     fetch: &dyn Fetch,
 ) -> Result<Result<Published, Vec<Diagnostic>>, Fail> {
     let source = catalog_source(text)?;
-    let tag = |d: Diagnostic| Diagnostic {
-        message: format!("previous catalog {source}: {}", d.message),
-        ..d
-    };
-    let catalog = match verified(&source, key, now, fetch)? {
+    let tag = |d: Diagnostic| tag(&source, d);
+    let catalog = match verified_at(&source, key, now, fetch)? {
         Ok(c) => c,
-        Err(d) => {
-            let d = tag(d).with_hint(
-                "Pass the catalog this registry published last, signed by the key in registry.toml.",
-            );
-            return Ok(Err(vec![d]));
-        }
+        Err(d) => return Ok(Err(vec![d])),
     };
     let mut histories = std::collections::BTreeMap::new();
     let mut found = Vec::new();

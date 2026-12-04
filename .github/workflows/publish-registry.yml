@@ -6,7 +6,8 @@
 # cancel-in-progress false, so two runs never sign or deploy at once.
 #
 # Jobs, in order. Any failure stops everything after it; nothing is signed after a failure.
-#   verify   no secrets. `zreg validate` of the whole default branch. A community registry
+#   verify   no secrets. `zreg validate --previous <live catalog>` of the whole default
+#            branch (a README published unchanged only warns). A community registry
 #            whose official catalog has expired is frozen, and this job says so loudly.
 #   stage    no secrets. `zreg stage --previous <live catalog>`: fetches and fully verifies
 #            every release row the live catalog does not hold, and writes plan.json.
@@ -111,14 +112,34 @@ jobs:
           echo "$dir/bin" >> "$GITHUB_PATH"
           "$dir/bin/zreg" --version
 
+      - name: Read the live catalog URL from registry.toml
+        id: registry
+        run: |
+          set -euo pipefail
+          url="$(python3 -I -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["catalog_url"])' registry/registry.toml)"
+          if ! [[ "$url" =~ ^https://[A-Za-z0-9.-]+/[A-Za-z0-9._~/%-]*$ ]]; then
+            echo "::error::registry.toml catalog_url is not a plain https URL."
+            exit 1
+          fi
+          echo "catalog-url=$url" >> "$GITHUB_OUTPUT"
+
       # A community registry checks app ids against the official catalog. When that catalog
       # has expired, the registry is frozen: nothing validates or publishes until the
       # official registry re-signs it. This step makes that impossible to miss.
+      # --previous: a README the live catalog already lists unchanged gets warnings, not
+      # errors, so a newer zreg pin cannot block the re-sign of published listings.
       - name: Validate the whole tree (zreg validate)
+        env:
+          CATALOG_URL: ${{ steps.registry.outputs.catalog-url }}
+          FIRST_BUILD: ${{ inputs.first-build }}
         run: |
           set +e -uo pipefail
+          previous=(--previous "$CATALOG_URL")
+          if [[ "$FIRST_BUILD" == true ]]; then
+            previous=()
+          fi
           log="$RUNNER_TEMP/validate.log"
-          zreg validate --repo registry 2>&1 | tee "$log"
+          zreg validate --repo registry "${previous[@]}" 2>&1 | tee "$log"
           code=${PIPESTATUS[0]}
           if grep -q '^error\[E-CATALOG-EXPIRED\]' "$log"; then
             message="The official catalog has expired, so this community registry is frozen. Nothing validates, merges or publishes, and the weekly re-sign is blocked, until the official registry re-signs its catalog."
@@ -133,17 +154,6 @@ jobs:
             echo "::error title=zreg validate::The default branch did not validate (exit $code); nothing was published."
           fi
           exit "$code"
-
-      - name: Read the live catalog URL from registry.toml
-        id: registry
-        run: |
-          set -euo pipefail
-          url="$(python3 -I -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["catalog_url"])' registry/registry.toml)"
-          if ! [[ "$url" =~ ^https://[A-Za-z0-9.-]+/[A-Za-z0-9._~/%-]*$ ]]; then
-            echo "::error::registry.toml catalog_url is not a plain https URL."
-            exit 1
-          fi
-          echo "catalog-url=$url" >> "$GITHUB_OUTPUT"
 
   stage:
     name: Stage new releases

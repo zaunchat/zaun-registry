@@ -150,8 +150,9 @@ resource, no key. The steps are in the order they must happen.
    `"zaun-client": "file:../zaun-client-registry/target/dist/zaun-client-0.4.0.tgz"` to the
    release URL and run `bun install`, so `bun.lock` pins the released hash.
    Before bumping the zreg pin in a bot repository later, run the new `zreg validate` on that
-   repository first: README findings are errors in whole-tree mode, so a stricter zreg could
-   block every publish, including the weekly re-sign, until the catalog expires.
+   repository first, with `--previous <live catalog>` as the publish run passes it. A README
+   published unchanged only warns there, but any other new whole-tree rule an old file breaks
+   blocks every publish, including the weekly re-sign, until the catalog expires.
 7. **Set up each bot repository on GitHub**, as `crates/zreg/README.md` describes ("Create
    the GitHub repository" to "The first publish"):
    - teams `registry-maintainers` and `core`; triage or more only for maintainers; base

@@ -65,8 +65,8 @@ can be resolved with `cargo build --offline` when they are in the local cache.
 **Unverified until pushed.** `Cargo.lock` was resolved against the local clone, at a commit
 that exists only locally. `cargo build --locked` on CI fails until the `registry` branch of
 zaun-community is pushed. Then: re-resolve the lock against GitHub, and delete the
-`~/.cargo/git` checkout of that URL that the redirect created. `cargo deny check` has not
-run yet because cargo-deny is not installed; run it before Phase 1 is committed. The other
+`~/.cargo/git` checkout of that URL that the redirect created. cargo-deny is not installed
+globally; run it with `nix shell nixpkgs#cargo-deny -c cargo deny --offline check`. The other
 GitHub-only checks are listed in `spec/threat-model.md` under "Unverified until pushed".
 
 ## Rules

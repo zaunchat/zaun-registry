@@ -1,0 +1,3 @@
+expect = "E-PACKAGE"
+why = "The file is cut short by one byte."
+file = "package.zbot"

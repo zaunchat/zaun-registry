@@ -25,6 +25,12 @@ fn relative(text: &str, max: usize, exts: &[&str]) -> Result<(), String> {
 }
 
 fn media(text: &str) -> Result<(), String> {
+    if text.to_ascii_lowercase().ends_with(".svg") {
+        return Err(
+            "SVG is not accepted, because it can hold script; use a .png or .webp picture"
+                .to_owned(),
+        );
+    }
     relative(text, MEDIA_PATH_BYTES_MAX, &[".webp", ".png"])
 }
 

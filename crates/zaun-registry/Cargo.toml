@@ -18,6 +18,15 @@ toml.workspace = true
 url.workspace = true
 icu_normalizer.workspace = true
 icu_properties.workspace = true
+zeroize.workspace = true
+wasmparser.workspace = true
+sha2.workspace = true
+unicode-security.workspace = true
+spdx.workspace = true
+
+# Network fetching is native only; the browser verifier builds without it.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ureq.workspace = true
 
 [lints]
 workspace = true

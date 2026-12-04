@@ -1,0 +1,4 @@
+expect = "E-MEDIA"
+why = "An SVG file named .png."
+file = "icon.png"
+role = "icon"

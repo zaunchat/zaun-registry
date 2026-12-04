@@ -1,0 +1,4 @@
+expect = "E-MEDIA"
+why = "A chunk's CRC does not match."
+file = "icon.png"
+role = "icon"

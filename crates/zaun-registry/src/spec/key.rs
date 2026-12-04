@@ -35,6 +35,17 @@ impl From<PublisherId> for KeyId {
     }
 }
 
+impl std::str::FromStr for KeyId {
+    type Err = String;
+
+    /// Parses the 43-character base64url form, exactly as [`std::fmt::Display`] writes it.
+    fn from_str(text: &str) -> Result<Self, String> {
+        PublisherId::from_b64(text)
+            .map(Self)
+            .map_err(|e| format!("invalid key id: {e}"))
+    }
+}
+
 impl std::fmt::Display for KeyId {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.0.to_b64())

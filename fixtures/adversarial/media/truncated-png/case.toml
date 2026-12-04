@@ -1,0 +1,4 @@
+expect = "E-MEDIA"
+why = "The file ends inside IEND."
+file = "icon.png"
+role = "icon"

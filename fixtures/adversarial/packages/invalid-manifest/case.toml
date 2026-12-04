@@ -1,0 +1,3 @@
+expect = "E-MANIFEST"
+why = "The host's manifest rules refuse an IP address as a network host."
+file = "package.zbot"

@@ -1,0 +1,3 @@
+expect = "E-LIMIT"
+why = "The manifest JSON is nested deeper than 32 levels."
+file = "package.zbot"

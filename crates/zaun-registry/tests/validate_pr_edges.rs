@@ -1,0 +1,235 @@
+//! PR mode edge cases: overrides that must stay narrow, unreadable base files, the event's
+//! file list and label actors, and bot names checked against known catalogs.
+
+#![allow(clippy::unwrap_used, clippy::expect_used, missing_docs)]
+
+mod support;
+
+use support::registry::{
+    ADMIN, ASSETS, AUTHOR, BOT, Files, LISTING, NOW, REPO_ID, STRANGER, error_codes, event, github,
+    package, publisher_toml, row, serving, upload_url, validate,
+};
+use support::zbot::{Parts, key};
+use zaun_registry::build::{BuildInput, FetchSource, build};
+use zaun_registry::fetch::MockFetch;
+use zaun_registry::spec::{Catalog, HttpsUrl};
+use zaun_registry::validate::{Label, MAINTAINER_OVERRIDE, PrInput, validate_pr};
+
+const OVER: [(&str, u64); 1] = [(MAINTAINER_OVERRIDE, ADMIN)];
+
+#[test]
+fn an_override_never_grants_a_fresh_github_namespace() {
+    let base = Files::base("private", None);
+    let text = publisher_toml(&[("publisher-a", "active")]).replace(
+        "[[keys]]",
+        "[[namespaces]]\nname = \"io.github.mallory\"\ngithub_id = 1000001\n\n[[keys]]",
+    );
+    let head = base.clone().with("publishers/example.toml", &text);
+    let report = validate(
+        &base,
+        &head,
+        &event(AUTHOR, &OVER),
+        &github(),
+        &MockFetch::new(),
+        None,
+    );
+    assert_eq!(error_codes(&report), ["E-NAMESPACE"]);
+}
+
+#[test]
+fn unreadable_base_files_block_everyone_but_a_maintainer_repair() {
+    for path in ["publishers/example.toml", &format!("{BOT}/listing.toml")] {
+        let good = Files::base("private", Some(""));
+        let broken = good.clone().with(path, "x = [");
+        let by_stranger = validate(
+            &broken,
+            &good,
+            &event(STRANGER, &[]),
+            &github(),
+            &MockFetch::new(),
+            None,
+        );
+        assert!(
+            error_codes(&by_stranger).contains(&"E-PARSE"),
+            "{path}: {:?}",
+            by_stranger.diagnostics
+        );
+        // The repair is checked as if the file were new: a registry maintainer applies the
+        // override, since base cannot say who owns the file.
+        let repair = validate(
+            &broken,
+            &good,
+            &event(ADMIN, &OVER),
+            &github(),
+            &MockFetch::new(),
+            None,
+        );
+        assert!(repair.passed(), "{path}: {:?}", repair.diagnostics);
+    }
+}
+
+#[test]
+fn a_repair_of_an_unreadable_base_file_still_checks_every_release() {
+    let v1 = package("1.0.0", "publisher-a", "");
+    let rows = format!("{BOT}/releases.toml");
+    let good = Files::base("private", Some(&row("1.0.0", &v1)));
+    let broken = good.clone().with(&rows, "x = [");
+    let honest = serving(&[(upload_url("1.0.0"), v1.clone())]);
+    let repair = validate(
+        &broken,
+        &good,
+        &event(ADMIN, &OVER),
+        &github(),
+        &honest,
+        None,
+    );
+    assert!(repair.passed(), "{:?}", repair.diagnostics);
+    // The same repair also slips in a release signed by a key the publisher never listed,
+    // and one whose file is not the row's: both are checked as new rows.
+    let rogue = package("1.1.0", "publisher-b", "");
+    let other = package("1.2.0", "publisher-a", "");
+    let head = good.clone().with(
+        &rows,
+        &format!(
+            "{}{}{}",
+            row("1.0.0", &v1),
+            row("1.1.0", &rogue),
+            row("1.2.0", &other)
+        ),
+    );
+    let fetch = serving(&[
+        (upload_url("1.0.0"), v1),
+        (upload_url("1.1.0"), rogue),
+        (
+            upload_url("1.2.0"),
+            package(
+                "1.2.0",
+                "publisher-a",
+                r#","capabilities":{"network":["x.example"]}"#,
+            ),
+        ),
+    ]);
+    let report = validate(
+        &broken,
+        &head,
+        &event(ADMIN, &OVER),
+        &github(),
+        &fetch,
+        None,
+    );
+    let found = error_codes(&report);
+    assert!(found.contains(&"E-KEY-UNKNOWN"), "{found:?}");
+    assert!(found.contains(&"E-DIGEST"), "{found:?}");
+}
+
+#[test]
+fn moving_the_source_repository_needs_an_override() {
+    let (v1, v2) = (
+        package("1.0.0", "publisher-a", ""),
+        package("1.1.0", "publisher-a", ""),
+    );
+    let base = Files::base("private", Some(&row("1.0.0", &v1)));
+    let moved = row("1.1.0", &v2)
+        .replace("example/zaun-ping/", "example/zaun-ping2/")
+        .replace(&format!("repo_id = {REPO_ID}"), "repo_id = 99");
+    let head = base
+        .clone()
+        .with(
+            &format!("{BOT}/listing.toml"),
+            &LISTING.replace("zaun-ping\"", "zaun-ping2\""),
+        )
+        .with(
+            &format!("{BOT}/releases.toml"),
+            &format!("{}{moved}", row("1.0.0", &v1)),
+        );
+    let fetch = serving(&[
+        (upload_url("1.0.0"), v1),
+        (upload_url("1.1.0").replace("zaun-ping/", "zaun-ping2/"), v2),
+    ]);
+    let gh = github().repo("example", "zaun-ping2", 99);
+    let plain = validate(&base, &head, &event(AUTHOR, &[]), &gh, &fetch, None);
+    assert_eq!(error_codes(&plain), ["E-SOURCE-REPO"]);
+    let over = validate(&base, &head, &event(AUTHOR, &OVER), &gh, &fetch, None);
+    assert!(over.passed(), "{:?}", over.diagnostics);
+}
+
+#[test]
+fn the_event_file_list_and_label_actors_are_checked() {
+    let base = Files::base("private", None);
+    let mut ev = event(AUTHOR, &[]);
+    ev.changed_files = vec!["../etc/passwd".into(), ".github/workflows/x.yml".into()];
+    let report = validate(&base, &base, &ev, &github(), &MockFetch::new(), None);
+    assert_eq!(error_codes(&report), ["E-PATH", "E-PROTECTED-PATH"]);
+    let mut ev = event(AUTHOR, &[]);
+    ev.labels.push(Label {
+        name: MAINTAINER_OVERRIDE.into(),
+        actor: None,
+    });
+    let report = validate(&base, &base, &ev, &github(), &MockFetch::new(), None);
+    assert_eq!(error_codes(&report), ["E-LABEL-ACTOR"]);
+}
+
+/// A verified-looking catalog in which another publisher (`other`) lists a bot named Ping.
+fn known_catalog() -> Catalog {
+    let v1 = package("1.0.0", "publisher-a", "");
+    let files = Files::base("private", Some(&row("1.0.0", &v1)))
+        .without("publishers/example.toml")
+        .with(
+            "publishers/other.toml",
+            &publisher_toml(&[("publisher-a", "active")]),
+        )
+        .with(
+            &format!("{BOT}/listing.toml"),
+            &LISTING.replace("\"example\"", "\"other\""),
+        );
+    let loaded = files.load();
+    let fetch = serving(&[(support::registry::asset_url("1.0.0"), v1)]);
+    let policy = loaded.state.registry.clone().unwrap().policy;
+    let base: HttpsUrl = ASSETS.parse().unwrap();
+    let source = FetchSource::new(&fetch, &policy);
+    let input = BuildInput {
+        repo: &loaded.state,
+        packages: &source,
+        asset_base: &base,
+        now: NOW,
+        previous: None,
+        fetch: None,
+    };
+    build(&input).unwrap().catalog
+}
+
+fn named(name: &str, labels: &[(&str, u64)], known: &[&Catalog]) -> Vec<&'static str> {
+    let mut parts = Parts::ping("1.0.0");
+    parts.manifest = String::from_utf8(parts.manifest)
+        .unwrap()
+        .replace("\"Ping\"", &format!("\"{name}\""))
+        .into_bytes();
+    let pkg = parts.sign(&key("publisher-a"));
+    let base = Files::base("private", None);
+    let head = base.clone().bot(&row("1.0.0", &pkg));
+    let fetch = serving(&[(upload_url("1.0.0"), pkg)]);
+    let (base, head) = (base.load(), head.load());
+    let report = validate_pr(&PrInput {
+        base: &base.state,
+        head: &head,
+        event: &event(AUTHOR, labels),
+        github: &github(),
+        fetch: &fetch,
+        official: None,
+        known,
+    });
+    error_codes(&report)
+}
+
+#[test]
+fn bot_names_are_checked_against_known_catalogs() {
+    let known = known_catalog();
+    assert_eq!(
+        named("Pіng", &[], &[&known]),
+        ["E-CONFUSABLE"],
+        "Cyrillic і"
+    );
+    assert_eq!(named("Pіng", &OVER, &[&known]), Vec::<&str>::new());
+    assert_eq!(named("Pіng", &[], &[]), Vec::<&str>::new());
+    assert_eq!(named("Zaun Ping", &[], &[]), ["E-RESERVED-WORD"]);
+}

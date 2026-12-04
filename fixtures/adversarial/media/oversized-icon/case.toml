@@ -1,0 +1,5 @@
+expect = "E-LIMIT"
+why = "The icon is over the byte cap (lowered here to keep the fixture small)."
+file = "icon.png"
+role = "icon"
+max_bytes = 1024

@@ -93,6 +93,10 @@ fn spec_limits_table_matches_limits_rs() {
         ("preview file", size(PREVIEW_BYTES_MAX)),
         ("README", size(README_BYTES_MAX)),
         ("`catalog.json` a client reads", size(CATALOG_BYTES_MAX)),
+        (
+            "`catalog.json` size at which the builder warns",
+            size(CATALOG_WARN_BYTES),
+        ),
         ("history file a client reads", size(HISTORY_BYTES_MAX)),
         (
             "catalog passed to a host as a badge source",

@@ -1,0 +1,4 @@
+expect = "E-LIMIT"
+why = "The package is larger than the registry policy allows."
+file = "package.zbot"
+max_package_bytes = 1024

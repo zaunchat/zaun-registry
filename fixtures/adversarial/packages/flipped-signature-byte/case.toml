@@ -1,0 +1,3 @@
+expect = "E-SIGNATURE"
+why = "One bit of the signature is flipped."
+file = "package.zbot"

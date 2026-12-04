@@ -91,6 +91,9 @@ codes! {
     KeyChanged = "E-KEY-CHANGED", "Sign with the key of earlier releases, or ask maintainers for a key transition.";
     /// The key id is already a key of another publisher, or a registry key.
     KeyDuplicate = "E-KEY-DUPLICATE", "Generate a new key with `zbot keygen`; one key belongs to one publisher.";
+    /// A key file or signing-key variable is malformed, fails its checksum, is the wrong
+    /// kind, or is readable by others.
+    KeyFile = "E-KEY-FILE", "Use the whole file `zbot keygen` or `zreg keygen` wrote, of the right kind, with mode 0600.";
     /// The source repository is not the one earlier releases came from.
     SourceRepo = "E-SOURCE-REPO", "Release from the same repository, or ask maintainers to confirm the move.";
     /// The world is not supported.

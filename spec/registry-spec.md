@@ -43,6 +43,7 @@ here (uniqueness by key, rules across fields); the Rust types and their checks d
 24. [Authorization](#24-authorization)
 25. [Text, links and Markdown](#25-text-links-and-markdown)
 26. [Decisions](#26-decisions)
+27. [Key files](#27-key-files)
 
 ## 1. Terminology
 
@@ -185,8 +186,9 @@ collections/<slug>.toml
 - The directory name under `bots/` MUST equal the bot's `app_id`.
 - A publisher file's stem MUST be the publisher's handle.
 - An advisory file's stem MUST equal its `id`. A collection file's stem is its slug.
-- Every file is a plain file with a lowercase ASCII path. Links, submodules and Git LFS
-  pointers are refused ([section 24](#24-authorization)).
+- Every file is a plain file with an ASCII path. Paths that differ only in case are
+  refused, and so are links, submodules and Git LFS pointers
+  ([section 24](#24-authorization)).
 - Bot source code is not stored in the registry. A listing points at the source repository,
   and each release names the commit it was built from.
 - Packages are not stored in Git. They are re-hosted as release assets
@@ -246,14 +248,18 @@ Maintainers:
 Keys:
 
 - A key id belongs to one publisher. A change MUST NOT add a key id that another publisher
-  file lists as a proven key, or that is a registry id ([section 3](#3-registry-identity-registrytoml))
-  (`E-KEY-DUPLICATE`). A row that is not proven reserves nothing; registry maintainers
-  remove such rows when they conflict.
-- A key is **proven** once a release signed with it is merged for this publisher; the
-  release row's `key` field records it. Until then it counts for nothing but signing the
-  publisher's next release. It is never used for a domain proof of another release, and
-  never put in the catalog's `revoked_keys`.
-- Key rows are never removed. A key's status only moves forward: `active` to `retired` or
+  file lists as a proven key, that already signed a release, or that is a registry id
+  ([section 3](#3-registry-identity-registrytoml)) (`E-KEY-DUPLICATE`). A row that is not
+  proven reserves nothing. When the release that first proves a key would leave a copy of
+  its id in another publisher file, that change is refused until a registry maintainer
+  removes the copy.
+- A key is **proven** for the publisher whose file lists it once a release signed with it is
+  merged for one of its bots; the release row's `key` field records it. It stays proven
+  after the bot is transferred, as long as no other publisher file lists it. Until then it
+  counts for nothing but signing the publisher's next release. It is never used for a
+  domain proof of another release, and never put in the catalog's `revoked_keys`.
+- Key rows are never removed, except that a registry maintainer may remove a row that is not
+  proven for its publisher. A key's status only moves forward: `active` to `retired` or
   `revoked`, `retired` to `revoked`.
 - Only a key that is `active` on base may sign a new release. A key added or changed in a
   change MUST NOT sign a release in the same change. A new publisher therefore adds its file
@@ -277,8 +283,9 @@ namespace when it equals the namespace or starts with the namespace followed by 
 namespaces **overlap** when one sits under the other.
 
 A namespace MUST NOT be a public suffix: a name under which many unrelated people own names,
-like `io.github` or `app.netlify`. Registry CI checks the Public Suffix List; the Rust type
-refuses a built-in list of common ones. A namespace starting `io.github.` is exactly
+like `io.github` or `app.netlify`. The Rust type refuses a built-in list of common ones.
+Checking the whole Public Suffix List is planned ([section 26](#26-decisions)); until then,
+registry maintainers refuse a claim on any other public suffix. A namespace starting `io.github.` is exactly
 `io.github.<login>`.
 
 Every `app_id` MUST sit under a namespace its publisher holds. Two publishers MUST NOT hold
@@ -292,7 +299,9 @@ A publisher holds a namespace when it is proved one of two ways:
   (compared lowercase), and no other publisher holds it. The claim records that id as
   `github_id`, and the author is a maintainer of the publisher. No other account can claim
   it. If the account is later renamed, the namespace stays with the publisher.
-- **Domain namespace**: any other namespace. Reverse its labels to get a domain:
+- **Domain namespace**: any other namespace. It is held once a release of a bot under it,
+  listed by the publisher, is merged: that release passed the proof below. Reverse its
+  labels to get a domain:
   `org.example` gives `example.org`, `org.example.bots` gives `bots.example.org`. The file
   `https://<domain>/.well-known/zaun-publisher.txt` MUST list the key id of a **proven** key
   of the publisher, or the key that signs the release in the same change (whose signature
@@ -320,7 +329,10 @@ When the proof is checked:
   of `verified_namespaces`. Its bots stay listed without the "Namespace verified" signal. It
   does not stop the catalog from being published.
 
-A claim in a publisher file that is not held blocks no one and grants nothing.
+A claim in a publisher file that is not held blocks no one and grants nothing. A change that
+adds a claim overlapping a namespace another publisher holds, or a new bot under one, is
+refused (`E-NAMESPACE-TAKEN`). Whole-repository validation reports a claim that is not held
+and overlaps another publisher's claim as a warning; registry maintainers remove it.
 
 ### Reserved namespaces and words
 
@@ -396,6 +408,9 @@ Rules:
   never a URL and never contains `..`.
 - Pictures MUST be WebP or PNG. Registry CI checks the leading bytes, not only the name, and
   reads the dimensions from the header before decoding. SVG is never accepted.
+- Pictures MUST be still images. An animated PNG (an `acTL` chunk) or WebP (an animation
+  flag, `ANIM` or `ANMF`) is refused, because its frames multiply the pixels a decoder
+  makes beyond what the header shows. Nothing may follow the image's last chunk.
 - Every link follows [section 25](#25-text-links-and-markdown).
 - `why` keys are capability names (`message_content`, `members`, `presence`, `timers`,
   `attachments`, `voice`, `dms`, `storage_bytes`, `network`, `local_network`) or permission
@@ -470,8 +485,9 @@ Package rules, checked by registry CI for every new row:
   maintainer applied the `key-transition` label ([section 24](#24-authorization)). Hosts pin
   the key of the first install, so the catalog marks such a release `key_changed`.
 - `repo_id` MUST equal the id the GitHub API gives for `source.repo` now, and the `repo_id` of
-  the bot's previous release. A different id is refused (`E-SOURCE-REPO`) unless a registry
-  maintainer applies `maintainer-override`.
+  the bot's previous release. A different id is refused (`E-SOURCE-REPO`). A registry
+  maintainer's `maintainer-override` waives only the comparison with the previous release,
+  never a mismatch with the API's current id.
 - The header's `world` MUST be supported ([section 21](#21-compatibility)).
 - The manifest MUST pass the host's manifest validation, and MUST NOT have a member the
   host's manifest type does not define (`E-MANIFEST`). Its `name` MUST be a name of 1–32
@@ -479,6 +495,12 @@ Package rules, checked by registry CI for every new row:
   ([section 25](#25-text-links-and-markdown)); the host checks only their lengths. The
   component MUST be valid WebAssembly.
 - Manifest limits MUST be within the registry policy.
+
+For the review, registry CI compares the new release with the previous release that is not
+yanked. It fetches that release's file from its `url` and uses it only when it is the merged
+file (size, `SHA3-256`, header hash, key, `app_id` and version all match its row). Otherwise
+the comparison is unknown: the change is labelled `expands-permissions`, the review says so,
+and the new release's name is checked as if it were new.
 
 ## 9. Advisories
 
@@ -928,6 +950,12 @@ Revoked keys apply per registry. A host refuses and flags a bot signed by a key 
 catalog's `revoked_keys` when the bot was installed from that registry. A revocation in
 another configured registry's catalog is shown to the operator as a warning, not applied.
 
+A host or CLI that keeps this state in a file uses JSON
+`{"spec": 1, "registries": {"<registry id>": {"serial": <n>, "sha3": "<hex>"}}}`. A file that
+cannot be read or parsed fails closed (`E-CATALOG-SERIAL`); it is never taken as empty.
+Writers hold a lock while they change it, never lower a stored serial, and replace the file
+atomically.
+
 If a client must forget its stored serial (for example after a registry rotates its key), it
 needs an explicit operator action, such as a host command that resets the stored state for
 one registry id. A client never resets it on its own.
@@ -958,7 +986,8 @@ Registry CI and clients fetch packages, catalogs, histories and proofs with the 
 - at most `policy.max_package_bytes` bytes (65 MiB by default) for CI, at most the release's
   `size` for clients, counted after any content decoding;
 - a connect timeout of 10 seconds, and a whole-request timeout of 60 seconds for catalogs,
-  histories and proofs and 600 seconds for packages;
+  histories and proofs and 600 seconds for packages, for each request of a redirect chain
+  (so a chain of 4 requests is bounded by 4 times that);
 - no cookies and no credentials;
 - in registry CI, any failure or timeout fails the check (`E-FETCH`). It never passes.
 
@@ -982,7 +1011,11 @@ After a change is merged, the publish workflow:
 A mismatch at step 1 or 5 stops publishing that release. Only a release that passed step 5
 appears in the catalog. Its `url` is the registry's copy. Before signing, the workflow also
 validates the whole default branch, and compares it with the previously published catalog
-and history files: a release row may not disappear or change, except to become yanked.
+and history files: a release row may not disappear or change, except to become yanked. A
+release that was published and fails to build again (for example because its copy cannot
+be fetched) stops publishing, and so does a published bot directory that is gone: a bot
+leaves the catalog only when an advisory delists it. Every new row's key must be listed by
+the bot's publisher file, or be the key of an earlier accepted row of the bot.
 
 ## 18. `update_url`
 
@@ -1104,6 +1137,7 @@ holds every number in this table, and a test checks that the two agree.
 | preview file | 64 KiB |
 | README | 256 KiB |
 | `catalog.json` a client reads | 16 MiB |
+| `catalog.json` size at which the builder warns | 8 MiB |
 | history file a client reads | 16 MiB |
 | catalog passed to a host as a badge source | 8 MiB |
 | JSON nesting depth | 32 |
@@ -1119,7 +1153,8 @@ A registry MAY set lower limits in its own policy. It MUST NOT accept higher one
 ## 23. Error codes
 
 Registry tools report each finding with a stable code, a message and a hint. Every code is an
-error that blocks the change or the client action, except where marked.
+error that blocks the change or the client action, except the warning uses listed after the
+table.
 
 | Code | Meaning |
 |---|---|
@@ -1152,6 +1187,7 @@ error that blocks the change or the client action, except where marked.
 | `E-KEY-REVOKED` | the signing key is revoked |
 | `E-KEY-CHANGED` | the signing key differs from earlier releases |
 | `E-KEY-DUPLICATE` | the key id is another publisher's proven key, or a registry key |
+| `E-KEY-FILE` | a key file or signing-key variable is malformed, fails its checksum, is the wrong kind, or is readable by others ([section 27](#27-key-files)) |
 | `E-SOURCE-REPO` | the source repository id differs from earlier releases or from the API |
 | `E-WORLD` | the world is not supported |
 | `E-MANIFEST` | the manifest fails the host's validation, or has members the host does not define |
@@ -1173,6 +1209,37 @@ error that blocks the change or the client action, except where marked.
 | `E-HISTORY-HASH` | a history file does not match its hash in the catalog |
 | `E-YANKED` | a yanked release was asked for without naming and confirming it |
 
+Warnings, which never block:
+
+- `E-LIMIT`: `catalog.json` is over 8 MiB ([section 26](#26-decisions)).
+- `E-MEDIA`: a file in a bot directory that nothing names, so it is never published.
+- `E-MANIFEST`: a `why` key for something the release does not ask for.
+- `E-KEY-DUPLICATE`: a key id listed by several publishers that has signed nothing.
+- `E-NAMESPACE-TAKEN`: a claim that is not held overlaps another publisher's claim.
+- `E-RESERVED-WORD` and `E-CONFUSABLE` in whole-repository validation, since a maintainer
+  may have overridden them; a change that introduces the name gets the error.
+- `E-NAMESPACE-PROOF`: a domain proof that fails when the catalog is built.
+- `E-KEY-UNKNOWN`: an advisory names a key no publisher of this registry lists.
+- `E-PROTECTED-PATH`: a published bot directory is gone and an advisory delists the bot.
+- `E-DIGEST` or `E-FETCH`: the previous release's file could not be verified for the review.
+- `E-PARSE`: a collection names a bot the catalog does not list; it is left out.
+
+Codes also cover these cases, beyond the wording of the table:
+
+- `E-PARSE`: a file that exists on base but does not parse there, a missing listing or
+  releases file, a listing naming a missing publisher, and a collection naming a missing bot.
+- `E-PATH`: a file the registry layout does not allow.
+- `E-APPEND-ONLY`: a removed or backward key row, and a published release or bot that is
+  missing from a new build.
+- `E-DIGEST`: a row's key or header hash that is not the package's.
+- `E-FETCH`: the official catalog or a previous history was not given to the tool.
+- `E-CATALOG-EXPIRED`: the official catalog given to registry CI has expired.
+- `E-CATALOG-SERIAL`: the stored serial state cannot be read.
+- `E-CATALOG-FUTURE`: no current time is available.
+- `E-KEY-FILE`: a malformed pinned key, a key of the wrong kind given to a signing
+  function, and a failure of the random generator.
+- `E-KEY-UNKNOWN`: at build, a new row signed by a key its publisher file does not list.
+
 ## 24. Authorization
 
 Registry CI decides who may make a change. It reads registry maintainers, publisher files,
@@ -1183,13 +1250,22 @@ the numeric `pull_request.user.id` of the event, never by login.
 
 A change from an author who is not a registry maintainer may add or change files only under
 exactly one `bots/<app_id>/` directory and that bot's `publishers/<handle>.toml`, or only one
-publisher file. Every other path is refused (`E-PR-SHAPE`). This is an allowlist: a path is
-refused unless it matches.
+publisher file. Every other path is refused (`E-PR-SHAPE`), except the maintainer-only paths
+below (`E-PROTECTED-PATH`). This is an allowlist: a path is refused unless it matches.
 
 Only registry maintainers may delete anything: a bot directory, a publisher file, a release
 row, a file under a bot, or any file outside `bots/` and `publishers/` (`E-PROTECTED-PATH`).
 Only they change `registry.toml`, `advisories/`, `collections/` and repository
-configuration such as `.github/`.
+configuration: any path whose first segment starts with `.`, such as `.github/`. A published
+bot directory is never deleted, even by them: the publish workflow refuses to continue. To
+remove a published bot, they delist it with an advisory.
+
+A file that exists on base but does not parse there decides nothing about who may change
+it. Anyone else's change to it is refused (`E-PARSE`). A registry maintainer's change, or one
+a registry maintainer approves with `maintainer-override`, is checked as if the file were
+new: every release row in it is checked as a new row, and every maintainer and GitHub
+namespace in a publisher file is checked again. Since base cannot say who owns the file, a
+repair normally needs the override.
 
 The change is read as data, never executed. Registry CI refuses (`E-PATH`) a change that
 contains a symbolic link, a submodule, a Git LFS pointer or any file that is not a regular
@@ -1231,10 +1307,17 @@ cannot be checked. Only registry maintainers hold triage rights or higher on the
 `key-transition` also needs an author who is a base maintainer of the publisher. A release
 it lets through is marked `key_changed`.
 
+A gating label applies to the commit it was given for: registry CI counts it only when it
+was applied after the last push to the change, so a maintainer applies it again after
+reviewing new commits. This needs the label event's time from the GitHub API and is not
+implemented yet; until it is, the approval after the last push (SEC-16) is what binds an
+override to the reviewed commits.
+
 ### Network checks
 
 Registry CI checks through the network: the artifact, the official catalog (community
-profile), domain proofs, maintainer logins, label actors and repository ids. Any failure or
+profile, which MUST be current: an expired one is refused, `E-CATALOG-EXPIRED`), domain
+proofs, maintainer logins, label actors and repository ids. Any failure or
 timeout of any of these fails the change (`E-FETCH` or the specific code). It never passes.
 
 ## 25. Text, links and Markdown
@@ -1256,7 +1339,10 @@ need them; a name may not.
 
 A bot name, publisher name or handle whose Unicode confusable skeleton (UTS #39) equals that
 of another publisher's entry in the official or community catalog is refused
-(`E-CONFUSABLE`) unless a registry maintainer applies `maintainer-override`.
+(`E-CONFUSABLE`) unless a registry maintainer applies `maintainer-override`. Case never
+tells names apart: a name is compared by the skeleton of its lower-case form and by the
+skeleton of its own skeleton in lower case, and two names look alike when any of these are
+equal. So `PING`, `Ping` and a Cyrillic `Рing` look alike, and so do `AIice` and `alice`.
 
 ### Links
 
@@ -1290,13 +1376,37 @@ images are dropped. Heading ids get a fixed prefix. Links follow the link rules.
 These choices were made where the security requirements left room, or where this
 specification departs from them.
 
-- **Open: catalog size against the 16 MiB cap.** A script that writes the shapes of
-  [section 13](#13-the-catalog-catalogjson) produced a catalog of 5,000 bots from 2,500
-  publishers, each with a full listing and one stable release with a mid-sized manifest, of
-  about 15.5 MiB of compact JSON, about 3.2 KB per bot. Pre-releases and longer listings make
-  it larger. So a registry may reach the cap below 5,000 bots. This needs a decision before
-  a registry grows that far: a higher client cap, or a catalog split into parts. The publish
-  workflow will report the real size.
+- **Catalog size: keep the 16 MiB cap; sharding is the growth path.** A script that wrote
+  the shapes of [section 13](#13-the-catalog-catalogjson) produced a catalog of 5,000 bots
+  from 2,500 publishers, each with a full listing and one stable release with a mid-sized
+  manifest, of about 15.5 MiB of compact JSON, about 3.2 KB per bot. Pre-releases and longer
+  listings make it larger. The client cap stays at 16 MiB. The catalog builder warns when
+  `catalog.json` is over 8 MiB. Sharding, a catalog split into parts, is the documented
+  growth path for `spec` version 2, and a catalog over 8 MiB is its trigger. The builder
+  refuses to write a catalog over 16 MiB.
+
+- **Whole-repository errors a change brings in block it.** PR validation runs
+  whole-repository validation on base and on the merged result, and reports every error that
+  is new in the result, whatever file it sits in. So a change that passes never breaks
+  validation of the default branch, and the publish workflow never stalls on it.
+- **Held, not claimed.** Ownership of a namespace comes from what CI accepted: the recorded
+  `github_id` of a GitHub namespace, or a merged release under a domain namespace. A claim
+  that is not held is only a warning, so a squatter's claim never blocks the real owner.
+- **An expired official catalog is refused in CI.** CI keeps no stored serial, so the
+  catalog's expiry is what bounds the replay of an old official catalog that hides app ids
+  added since.
+- **Published bots leave only by advisory.** Deleting a published bot directory would drop
+  its history from the signed catalog, which SEC-17 forbids. A delisting advisory keeps the
+  record.
+- **The previous release is checked against its row.** A publisher can replace or delete
+  the file at a release URL after merge. The review never trusts it unless it is the merged
+  file, and an unknown comparison counts as widening.
+- **Per-request timeouts.** The fetch timeouts apply to each request of a redirect chain.
+  Time is read only through the clock seam, which has no monotonic clock, and the chain is
+  at most 4 requests.
+- **Public Suffix List not yet embedded.** No suffix-list crate is vendored for the offline
+  build. The built-in list stays the only automated check until one is added and
+  licence-checked.
 
 - **Proving a key at first use, not when it is added.** Possession is shown by the first
   release a key signs, which the registry verifies anyway. A key that is not proven reserves
@@ -1327,3 +1437,54 @@ specification departs from them.
 - **Schemas are published under a fixed `$id`** at the repository's raw URL. Definitions are
   repeated in each schema file rather than shared across files; all are generated and checked
   to be current, so the copies cannot drift.
+
+## 27. Key files
+
+Publishers (`zbot`) and registry operators (`zreg`) keep secret keys in the same file format.
+A key has a **kind**: `publisher` keys sign packages (context `zaun/v1/bot-package`) and
+`registry` keys sign catalogs (context `zaun/v1/registry-catalog`). A tool that needs one kind
+MUST refuse a key of the other kind (`E-KEY-FILE`).
+
+### Secret key file
+
+UTF-8 text, at most 4096 bytes, six lines:
+
+```
+-----BEGIN ZAUN SECRET KEY-----
+Kind: publisher
+Key-Id: <key id, 43 base64url characters>
+<secret key, 86 base64url characters>
+Checksum: <16 lowercase hex digits>
+-----END ZAUN SECRET KEY-----
+```
+
+- The secret key is the protocol's 64-byte composite secret key (the ML-DSA-65 seed, then the
+  Ed25519 secret key), in base64url without padding.
+- `Key-Id` is the key id of the matching public key. A reader derives the public key and
+  refuses the file when the id differs.
+- `Checksum` is the first 8 bytes of `SHA3-256("zaun/secret-key-file/v1" ‖ 0x00 ‖ kind ‖ 0x00 ‖
+  secret key)`, where `kind` is the ASCII of the `Kind` value. It finds a damaged, cut or
+  edited key. It is not a signature.
+- A reader ignores CR, spaces and tabs at the end of a line, and blank lines before and after
+  the armor. Anything else that differs is refused. An error never quotes the file.
+- A writer creates the file with mode 0600 and never replaces an existing file. On Unix, a
+  reader refuses a file that group or others may read or write.
+- In CI, the whole text is passed in an environment variable: `ZBOT_SIGNING_KEY` for a
+  publisher key, `ZREG_SIGNING_KEY` for a registry key. Tools never print or log it, and
+  never take a key on the command line.
+
+### Public key file
+
+The `.pub` file, written next to the secret key file with `.pub` appended to its name, is TOML
+that refuses unknown fields:
+
+```toml
+# Zaun publisher key. Share this file; keep the secret key private.
+kind = "publisher"
+id = "<key id>"
+key = "<1985-byte public key, base64url without padding>"
+```
+
+A reader refuses a file whose `id` is not the key id of `key` (`E-KEY-FILE`). For a publisher
+key, `id` is what a publisher file lists under `keys`; for a registry key, `key` is the
+`key` of `registry.toml` and `id` is the registry id.

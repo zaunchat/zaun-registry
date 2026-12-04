@@ -31,6 +31,11 @@ allow = [
     "0BSD",
 ]
 
+# webpki-roots ships the Mozilla CA bundle under CDLA-Permissive-2.0 (data, not code).
+exceptions = [
+    { allow = ["CDLA-Permissive-2.0"], crate = "webpki-roots" },
+]
+
 # The workspace crates are `publish = false`; check their licence (AGPL-3.0-only) too.
 [licenses.private]
 ignore = false

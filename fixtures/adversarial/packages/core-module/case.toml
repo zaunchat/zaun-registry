@@ -1,0 +1,3 @@
+expect = "E-WASM"
+why = "A core WebAssembly module, not a component."
+file = "package.zbot"

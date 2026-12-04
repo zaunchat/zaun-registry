@@ -1,0 +1,4 @@
+expect = "E-MEDIA"
+why = "A tiny file whose header claims 50000x50000 pixels."
+file = "shot.png"
+role = "picture"

@@ -1,0 +1,3 @@
+expect = "E-MANIFEST"
+why = "The manifest names `name` twice; the host refuses duplicate members."
+file = "package.zbot"

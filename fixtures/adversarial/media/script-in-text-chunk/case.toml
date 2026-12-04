@@ -1,0 +1,4 @@
+expect = "E-MEDIA"
+why = "Markup hidden in a PNG text chunk."
+file = "icon.png"
+role = "icon"

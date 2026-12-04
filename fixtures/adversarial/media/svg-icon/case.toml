@@ -1,0 +1,4 @@
+expect = "E-MEDIA"
+why = "SVG is never accepted."
+file = "icon.svg"
+role = "icon"

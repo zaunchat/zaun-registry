@@ -115,20 +115,30 @@ pub fn json_depth(bytes: &[u8]) -> usize {
     deepest
 }
 
+/// `E-LINK` when a field failed because it is not an allowed link, else `E-PARSE`.
+fn parse_failure(file: &str, message: String) -> Diagnostic {
+    let code = if message.contains("invalid HttpsUrl") {
+        ErrorCode::Link
+    } else {
+        ErrorCode::Parse
+    };
+    Diagnostic::error(code, message).in_file(file)
+}
+
 /// Parses TOML text with no size cap or checks; prefer [`read`].
 ///
 /// # Errors
-/// `E-PARSE` when the text is not TOML or does not match the type.
+/// `E-PARSE` when the text is not TOML or does not match the type; `E-LINK` for a link
+/// that is not allowed.
 pub fn from_toml<T: DeserializeOwned>(file: &str, text: &str) -> Result<T, Diagnostic> {
-    toml::from_str(text)
-        .map_err(|e| Diagnostic::error(ErrorCode::Parse, e.message().to_owned()).in_file(file))
+    toml::from_str(text).map_err(|e| parse_failure(file, e.message().to_owned()))
 }
 
 /// Parses JSON text with no size cap or checks; prefer [`read`].
 ///
 /// # Errors
-/// `E-PARSE` when the text is not JSON or does not match the type.
+/// `E-PARSE` when the text is not JSON or does not match the type; `E-LINK` for a link
+/// that is not allowed.
 pub fn from_json<T: DeserializeOwned>(file: &str, text: &str) -> Result<T, Diagnostic> {
-    serde_json::from_str(text)
-        .map_err(|e| Diagnostic::error(ErrorCode::Parse, e.to_string()).in_file(file))
+    serde_json::from_str(text).map_err(|e| parse_failure(file, e.to_string()))
 }

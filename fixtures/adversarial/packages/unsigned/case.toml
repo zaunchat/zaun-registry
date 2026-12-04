@@ -1,0 +1,3 @@
+expect = "E-UNSIGNED"
+why = "Registries refuse unsigned packages (SEC-1)."
+file = "package.zbot"

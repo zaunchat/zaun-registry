@@ -1,0 +1,4 @@
+expect = "E-MEDIA"
+why = "A PNG that is also an HTML page."
+file = "icon.png"
+role = "icon"

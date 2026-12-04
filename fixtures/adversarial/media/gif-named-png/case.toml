@@ -1,0 +1,4 @@
+expect = "E-MEDIA"
+why = "A GIF is not accepted."
+file = "icon.png"
+role = "icon"

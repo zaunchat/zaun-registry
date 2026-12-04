@@ -1,0 +1,3 @@
+expect = "E-PACKAGE"
+why = "The file does not start with ZBOT."
+file = "package.zbot"

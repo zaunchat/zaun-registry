@@ -270,7 +270,9 @@ Each requirement has one owner and one test. "Fixture" means a case in `fixtures
   maintainer of it on the base branch, or SEC-13's override. Logins are for display only.
   Owner: `crates/zaun-registry`. Test: unauthorized-author fixture; renamed-login case in
   simulate.
-- **SEC-9** Each namespace belongs to at most one publisher across the base branch.
+- **SEC-9** Each namespace is held by at most one publisher across the base branch. A claim
+  that is not held (no recorded GitHub id, or no merged release under a domain namespace)
+  reserves nothing and blocks no one.
   `io.github.<login>` is granted automatically only when `<login>` (lower-cased) is the
   current login of the PR author's numeric ID and no publisher already holds it. Owner:
   `crates/zaun-registry`. Test: two publishers claiming one namespace; login of another
@@ -403,7 +405,9 @@ Each requirement has one owner and one test. "Fixture" means a case in `fixtures
   Owner: `crates/zaun-registry`, site. Test: `javascript:`, `https://user@host`,
   `https://127.0.0.1` fixtures.
 - **SEC-32** Media is WebP or PNG only. Magic bytes must match the extension. Dimensions are
-  read from the header and capped before decoding. Byte caps apply. The site build
+  read from the header and capped before decoding. Animated images are refused, since frames
+  multiply the pixels beyond the header. Markup in any chunk that holds no pixels is refused.
+  Byte caps apply. The site build
   re-encodes every image and strips metadata, so it never serves publisher bytes. SVG is
   never accepted. Owner: `crates/zaun-registry`, site. Test: SVG, polyglot,
   decompression-bomb and EXIF-location fixtures.

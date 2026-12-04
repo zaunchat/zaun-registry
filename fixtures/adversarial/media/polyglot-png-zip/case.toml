@@ -1,0 +1,4 @@
+expect = "E-MEDIA"
+why = "A PNG with a ZIP archive appended."
+file = "icon.png"
+role = "icon"

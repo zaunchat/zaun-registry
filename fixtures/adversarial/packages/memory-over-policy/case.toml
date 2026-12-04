@@ -1,0 +1,4 @@
+expect = "E-LIMIT"
+why = "The manifest asks for more memory than the policy allows."
+file = "package.zbot"
+max_memory_bytes = 268435456

@@ -2,9 +2,9 @@
 resolver = "3"
 members = [
     "crates/zaun-registry",
+    "crates/zaun-registry-wasm", # browser verifier for .zbot files and catalogs
     # Planned (later phases):
     # "crates/zreg",               # operator CLI: init, validate, build, sign, verify, aggregate, review
-    # "crates/zaun-registry-wasm", # browser verifier for .zbot files and catalogs
 ]
 
 [workspace.package]
@@ -25,6 +25,16 @@ toml = "0.9"
 url = "2.5"
 icu_normalizer = { version = "2.4", default-features = false, features = ["compiled_data"] }
 icu_properties = "2.4"
+zeroize = "1.8"
+wasm-bindgen = "=0.2.130"
+js-sys = "0.3"
+# Supply-chain checks: the same wasmparser as the host's wasmtime 51, the host's ureq.
+wasmparser = { version = "0.263", default-features = false, features = ["std", "validate", "features", "component-model", "simd"] }
+ureq = { version = "3.5", default-features = false, features = ["rustls"] }
+sha2 = "0.11"
+unicode-security = "0.1.2"
+# Licence expressions in listings.
+spdx = "0.13"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

@@ -1,0 +1,4 @@
+expect = "E-MEDIA"
+why = "Icons are square."
+file = "icon.png"
+role = "icon"

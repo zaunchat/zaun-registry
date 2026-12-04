@@ -1,0 +1,3 @@
+expect = "E-WASM"
+why = "A shared memory needs the threads proposal, which the host leaves off."
+file = "package.zbot"

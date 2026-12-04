@@ -1,0 +1,4 @@
+expect = "E-MEDIA"
+why = "Icons are at least 64 px."
+file = "icon.png"
+role = "icon"

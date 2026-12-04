@@ -99,6 +99,9 @@ pub const PREVIEW_BYTES_MAX: usize = 64 << 10;
 pub const README_BYTES_MAX: usize = 256 << 10;
 /// Bytes of `catalog.json` a client reads.
 pub const CATALOG_BYTES_MAX: usize = 16 << 20;
+/// Bytes of `catalog.json` above which the catalog builder warns: the trigger for sharding
+/// the catalog (a later `spec` version). Not a limit; the 16 MiB cap still applies.
+pub const CATALOG_WARN_BYTES: usize = 8 << 20;
 /// Bytes of a history file a client reads.
 pub const HISTORY_BYTES_MAX: usize = 16 << 20;
 /// Bytes of a catalog an app passes to a host as a badge source.

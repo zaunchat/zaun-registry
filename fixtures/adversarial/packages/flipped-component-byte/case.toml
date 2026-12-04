@@ -1,0 +1,3 @@
+expect = "E-PACKAGE"
+why = "The component no longer matches the hash the header signs."
+file = "package.zbot"

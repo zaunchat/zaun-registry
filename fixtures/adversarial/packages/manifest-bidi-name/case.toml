@@ -1,0 +1,3 @@
+expect = "E-MANIFEST"
+why = "The bot name hides a right-to-left override (SEC-30)."
+file = "package.zbot"

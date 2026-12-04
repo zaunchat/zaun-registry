@@ -1,0 +1,3 @@
+expect = "E-PACKAGE"
+why = "The manifest's version is not the header's."
+file = "package.zbot"

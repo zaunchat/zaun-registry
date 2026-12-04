@@ -1,0 +1,3 @@
+expect = "E-MANIFEST"
+why = "The manifest has a member the host does not define."
+file = "package.zbot"

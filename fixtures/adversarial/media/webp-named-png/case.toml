@@ -1,0 +1,4 @@
+expect = "E-MEDIA"
+why = "The magic bytes say WebP, the name says PNG."
+file = "icon.png"
+role = "icon"

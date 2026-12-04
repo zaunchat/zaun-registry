@@ -9,8 +9,8 @@
 // `npm run build` runs it with --optional first (prebuild). A failed or skipped build leaves
 // public/wasm/ untouched; a deploy sets REQUIRE_VERIFIER=1 so a missing checker fails `npm test`.
 //
-// Steps: cargo build --release --target wasm32-unknown-unknown (size-tuned through CARGO_PROFILE_*
-// variables, so Cargo.toml is untouched), wasm-bindgen --target web (the exact version the
+// Steps: cargo build --release --locked --target wasm32-unknown-unknown (size-tuned through
+// CARGO_PROFILE_* variables, so Cargo.toml is untouched), wasm-bindgen --target web (the exact version the
 // workspace pins), wasm-opt -Oz when binaryen is on PATH or `nix shell nixpkgs#binaryen` works,
 // then both files named by content hash. public/wasm/manifest.json names them; the page reads
 // it at build time. Nothing here is fetched at run time from anywhere but the site itself.
@@ -83,8 +83,10 @@ if (targets.error || !targets.stdout.includes('wasm32-unknown-unknown')) {
   give_up('the wasm32-unknown-unknown target is not installed (rustup target add wasm32-unknown-unknown)');
 }
 
-console.log('wasm-build: cargo build --release --target wasm32-unknown-unknown');
-const cargoArgs = ['build', '--release', '--target', 'wasm32-unknown-unknown', '-p', CRATE];
+console.log('wasm-build: cargo build --release --locked --target wasm32-unknown-unknown');
+// --locked: build exactly what Cargo.lock pins, never a newer resolution (a deploy fetches
+// with CARGO_NET_OFFLINE=false; a stale lock then fails instead of being rewritten).
+const cargoArgs = ['build', '--release', '--locked', '--target', 'wasm32-unknown-unknown', '-p', CRATE];
 if (process.env.CARGO_NET_OFFLINE !== 'false') cargoArgs.push('--offline');
 const built = run('cargo', cargoArgs);
 if (built.error || built.status !== 0) give_up('cargo build failed');

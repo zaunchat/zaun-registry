@@ -1,8 +1,9 @@
 # A zreg release from a `zreg-v<version>` tag: static Linux binaries (x86_64 and aarch64,
 # musl) and macOS binaries (x86_64 and aarch64), each as zreg-v<version>-<target>.tar.gz with
-# a .sha256 file and a build provenance attestation. The release is created as a draft,
-# the files are attached, then it is published, so an immutable release locks with every
-# file in place. Run it by hand to build without releasing.
+# a .sha256 file and a build provenance attestation, and a CycloneDX SBOM of zreg's
+# dependencies (zreg-v<version>.cdx.json) attested for every tarball. The release is created
+# as a draft, the files are attached, then it is published, so an immutable release locks
+# with every file in place. Run it by hand to build without releasing.
 #
 # Registry workflows download zreg-v<version>-x86_64-unknown-linux-musl.tar.gz and check it
 # against the zreg-sha256 their caller pins. That asset name is a contract with
@@ -151,9 +152,55 @@ jobs:
             zaun-registry/dist/*.sha256
           if-no-files-found: error
 
+  # The SBOM lists the crates Cargo.lock pins for zreg's normal build, for the Linux target
+  # registry workflows download. Tag builds only: a test build by hand may carry a [patch].
+  sbom:
+    name: SBOM (CycloneDX)
+    needs: version
+    if: startsWith(github.ref, 'refs/tags/zreg-v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install cargo-cyclonedx
+        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
+        with:
+          tool: cargo-cyclonedx@0.5.10
+          fallback: none
+
+      - name: Generate
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#zreg-v}"
+          cargo fetch --locked
+          cargo cyclonedx --manifest-path crates/zreg/Cargo.toml --format json --spec-version 1.5 \
+            --target x86_64-unknown-linux-musl --override-filename zreg-sbom
+          sbom=crates/zreg/zreg-sbom.json
+          if [[ ! -f "$sbom" ]]; then
+            echo "::error::cargo cyclonedx did not write $sbom."
+            ls -la crates/zreg
+            exit 1
+          fi
+          jq -e '.bomFormat == "CycloneDX" and (.components | length > 0)' "$sbom" > /dev/null
+          mkdir -p dist
+          cp "$sbom" "dist/zreg-v${version}.cdx.json"
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zreg-sbom
+          path: dist/*.cdx.json
+          if-no-files-found: error
+
   release:
     name: GitHub release
-    needs: [version, build]
+    needs: [version, build, sbom]
     if: startsWith(github.ref, 'refs/tags/zreg-v')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -173,10 +220,24 @@ jobs:
         working-directory: ${{ runner.temp }}/dist
         run: sha256sum --check --strict ./*.sha256
 
+      - name: Name the SBOM
+        id: sbom
+        run: |
+          set -euo pipefail
+          path="$RUNNER_TEMP/dist/zreg-v${GITHUB_REF_NAME#zreg-v}.cdx.json"
+          test -f "$path"
+          echo "path=$path" >> "$GITHUB_OUTPUT"
+
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/dist/*.tar.gz
+
+      - name: Attest the SBOM
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: ${{ runner.temp }}/dist/*.tar.gz
+          sbom-path: ${{ steps.sbom.outputs.path }}
 
       # With files given, `gh release create` makes a draft, uploads each file, then publishes
       # (gh 2.104 documents this under "Immutable Releases" in its help).
@@ -200,11 +261,13 @@ jobs:
             echo '```'
             echo
             echo "Check a download with \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`."
+            echo "The SBOM, zreg-v$version.cdx.json, lists the crates it is built from; check its"
+            echo "attestation with \`--predicate-type https://cyclonedx.org/bom\`."
           } > "$RUNNER_TEMP/notes.md"
           prerelease=()
           if [[ "$version" == *-* ]]; then
             prerelease=(--prerelease)
           fi
-          gh release create "$GITHUB_REF_NAME" "$dist"/*.tar.gz "$dist"/*.sha256 \
+          gh release create "$GITHUB_REF_NAME" "$dist"/*.tar.gz "$dist"/*.sha256 "$dist"/*.cdx.json \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "zreg $version" \
             --notes-file "$RUNNER_TEMP/notes.md" "${prerelease[@]}"

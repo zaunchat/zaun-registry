@@ -67,6 +67,8 @@ pub struct BotRow {
     pub world: String,
     /// The latest release of each channel.
     pub latest: LatestVersions,
+    /// The date of the earliest release the registry lists, yanked ones included.
+    pub first_released: Date,
     /// The trust signals of the shown release.
     pub trust: Trust,
     /// Advisories of its registry that cover the shown version and are not withdrawn.

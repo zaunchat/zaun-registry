@@ -4,7 +4,7 @@
 
 use serde::Serialize;
 use zaun_registry::spec::{
-    Advisory, CatalogPublisher, Category, KeyId, Origin, Profile, RevokedKey,
+    Advisory, CatalogPublisher, Category, KeyId, Origin, Profile, RegistryKey, RevokedKey,
 };
 
 /// The format version of the generated files.
@@ -67,6 +67,9 @@ pub struct RegistryRow {
     pub profile: Profile,
     /// Where the catalog is published.
     pub catalog_url: String,
+    /// The pinned registry public key the catalog verified with (base64url, as in its
+    /// `.pub` file). Its key id is `id`.
+    pub key: RegistryKey,
     /// The registry's page.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub homepage: Option<String>,

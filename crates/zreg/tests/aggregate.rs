@@ -156,6 +156,17 @@ fn good_sources_are_verified_and_written() {
     );
     assert_eq!(manifest["sources"][0]["registryId"], id.as_str());
     assert_eq!(read(&out, "registries.json")[0]["bots"], 1);
+    // The pinned key, so the site can print a host's `[[bots.registry]] key`.
+    assert_eq!(
+        read(&out, "registries.json")[0]["key"],
+        public_b64("official").as_str()
+    );
+    // The earliest listed release date, for "newest bots" without reading every detail.
+    assert_eq!(
+        bots[0]["firstReleased"],
+        detail["releases"][0]["release"]["date"]
+    );
+    assert_eq!(detail["summary"]["firstReleased"], bots[0]["firstReleased"]);
     // A second run replaces its own output.
     let again = aggregate(&[arg("official", &official, "official")], &[], &out, LATER);
     assert_eq!(again.code, 0, "{again:?}");

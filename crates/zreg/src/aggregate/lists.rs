@@ -24,6 +24,7 @@ pub fn registries(shown: &[Shown<'_>]) -> Vec<RegistryRow> {
                 label: s.src.arg.label,
                 profile: c.registry.profile,
                 catalog_url: c.registry.catalog_url.to_string(),
+                key: s.src.arg.key.clone(),
                 homepage: c.registry.homepage.as_ref().map(ToString::to_string),
                 serial: c.serial,
                 issued_at: c.issued_at,

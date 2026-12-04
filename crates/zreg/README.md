@@ -484,8 +484,8 @@ every file.
 | File | Holds |
 |---|---|
 | `manifest.json` | `spec` (1), `generatedBy`, `generatedAt`, each source's `registryId`, `serial` and catalog `sha3`, and the warnings |
-| `registries.json` | one row per source: `source`, `name`, `id`, `origin`, `label`, `profile`, `catalogUrl`, `homepage`, `serial`, `issuedAt`, `expires`, `expired`, `bots` (how many are shown), `revokedKeys` |
-| `bots.json` | one row per shown bot, ordered by app id: name, summary, description, publisher, origin and registry, shown version, channel and date, icon, commands, reach (internet hosts, reads all messages), categories, tags, licence, permission names, capability flags, local network, storage, events, memory and CPU, package size, world, latest version per channel, trust signals and covering advisories |
+| `registries.json` | one row per source: `source`, `name`, `id`, `origin`, `label`, `profile`, `catalogUrl`, `key` (the pinned registry public key, base64url), `homepage`, `serial`, `issuedAt`, `expires`, `expired`, `bots` (how many are shown), `revokedKeys` |
+| `bots.json` | one row per shown bot, ordered by app id: name, summary, description, publisher, origin and registry, shown version, channel and date, icon, commands, reach (internet hosts, reads all messages), categories, tags, licence, permission names, capability flags, local network, storage, events, memory and CPU, package size, world, latest version per channel, `firstReleased` (the earliest release date the registry lists, yanked ones included), trust signals and covering advisories |
 | `bots/<app_id>.json` | `summary` (the same row), `listing`, `publisher`, `files` (each with its `media` path), `readme`, `previews`, `releases` (every release with its delta, permission names, capability flags, `revoked` and covering advisory ids, highest first) and `advisories` |
 | `publishers.json` | one row per publisher with a shown bot: `slug`, `handle`, `name`, `registry`, the publisher file and its verified namespaces, and its bots |
 | `categories.json` | each category with a bot, in the specification's order, with its bots |

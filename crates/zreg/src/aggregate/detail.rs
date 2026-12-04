@@ -113,6 +113,14 @@ pub fn build(
         size: release.size,
         world: release.world.to_string(),
         latest: latest(bot),
+        first_released: files
+            .history
+            .releases
+            .iter()
+            .map(|r| &r.date)
+            .min_by(|a, b| a.as_str().cmp(b.as_str()))
+            .unwrap_or(&release.date)
+            .clone(),
         trust: signals(src.origin, reg, publisher.0, &bot.app_id, release),
         advisories: covering(&catalog.advisories, bot, release),
         previews: files.previews.len(),

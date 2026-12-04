@@ -7,7 +7,7 @@
 // - no raw hex colours in src/styles outside tokens.css;
 // - the performance and CSP budgets in perf-budget.mjs (HTML size, search index, verifier).
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
 import { createHash } from 'node:crypto';
 import { checkBudgets } from './perf-budget.mjs';
 
@@ -30,6 +30,15 @@ const files = walk(DIST);
 const pages = files.filter((f) => f.endsWith('.html'));
 const problems = [];
 const report = [];
+
+// Every self-hosted font ships with its licence (SIL OFL 1.1), served at /fonts/<family>.txt.
+for (const font of files.filter((f) => f.endsWith('.woff2'))) {
+  const family = basename(font).replace(/-(latin|latin-ext)-.*$/, '');
+  const licence = join(DIST, 'fonts', `${family}.txt`);
+  if (!existsSync(licence) || !readFileSync(licence, 'utf8').includes('SIL Open Font License')) {
+    problems.push(`${relative(DIST, font)}: no licence at fonts/${family}.txt`);
+  }
+}
 
 // The base path the site was built with: the prefix of the first script or stylesheet URL.
 function localFile(url) {

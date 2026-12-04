@@ -25,6 +25,7 @@ import Tabs from '../components/ui/Tabs.astro';
 import Toggletip from '../components/ui/Toggletip.astro';
 import TrustRow from '../components/ui/TrustRow.astro';
 import Base from '../layouts/Base.astro';
+import { href } from '../lib/url';
 import { ICONS, type IconName } from '../lib/icons';
 import { hostCommand } from '../components/detail/install';
 import { INSTALL_CHECK, signedBy } from '../lib/trust';
@@ -245,16 +246,19 @@ const FENCE: FenceFact[] = [
               <p class="small"><strong>Bricolage Grotesque</strong> · display, width 78–86%</p>
               <p class="type-card__sample type-card__sample--display">Gatekeeper</p>
               <p class="small muted">Names, headings, the wordmark. Weight 700–790.</p>
+              <p class="small">SIL Open Font License 1.1 · <a href={href('/fonts/bricolage-grotesque.txt')}>Licence<span class="visually-hidden"> of Bricolage Grotesque</span></a></p>
             </div>
             <div class="type-card">
               <p class="small"><strong>Atkinson Hyperlegible Next</strong> · text</p>
               <p class="type-card__sample type-card__sample--text">Il1 O0 rn</p>
               <p class="small muted">Everything people read. Easily confused letters stay distinct.</p>
+              <p class="small">SIL Open Font License 1.1 · <a href={href('/fonts/atkinson-hyperlegible-next.txt')}>Licence<span class="visually-hidden"> of Atkinson Hyperlegible Next</span></a></p>
             </div>
             <div class="type-card">
               <p class="small"><strong>Atkinson Hyperlegible Mono</strong> · code</p>
               <p class="type-card__sample type-card__sample--mono">/ping 0O</p>
               <p class="small muted">Commands, hosts, app ids, digests. Never for labels.</p>
+              <p class="small">SIL Open Font License 1.1 · <a href={href('/fonts/atkinson-hyperlegible-mono.txt')}>Licence<span class="visually-hidden"> of Atkinson Hyperlegible Mono</span></a></p>
             </div>
           </div>
           <ol class="type-scale" role="list">

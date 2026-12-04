@@ -1,7 +1,7 @@
 /*
  * Self-hosted fonts (SIL Open Font License 1.1), latin and latin-ext only. The browser fetches
  * a file only when the page uses a character in its unicode-range. Nothing is loaded from
- * another origin.
+ * another origin. Each family's licence is served at /fonts/<family>.txt (src/pages/fonts/).
  *
  *   Bricolage Grotesque  display  wght 200–800, wdth 75–100  (Ateliertriay)
  *   Atkinson Hyperlegible Next  text  wght 200–800  (Braille Institute)

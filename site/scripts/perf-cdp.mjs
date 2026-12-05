@@ -27,7 +27,7 @@ function findChromium() {
 export async function launch({ width = 1440, height = 900, insecure = false } = {}) {
   // CDP_HTTP=http://127.0.0.1:PORT: use a browser that is already running (for example one
   // started by a machine's own isolated QA script) instead of launching one. It is left running.
-  if (process.env.CDP_HTTP) return attach(process.env.CDP_HTTP.replace(/\/$/, ''));
+  if (process.env.CDP_HTTP) return attach(process.env.CDP_HTTP.replace(/\/$/, ''), insecure);
   const bin = findChromium();
   const profile = join(ROOT, 'target', 'perf', 'profile', String(process.pid));
   mkdirSync(profile, { recursive: true });
@@ -80,8 +80,9 @@ export async function launch({ width = 1440, height = 900, insecure = false } = 
   };
 }
 
-/** A browser someone else started: new pages are opened and closed in it, the browser stays. */
-async function attach(http) {
+/** A browser someone else started: new pages are opened and closed in it, the browser stays.
+ *  `insecure` accepts the local test server's certificate on each page instead of by flag. */
+async function attach(http, insecure) {
   const info = await (await fetch(`${http}/json/version`)).json();
   return {
     version: info.Browser ?? 'attached',
@@ -89,6 +90,7 @@ async function attach(http) {
       const res = await fetch(`${http}/json/new?about:blank`, { method: 'PUT' });
       const { webSocketDebuggerUrl, id } = await res.json();
       const page = await connect(webSocketDebuggerUrl);
+      if (insecure) await page.send('Security.setIgnoreCertificateErrors', { ignore: true });
       page.close = async () => {
         page.ws.close();
         await fetch(`${http}/json/close/${id}`).catch(() => {});

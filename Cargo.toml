@@ -15,7 +15,7 @@ publish = false
 license = "AGPL-3.0-only"
 
 [workspace.dependencies]
-zaun-community-protocol = { git = "https://github.com/zaunchat/zaun-community", branch = "registry" }
+zaun-community-protocol = { git = "https://github.com/zaunchat/zaun-community", rev = "73332ded678240c1c4e417501d25a883015e100d" }
 schemars = "1.2"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -54,11 +54,6 @@ unwrap_used = "warn"
 expect_used = "warn"
 disallowed_methods = "deny"
 disallowed_types = "deny"
-
-# Builds against the local `registry` worktree of zaun-community until that branch is pushed.
-# Remove this table once the git dependency resolves on its own.
-[patch."https://github.com/zaunchat/zaun-community"]
-zaun-community-protocol = { path = "../zaun-community-registry/crates/zaun-community-protocol" }
 
 # Line tables only: test binaries stay small (full debug info made each zreg test ~176 MB).
 [profile.dev]

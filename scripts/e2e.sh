@@ -221,11 +221,14 @@ key = "$key"
 mirror_dir = "$E2E/mirror"
 EOF
   host bot registry list --data-dir "$DATA" >"$out" 2>&1 || fail "bot registry list failed: $(tail -c 300 "$out")"
-  grep -q 'registry "official" skipped' "$out" || fail "the built-in placeholder registries should be skipped with a note"
+  # The built-in registries are listed with their compiled-in keys and marks (their catalogs
+  # may not be reachable from here; that is reported per registry, not as a failure).
+  grep -q '  mark official$' "$out" && grep -q '  mark community$' "$out" \
+    || fail "the built-in official and community registries should be listed with their marks: $(head -c 400 "$out")"
   grep -q "key $(get registry_id)  mark third_party" "$out" || fail "bot registry list: $(cat "$out")"
   start_driver
   put community "$(cat "$STATE/driver/community")"
-  detail "registry list: e2e third_party, built-ins skipped; community $(get community | cut -c1-8)…"
+  detail "registry list: e2e third_party, built-ins official and community; community $(get community | cut -c1-8)…"
 }
 
 s_search() {

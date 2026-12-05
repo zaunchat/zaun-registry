@@ -1670,6 +1670,7 @@ dependencies = [
 [[package]]
 name = "zaun-community-protocol"
 version = "0.4.1"
+source = "git+https://github.com/zaunchat/zaun-community?rev=73332ded678240c1c4e417501d25a883015e100d#73332ded678240c1c4e417501d25a883015e100d"
 dependencies = [
  "aes-gcm",
  "base64",

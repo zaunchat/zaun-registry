@@ -66,162 +66,83 @@ ZAUN_REGISTRY_BLESS=1 cargo test -p zaun-registry --test schemas
 
 ### The zaun-community dependency
 
-`zaun-community-protocol` is a git dependency on the `registry` branch of zaun-community.
-The workspace `[patch]` builds it from the local worktree `../zaun-community-registry`.
-Cargo still resolves the git source once. Until that branch is pushed, re-resolve
-`Cargo.lock` (for example after `cargo update`) by pointing the URL at the local clone:
+`zaun-community-protocol` is a git dependency on zaun-community, pinned by commit (`rev`) to
+the `registry` branch. zaun-community, zaun-bot and zaun-client pin this repository the same
+way, and every repository names the same protocol commit, so a graph holds one protocol
+crate. To move a pin, push the other repository first, change the `rev`, and re-resolve with
+`cargo fetch`. cargo-deny, actionlint and zizmor are not installed globally; run them
+through `nix shell` as above.
 
-```sh
-CARGO_NET_GIT_FETCH_WITH_CLI=true GIT_CONFIG_COUNT=1 \
-  GIT_CONFIG_KEY_0=url.$HOME/projects/zaun-community.insteadOf \
-  GIT_CONFIG_VALUE_0=https://github.com/zaunchat/zaun-community \
-  cargo build
-```
+**Builds share the machine.** Run every cargo command throttled and one at a time:
+`systemd-run --user --scope -q -p IOWriteBandwidthMax="/dev/nvme1n1 150M" -p CPUWeight=20 --
+cargo … -j 6`. Test what changed, and the whole workspace once before a commit. Clean with
+`cargo clean --profile dev`, never plain `cargo clean` (target/ holds logs and demo keys).
+Headless browsers only through `~/projects/zaun-web/scripts/qa-browser.sh`
+(`CDP_HTTP=http://127.0.0.1:PORT` makes `site/scripts/perf-cdp.mjs` attach to it).
 
-Ordinary builds need nothing special once `Cargo.lock` exists. New crates.io dependencies
-can be resolved with `cargo build --offline` when they are in the local cache. cargo-deny,
-actionlint and zizmor are not installed globally; run them through `nix shell` as above.
+## What is live (5 December 2026)
 
-## Going live
+- **Repositories:** `zaunchat/zaun-registry` (`main`), `zaunchat/official-bots` and
+  `zaunchat/community-bots` (`main`, protected), and `registry` branches of zaun-community,
+  zaun-bot, zaun-client and docs. zaun-web has no remote: its `registry` branch is local only,
+  on top of `redesign`.
+- **Releases:** zreg `zreg-v0.1.0`, `0.1.1` and `0.1.2` (immutable, attested, with an SBOM);
+  zaun-client `zaun-v0.5.0`, tagged on its `registry` branch. Both bot repositories pin zreg
+  0.1.2 by commit and SHA-256.
+- **Keys:** the official and community registry keys, and the official publisher key, are in
+  `~/projects/zaun-release-keys/{registry,publisher}/` (0700, outside every repository;
+  `~/.config` does not survive a reboot on this machine). The registry secret keys are also the
+  `ZREG_SIGNING_KEY` secret of each bot repository's `publish` environment. Back them up offline.
+  Official registry id `r0HZNlURVtQ3xfQDMxfyzRtvLr8LrZz3ULRPxMoCjic`, community
+  `iGJKDGbKvT6pEt0AzLh9MNJtKULj1ssRD2CZlS0wHLk`, publisher `zaun`
+  `DquaRhfIhonUOVXnK1Y2WCuz12m6d9bPe9WbA7va4Gk`.
+- **Registries:** both catalogs are signed and served from Pages. The official one lists Poll,
+  Welcome, Dice and Reminders (`chat.zaun.*` 1.0.0), whose source is `official-bots/sources/`.
+  The `chat.zaun` proof is served at `https://zaun.chat/.well-known/zaun-publisher.txt` by the
+  Cloudflare Worker `zaun-publisher-proof` (`official-bots/proof/`), a custom domain for the
+  bare `zaun.chat`: every other path there answers 404 until something else takes the apex.
+- **Marketplace:** `https://zaunchat.github.io/zaun-registry/`, rebuilt hourly and on push.
+  `ZAUN_APP_URL` is unset: the deployed app has no `/install-bot` yet.
+- **GitHub settings:** in both bot repositories a `main` ruleset (pull request, one code-owner
+  approval, stale approvals dismissed, approval of the last push, the `zaun-registry/validate`
+  status from GitHub Actions, up to date, no force push or deletion; organisation admins may
+  bypass when merging a pull request), a `*@*` tag ruleset (no update or deletion, no bypass),
+  immutable releases, read-only workflow tokens, the `publish` and `github-pages`
+  environments limited to `main`, and an Actions policy allowing `pull_request_target` for
+  `.github/workflows/validate.yml` only (GitHub blocks it by default). zaun-registry has a
+  `zreg-v*` tag ruleset. CODEOWNERS names `@abdulrahman1s` (no teams yet).
 
-Everything below waits for the user. Agents never do any of it: no push, no GitHub
-resource, no key. The steps are in the order they must happen.
+Learned on the first live runs (all fixed in zreg 0.1.1 and 0.1.2): a called workflow's job
+sees its environment's secrets only when the caller passes `secrets: inherit`; a job with a
+skipped job anywhere above it is skipped unless its own `if:` says otherwise; and
+`actions/checkout` v7 refuses a fork's head under `pull_request_target` without
+`allow-unsafe-pr-checkout`.
 
-### Steps that need the user's authorisation
+### Still open
 
-1. **Make the registry keys.** Run `zreg keygen` twice, outside every repository: one key
-   for the official registry and one for the community registry. Keep the secret files
-   offline. Each `.pub` file holds the `key` and its registry id.
-2. **Put the public keys everywhere they are pinned.** Each place holds a placeholder now:
-   - `official-bots/registry.toml`: `key` (now `REPLACE-WITH-REGISTRY-PUBLIC-KEY`);
-   - `community-bots/registry.toml`: `key`, and `[policy.official] key` (now
-     `REPLACE-WITH-OFFICIAL-REGISTRY-PUBLIC-KEY`);
-   - the host's built-ins: `BuiltinKeys::compiled` in
-     `zaun-community/crates/zaun-host/src/registry/builtin.rs` returns no keys; compile the two
-     keys in (the URLs there are already the Pages URLs);
-   - the app's built-ins: `key: null, id: null` for `official` and `community` in
-     `zaun-web/src/lib/registries.ts`;
-   - the marketplace: `site/deploy/registries.json` (`REPLACE-WITH-…` keys and ids;
-     `deploy-data.mjs` refuses the file until they are real and checks each id against its
-     key);
-   - the docs that say the keys do not exist yet: `spec/limitations.md` ("Keys"),
-     `zaun-community/README.md`, the docs repo's "Coming soon" page, and the app's
-     `AGENTS.md`.
-3. **Create the GitHub repositories** `zaunchat/zaun-registry` (it answers 404 today),
-   `zaunchat/official-bots` and `zaunchat/community-bots`.
-4. **Push and re-lock, in this order.** The zaun-registry and zaun-community locks name a
-   commit of each other, so one of them is locked twice.
-   1. Rebase the zaun-community `registry` branch onto `v0.4.0` first: its head
-      (`c295c10`) does not contain `v0.4.0` (`f92f7fe`), and its `Cargo.toml` still says
-      version 0.3.0. **Migration clash:** `v0.4.0` adds
-      `0013_message_mentions.sql`, and this branch adds `0013_bot_source.sql`. Rename ours to
-      `0014_bot_source.sql` (and any test that names it) during the rebase. Re-run its gate,
-      then push it.
-      The other worktrees drifted too (counted on 5 December 2026): zaun-client `registry` is
-      12 commits behind `zaun-v0.4.0`, zaun-bot 2 behind `main`, and zaun-web 164 behind
-      `redesign` (the user's active branch). Rebase each and re-run its gate before pushing.
-   2. zaun-registry: remove the `[patch."https://github.com/zaunchat/zaun-community"]` table
-      from `Cargo.toml`, re-resolve `Cargo.lock` against GitHub, and push `main`.
-   3. zaun-community: remove only `[patch."https://github.com/zaunchat/zaun-registry"]`.
-      **Keep** the self-patch `[patch."https://github.com/zaunchat/zaun-community"]
-      zaun-community-protocol = { path = "crates/zaun-community-protocol" }`: without it the
-      graph holds a second protocol crate. (Its `Cargo.toml` comment says to remove both
-      tables; that is wrong.) Re-resolve against the pushed zaun-registry commit and push
-      again.
-   4. zaun-bot: remove both `[patch]` tables, re-resolve, push the `registry` branch.
-   5. zaun-client: remove the `zaun-community` and `zaun-registry` `[patch]` tables. **Keep**
-      `[patch."https://github.com/zaunchat/zaun-client"] simplex-client = { path = "." }`.
-      Re-resolve and push the `registry` branch.
-   6. Delete the `~/.cargo/git` checkouts the `insteadOf` redirects created.
-   7. Run `cargo deny --workspace check` in every repository. The `unmatched-source`
-      warnings should go, except zaun-community's own URL, which the self-patch keeps.
-   8. Before any release, pin the moving branches to `rev =`: zaun-bot, zaun-client
-      (`zaun/Cargo.toml`) and zaun-registry use `branch = "registry"`; zaun-bot,
-      zaun-community and zaun-client use `branch = "main"` of zaun-registry. Once the
-      `registry` branches merge, the branch names change too.
-5. **Release zreg.** Tag `zreg-v0.1.0` on `main`; `release-zreg.yml` refuses a `[patch]`
-   table or a tag off `main`. Take the tarball's SHA-256, then pin the release commit SHA
-   (replacing `@0000000000000000000000000000000000000000 # zreg-v0.1.0`) and the
-   `zreg-sha256` value (now 64 zeros) in `.github/workflows/validate.yml` and `publish.yml`
-   of `official-bots`, `community-bots` and `templates/bot-repo/`.
-6. **Release zaun-client with the registry bindings.** `zaun-v0.4.0` already exists upstream
-   without them, so the local tarball's version 0.4.0 is taken: bump it (for example to
-   0.5.0) after rebasing, rebuild, and release. Then in zaun-web change
-   `"zaun-client": "file:../zaun-client-registry/target/dist/zaun-client-0.4.0.tgz"` to the
-   release URL and run `bun install`, so `bun.lock` pins the released hash.
-   Before bumping the zreg pin in a bot repository later, run the new `zreg validate` on that
-   repository first, with `--previous <live catalog>` as the publish run passes it. A README
-   published unchanged only warns there, but any other new whole-tree rule an old file breaks
-   blocks every publish, including the weekly re-sign, until the catalog expires.
-7. **Set up each bot repository on GitHub**, as `crates/zreg/README.md` describes ("Create
-   the GitHub repository" to "The first publish"):
-   - teams `registry-maintainers` and `core`; triage or more only for maintainers; base
-     repository permission none or read; the five labels;
-   - a `main` ruleset: required `zaun-registry/validate` status from GitHub Actions, one
-     code-owner approval, stale approvals dismissed, approval of the last push, up to date
-     before merging, no force pushes or deletions, empty bypass list;
-   - a tag ruleset for `*@*`;
-   - default workflow permissions read-only, and "Allow GitHub Actions to create and approve
-     pull requests" off;
-   - Pages from GitHub Actions, the `github-pages` environment limited to `main`;
-   - immutable releases on;
-   - the `publish` environment limited to `main`, with the secret `ZREG_SIGNING_KEY` (the
-     whole secret key file).
-8. **Set up zaun-registry on GitHub:** a `zreg-v*` tag ruleset, Pages from GitHub Actions,
-   and the `github-pages` environment limited to `main`. Decide `ZAUN_APP_URL` for the deploy:
-   nothing sets it now, so the marketplace says the app cannot install bots from it yet.
-9. **First publishes.** Run the official registry's Publish workflow with `first-build`
-   first. The community registry validates app ids against the live official catalog, so
-   it comes second. Check each with `zreg verify --key <.pub> <catalog URL>`.
-10. **First marketplace deploy.** Run `deploy-site.yml` by hand with `first-deploy`. Then,
-    optionally, give the bot repositories a `MARKETPLACE_DISPATCH_TOKEN` (fine-grained,
-    zaun-registry only, Actions: write) and add the notify job to their publish workflows.
-11. **Docs.** zaun-community's `docs/community-protocol/specification.md` (the `source`
-    fields, the `bot.install` and `bot.update` rows) and its `AGENTS.md` sit in paths
-    `.git/info/exclude` hides; copy them into the real `docs` tree by hand. The docs repo's
-    "Coming soon" entries move to the guides when the features reach `main`.
+- **One maintainer.** Every pull request is merged with the admin bypass, since nobody else
+  can approve. `maintainer-override` and `key-transition` need a second maintainer too.
+  Add maintainers, then create the `registry-maintainers` and `core` teams (needs the
+  `admin:org` scope) and put them in CODEOWNERS.
+- **Organisation base permission is `write`.** Set it to `read` or none before anyone else
+  joins: zreg counts triage or more as a registry maintainer.
+- **zaun-web**: push it somewhere, deploy it with `/install-bot`, then set `ZAUN_APP_URL` in
+  `deploy-site.yml`. The install flow after picking a community is untested in a browser.
+- **Merging the `registry` branches** into each repository's `main`, and moving every `rev` pin
+  to the merged commits. zaun-client 0.5.0 was released from its `registry` branch.
+- **wasmtime 51.0.0** on zaun-community `main` has 13 RUSTSEC advisories (RUSTSEC-2026-0633 to
+  0648); the `registry` branch already uses 51.0.1.
+- **docs**: the minimatch advisory waits for a typedoc release that accepts minimatch 11.
+- **Not yet seen live:** a pull request from a fork (needs another account), the weekly re-sign
+  and the schedule keep-alive, provenance attestations of bot packages (the official bots are
+  signed locally, so they show "provenance not checked").
 
-### Local wiring to revert, by repository
+### Publishing an official bot release
 
-- **zaun-registry.** `Cargo.toml` `[patch]` and the lock resolved through the local
-  redirect (step 4). `scripts/lib/e2e-host/Cargo.toml` takes `zaun-host`, the engine and the
-  protocol by path with two `[patch]` tables: a local test driver, kept out of the workspace
-  and CI. `scripts/e2e.sh` builds `zaun-host` from `../zaun-community-registry`, rewrites the
-  `zbot new` project's zaun-bot dependency to a local path and copies the host's `Cargo.lock`
-  each run.
-- **zaun-community.** The `zaun-registry` `[patch]` and the lock (step 4). `deny.toml` allows
-  the two git sources; cargo-deny warns they are "not encountered" while patched.
-- **zaun-bot.** Both `[patch]` tables and the lock (step 4).
-- **zaun-client.** Two `[patch]` tables and the lock (step 4). The 0.4.0 tarball exists only
-  as `target/dist/zaun-client-0.4.0.tgz` (step 6). Its `package.json` keeps
-  `prepare: ../scripts/build-zaun-js.sh`; strip it from the released package.
-- **zaun-web.** The `file:` tarball dependency (step 6).
-
-### Unverified until pushed, by repository
-
-GitHub behaviour that cannot run locally is listed in full in
-[`spec/threat-model.md`](spec/threat-model.md#9-unverified-until-pushed); the marketplace
-deploy's items are in [`spec/hosting-and-costs.md`](spec/hosting-and-costs.md#checked-only-once-the-repositories-are-live).
-In short:
-
-- **zaun-registry:** `cargo build --locked` and `cargo deny` on CI; the `zreg-v*` release
-  (musl and macOS builds, attestation, the `[patch]` and tag-on-`main` refusals); the
-  `deploy-site.yml` first deploy, live deploy state, schedule keep-alive, expiry alert and
-  run time; Dependabot `cooldown`; `zreg --github api` against the real API.
-- **official-bots and community-bots:** rulesets and required reviews; the commit status
-  from `pull_request_target`; the review job's permissions; label actors from the API;
-  environment-scoped secrets; immutable releases and release asset host names; draft,
-  upload and publish of re-hosted releases; first-build's 404 from Pages; the weekly
-  re-sign's schedule keep-alive.
-- **zaun-community:** a release build without `test-registry-keys` that holds the real keys;
-  `zaun-host run` with registries and the daily schedule end to end (the e2e test uses a
-  driver on an in-memory relay); network fetches outside unit tests.
-- **zaun-bot:** `build-bot.yml` with `gh attestation verify`; the `wasm-tools@1.263.0` pin on
-  CI; `@zaun/bot` on npm (TypeScript publishing waits for it).
-- **zaun-web:** the install flow after choosing a community (uploads,
-  `installBot`/`updateBot` with `source`, the result screen); CORS on release downloads; a
-  real registry instead of the demo ones.
-- **docs:** none beyond the content moves in step 11.
+Build it from a commit on `official-bots` `main`, sign it with the offline publisher key, upload
+it, then submit it in a pull request (`official-bots/sources/README.md` has the commands).
+Before that, run it on the host library: `scripts/smoke-bots.sh official-bots/sources/smoke.txt
+FILE.zbot…` installs the packages and drives every command.
 
 ## Rules
 
@@ -242,4 +163,5 @@ In short:
    `thiserror`. Time is read through a clock seam (`clippy.toml` bans `SystemTime::now`).
 6. **Docs style.** Plain, short sentences. Never cite private specification section numbers in
    public docs. Do not name or compare with other chat platforms.
-7. **Git.** Work on local branches only. Never push, and never create GitHub resources.
+7. **Git.** Push and change GitHub settings only when the user asks. Bot repositories take
+   changes through pull requests only; never force-push, and never move a release tag.

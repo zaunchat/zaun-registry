@@ -327,7 +327,12 @@ Each requirement has one owner and one test. "Fixture" means a case in `fixtures
   Actions as its source; no other workflow has `statuses: write`; branches must be up to
   date (or a merge queue is used); the bypass list is empty; one approval from the
   maintainers team after the last push; workflow files code-owned by the core team. Owner:
-  templates, governance. Test: unverified until pushed (section 9).
+  templates, governance. Test: unverified until pushed (section 9). **Deviation, December
+  2026:** the official and community registries have one maintainer, who cannot approve their
+  own pull requests, so their rulesets let organisation admins bypass when merging a pull
+  request (never on a direct push). Every change still goes through a pull request and the
+  required check runs, but the review is the author's own. RG-20 is open until a second
+  maintainer exists and the bypass is removed.
 - **SEC-17** The publish `verify` job runs full validation of `main` (not PR mode). It
   compares against the previously published catalog and history files: no release row may
   disappear or change except to become yanked. It refuses to continue otherwise. Owner:
@@ -486,7 +491,9 @@ These mitigations depend on GitHub behaviour that cannot be tested locally. They
 as unverified until checked on real repositories:
 
 - rulesets, required reviews, required-check source pinning and an empty bypass list
-  (SEC-16);
+  (SEC-16). Seen live in December 2026: the ruleset blocks a pull request until a code owner
+  approves, and the `zaun-registry/validate` status from `pull_request_target` attaches to
+  the pull request. The bypass list is not empty yet (SEC-16's deviation);
 - how commit statuses from `pull_request_target` attach to PRs (SEC-14);
 - that the review job of a `pull_request_target` run for a fork's pull request gets
   `pull-requests: write` and the validate job's report artifact (SEC-15);

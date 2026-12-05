@@ -171,7 +171,10 @@ Add a branch ruleset for `main`:
 - require branches to be up to date before merging (a merge queue is not supported: the
   check has no `merge_group` trigger, so a queue would wait forever);
 - block force pushes and deletions;
-- leave the bypass list empty.
+- leave the bypass list empty. A registry with a single maintainer cannot merge at all
+  then, since nobody else can approve; the Zaun registries let organisation admins bypass
+  when merging a pull request until a second maintainer joins, and say so in the threat
+  model.
 
 A green check never merges anything by itself. A maintainer reviews every change.
 

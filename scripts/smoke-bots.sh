@@ -7,7 +7,9 @@
 # `click MESSAGE CUSTOM-ID [VALUES-JSON]` and `await SECONDS`. In a request, {msg} is the id of
 # the last message an answer carried, {channel} its channel, and {cid:PREFIX} the first
 # button or select custom_id on it that starts with PREFIX. Each line may end with
-# `=> PATTERN`: the answer's JSON must match that extended regular expression.
+# `=> PATTERN`: the answer's JSON must match that extended regular expression. Two more
+# steps: `host SUBCOMMAND ARGS…` runs `zaun-host bot SUBCOMMAND --community … ARGS…` (to
+# disable, enable or update a bot), and `sleep SECONDS`.
 #
 # Build first: scripts/e2e.sh builds zaun-host and the driver (or run its s_build commands).
 # Usage: scripts/smoke-bots.sh SCRIPT FILE.zbot...
@@ -60,6 +62,21 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     request="${request//\{cid:$prefix\}/$cid}"
   done
   request="${request%"${request##*[! ]}"}"
+  if [[ "$request" == sleep\ * ]]; then
+    sleep "${request#sleep }"
+    echo "ok   $request"
+    continue
+  fi
+  if [[ "$request" == host\ * ]]; then
+    read -ra words <<<"${request#host }"
+    if host_bot "${words[0]}" --community "$community" "${words[@]:1}" >"$E2E/logs/host.out" 2>&1; then
+      echo "ok   $request"
+    else
+      echo "FAIL $request: $(tail -c 300 "$E2E/logs/host.out")"
+      fails=$((fails + 1))
+    fi
+    continue
+  fi
   answer="$( (ask "$request") 2>&1)"
   if ! jq -e . >/dev/null 2>&1 <<<"$answer"; then
     echo "FAIL $request: $answer"

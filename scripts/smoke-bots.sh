@@ -46,7 +46,10 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   [[ -z "${line// /}" || "$line" == \#* ]] && continue
   request="${line%%=>*}"
   pattern=""
-  [[ "$line" == *"=>"* ]] && pattern="$(sed 's/^ *//' <<<"${line#*=>}")"
+  if [[ "$line" == *"=>"* ]]; then
+    pattern="${line#*=>}"
+    pattern="${pattern#"${pattern%%[! ]*}"}"
+  fi
   msg="$(jq -r '.answer.message.message.message_id // .answer.message.message_id // .message.message_id // empty' <<<"$last")"
   channel="$(jq -r '[.. | objects | .channel_id? // empty | strings][0] // empty' <<<"$last")"
   request="${request//\{msg\}/$msg}"
@@ -56,7 +59,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     cid="$(jq -r --arg p "$prefix" '[.. | objects | .custom_id? // empty | select(startswith($p))][0] // empty' <<<"$last")"
     request="${request//\{cid:$prefix\}/$cid}"
   done
-  request="$(sed 's/ *$//' <<<"$request")"
+  request="${request%"${request##*[! ]}"}"
   answer="$( (ask "$request") 2>&1)"
   if ! jq -e . >/dev/null 2>&1 <<<"$answer"; then
     echo "FAIL $request: $answer"

@@ -38,6 +38,33 @@ node scripts/wasm-smoke.mjs ../target/perf/demo/site/dist   # drives /verify/ in
     downloading the module for the first time.
   - A page that is not built is reported as "not built", never given a number.
 
+## Home page under budget (5 December 2026, Brave 158 headless)
+
+The same profile (slow 4G, 4× CPU, 375 px), 5,000 synthetic bots, median of 5, run twice and
+interleaved with the build before the change on an otherwise idle machine. The browser was the
+isolated QA one, attached with `CDP_HTTP=http://127.0.0.1:<port> node scripts/perf-run.mjs`.
+
+| | Before | After |
+|---|---|---|
+| Home | 1,428 and 1,436 ms, 14 requests | 772 and 780 ms, 11 requests |
+| Browse | 1,364 ms (both runs), TBT 99–111 ms | 1,388 ms (both runs), TBT 128–132 ms |
+
+What changed:
+
+- **The home page carries its stylesheets inline** (about 16 KB gzip), each allowed by its hash
+  in `style-src`. They were a second round trip on slow 4G before anything could paint. Other
+  pages still link them as cacheable files: inlined on every page of a large registry they would
+  cost hundreds of megabytes. `check-dist.mjs` fails a build whose inline style is not hashed.
+- **Home sections below the first screen use `content-visibility: auto`.** Containment would
+  stop the rail's margin collapsing into the section's, so each deferred section gives that room
+  back (`margin-block-start` minus three post widths) and the gap stays `--space-3xl`. That was
+  the spacing decision left open below.
+- **Browse's publisher `<select>` is a text field with suggestions** filled from the search
+  index. At 5,000 bots the list was 62 KB of HTML; a typed handle or a unique name still filters.
+  Browse's LCP did not move: its first paint waits on the stylesheets, as before.
+
+Detail pages (about 1,490 ms) are still at the line, as below.
+
 ## Phase 5 review (4–5 December 2026, Chromium 157 headless)
 
 The same profile, median of 5 runs, with the spread in brackets. Other builds kept the machine

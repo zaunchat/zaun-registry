@@ -43,6 +43,7 @@ if (root && facets && searchForm && input && palette) {
   const sortSel = $<HTMLSelectElement>('[data-browse-sort]');
   const filtersBox = $<HTMLDetailsElement>('[data-browse-filters]');
   const filterCount = $<HTMLElement>('[data-filter-count]');
+  const pubField = root.querySelector<HTMLInputElement>('[data-browse-pub]');
   const base = palette.dataset.base ?? '/';
 
   let engine: Engine | undefined;
@@ -69,11 +70,38 @@ if (root && facets && searchForm && input && palette) {
     const out: Filter[] = [];
     for (const key of FILTER_KEYS) {
       for (const v of data.getAll(key)) {
-        const value = String(v).trim().replace(/^\//, '').toLowerCase();
+        const value = key === 'pub' ? publisherSlug(String(v)) : String(v).trim().replace(/^\//, '').toLowerCase();
         if (value) out.push({ key, value: key === 'perm' || key === 'lic' ? String(v) : value });
       }
     }
     return normalizeFilters(out);
+  }
+
+  /** The publisher a typed handle or name means: a handle first, then a name that only one
+   *  publisher has. Anything else stays as typed, and matches no bot. */
+  function publisherSlug(typed: string): string {
+    const t = typed.trim().replace(/^@/, '').toLowerCase();
+    const pubs = engine?.ix.pub ?? [];
+    if (!t || pubs.some((p) => p[1] === t)) return t;
+    const named = pubs.filter((p) => p[0].toLowerCase() === t);
+    return named.length === 1 ? (named[0] as [string, string, string])[1] : t;
+  }
+
+  /** Suggestions for the publisher field: each handle, labelled with its name and bot count. */
+  function fillPublishers(e: Engine): void {
+    const list = pubField?.list;
+    if (!list) return;
+    const counts = new Map<string, number>();
+    for (const d of e.docs) counts.set(d.publisher.slug, (counts.get(d.publisher.slug) ?? 0) + 1);
+    const options = [...e.ix.pub]
+      .sort((a, b) => a[0].localeCompare(b[0], 'en'))
+      .map(([name, slug]) => {
+        const o = document.createElement('option');
+        o.value = slug;
+        o.label = `${name} · ${plural(counts.get(slug) ?? 0)}`;
+        return o;
+      });
+    list.replaceChildren(...options);
   }
 
   function state(): SearchState {
@@ -89,8 +117,8 @@ if (root && facets && searchForm && input && palette) {
       } else if (el instanceof HTMLSelectElement && el !== sortSel) {
         const f = s.filters.find((x) => x.key === el.name);
         el.value = f && [...el.options].some((o) => o.value === f.value) ? f.value : '';
-      } else if (el instanceof HTMLInputElement && el.name === 'cmd') {
-        el.value = s.filters.find((x) => x.key === 'cmd')?.value ?? '';
+      } else if (el instanceof HTMLInputElement && (el.name === 'cmd' || el.name === 'pub')) {
+        el.value = s.filters.find((x) => x.key === el.name)?.value ?? '';
       }
     }
     sortSel.value = s.sort;
@@ -245,6 +273,10 @@ if (root && facets && searchForm && input && palette) {
     clearTimeout(typeTimer);
     typeTimer = window.setTimeout(() => render(false), 120);
   });
+  // A suggestion picked from the list applies at once; typed text applies on Enter or leaving.
+  pubField?.addEventListener('input', () => {
+    if (engine?.ix.pub.some((p) => p[1] === pubField.value)) render(true);
+  });
   facets.addEventListener('change', (e) => {
     const t = e.target;
     if (t instanceof HTMLInputElement && t.name === 'cmd' && !t.checkValidity()) return;
@@ -265,6 +297,7 @@ if (root && facets && searchForm && input && palette) {
   loadEngine(palette.dataset.index ?? '')
     .then((e) => {
       engine = e;
+      fillPublishers(e);
       // Filters from text can only be read once the index (publishers) is here.
       render(false);
     })

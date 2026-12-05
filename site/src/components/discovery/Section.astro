@@ -13,10 +13,12 @@ interface Props {
   intro?: string;
   /** A link to everything in this section ("All categories"). */
   more?: { href: string; label: string };
+  /** Below the first screen: laid out only near the viewport (discovery.css). Home only. */
+  defer?: boolean;
 }
-const { id, title, intro, more } = Astro.props;
+const { id, title, intro, more, defer = false } = Astro.props;
 ---
-<section class="disc-section" id={id} aria-labelledby={`${id}-h`}>
+<section class:list={['disc-section', defer && 'disc-section--defer']} id={id} aria-labelledby={`${id}-h`}>
   <hr class="rail rail--posts" />
   <div class="disc-section__head">
     <h2 id={`${id}-h`}>{title}</h2>

@@ -74,6 +74,7 @@ const showcase = collections().slice(0, 3);
     {
       featured && (
         <Section
+          defer
           id="official"
           title="Official essentials"
           intro="Bots the Zaun project publishes itself. Official means who published it, not that it is safe."
@@ -103,6 +104,7 @@ const showcase = collections().slice(0, 3);
     {
       showcase.length > 0 && (
         <Section
+          defer
           id="collections"
           title="Collections"
           intro="Small sets chosen by a registry’s maintainers."
@@ -115,7 +117,7 @@ const showcase = collections().slice(0, 3);
 
     {
       newest.length > 0 && (
-        <Section id="new" title="Recently published" more={{ href: '/bots/', label: 'All bots' }}>
+        <Section defer id="new" title="Recently published" more={{ href: '/bots/', label: 'All bots' }}>
           <ol class="bot-list" role="list">
             {newest.map((b) => <BotRow bot={b} />)}
           </ol>
@@ -125,7 +127,7 @@ const showcase = collections().slice(0, 3);
 
     {
       updated.length > 0 && (
-        <Section id="updated" title="Recently updated" intro="New versions of bots that were already listed.">
+        <Section defer id="updated" title="Recently updated" intro="New versions of bots that were already listed.">
           <ol class="bot-list" role="list">
             {updated.map((b) => <BotRow bot={b} />)}
           </ol>
@@ -135,13 +137,13 @@ const showcase = collections().slice(0, 3);
 
     {
       listed && (
-        <Section id="categories" title="Categories" more={{ href: '/categories/', label: 'All categories' }}>
+        <Section defer id="categories" title="Categories" more={{ href: '/categories/', label: 'All categories' }}>
           <CategoryList />
         </Section>
       )
     }
 
-    <Section id="publish" title="Publish a bot">
+    <Section defer={listed} id="publish" title="Publish a bot">
       <div class="home-cta">
         <p>
           Sign your bot with your own key, upload it to a GitHub release, and open a pull request

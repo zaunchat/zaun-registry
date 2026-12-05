@@ -19,11 +19,16 @@ function cspFirst() {
         const root = fileURLToPath(dir);
         const pages = (await readdir(root, { recursive: true })).filter((f) => f.endsWith('.html'));
         for (const file of pages.map((f) => join(root, f))) {
-          const html = await readFile(file, 'utf8');
+          const original = await readFile(file, 'utf8');
+          const html = file === join(root, 'index.html') ? await inlineStylesheets(original, root) : original;
           const csp = html.match(/<meta http-equiv="content-security-policy"[^>]*>/i)?.[0];
           const charset = html.match(/<meta charset="utf-8">/i)?.[0];
           if (!csp || !charset) continue;
           let policy = csp;
+          for (const [, body] of html.matchAll(/<style>([\s\S]*?)<\/style>/gi)) {
+            const hash = `'sha256-${createHash('sha256').update(body).digest('base64')}'`;
+            if (!policy.includes(hash)) policy = policy.replace(/style-src([^;"]*)/, (d) => `${d.trimEnd()} ${hash} `);
+          }
           for (const [, body] of html.matchAll(/<script\b(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
             const hash = `'sha256-${createHash('sha256').update(body).digest('base64')}'`;
             if (!policy.includes(hash)) policy = policy.replace(/script-src([^;"]*)/, (d) => `${d} ${hash}`);
@@ -34,11 +39,30 @@ function cspFirst() {
             policy = policy.replace(/content="([^"]*)"/, (_m, c) => `content="${c.replace(/;\s*$/, '')}; require-trusted-types-for 'script'; trusted-types 'none'"`);
           }
           const moved = html.replace(csp, '').replace(charset, charset + policy);
-          if (moved !== html) await writeFile(file, moved);
+          if (moved !== original) await writeFile(file, moved);
         }
       },
     },
   };
+}
+
+// Most visits start on the home page. On a slow phone network its linked stylesheets were a
+// second round trip (562 ms on Lighthouse's slow 4G) before anything could paint. So the home
+// page alone carries them inline, about 16 KB gzip, each allowed by its hash in style-src.
+// Every other page links them as cacheable files: inlined on all 11,000 pages of a large
+// registry they would add about 800 MB. Their font URLs are absolute, so they resolve the same
+// from the page. scripts/check-dist.mjs fails if an inline style's hash is missing.
+async function inlineStylesheets(html, root) {
+  const prefix = base === '/' ? '' : base;
+  const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+\.css)"\s*\/?>/gi)];
+  let out = html;
+  for (const [tag, url] of links) {
+    if (!url.startsWith(`${prefix}/_astro/`)) continue;
+    const css = await readFile(join(root, url.slice(prefix.length)), 'utf8');
+    if (/<\/style/i.test(css)) continue;
+    out = out.replace(tag, () => `<style>${css}</style>`);
+  }
+  return out;
 }
 
 // Served at https://zaunchat.github.io/zaun-registry/ by default. Set REGISTRY_SITE and
@@ -59,7 +83,8 @@ export default defineConfig({
   markdown: { syntaxHighlight: 'prism' },
   build: {
     format: 'directory',
-    // One cacheable stylesheet; nothing inlined that the CSP would have to hash per page.
+    // Cacheable stylesheets on every page; the home page inlines its own after the build
+    // (inlineStylesheets above), which Astro cannot do for one page.
     inlineStylesheets: 'never',
   },
   // A strict Content-Security-Policy <meta> on every page. Astro hashes its own scripts and

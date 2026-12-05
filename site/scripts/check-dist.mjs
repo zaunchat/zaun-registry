@@ -99,6 +99,13 @@ for (const page of pages) {
       const hash = createHash('sha256').update(body).digest('base64');
       if (!scriptSrc.includes(hash)) problems.push(`${rel}: inline script not in the CSP (${body.trim().slice(0, 40)}…)`);
     }
+    // The same for inline styles (the home page's stylesheets): a blocked one leaves the page
+    // unstyled, which would also look like a faster first paint.
+    const styleSrc = html.slice(cspAt).match(/style-src([^;"]*)/)?.[1] ?? '';
+    for (const [, body] of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
+      const hash = createHash('sha256').update(body).digest('base64');
+      if (!styleSrc.includes(hash)) problems.push(`${rel}: inline style not in the CSP (${body.trim().slice(0, 40)}…)`);
+    }
   }
 
   // Every script the page loads at start: its own scripts, modulepreloads, and every module

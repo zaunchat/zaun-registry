@@ -69,8 +69,7 @@ const worlds = [...new Set(docs.map((d) => worldVersion(d.world)).filter((w) => 
 const licences = [
   ...new Set(docs.flatMap((d) => d.license.split(/[\s()]+/).filter((t) => t && !/^(OR|AND|WITH)$/i.test(t)))),
 ].sort((a, b) => byName.compare(a, b));
-const pubs = [...engine.ix.pub].sort((a, b) => byName.compare(a[0], b[0]));
-const pubCount = (slug: string): number => docs.filter((d) => d.publisher.slug === slug).length;
+const pubs = engine.ix.pub;
 
 // Without JavaScript: browse by category and publisher, on their own pages.
 const catLinks = categories();
@@ -332,15 +331,24 @@ const anyRegistries = registries().length > 0;
               {pubs.length > 1 && (
                 <fieldset class="facet">
                   <legend class="facet__legend">Publisher</legend>
-                  <label class="visually-hidden" for="browse-pub">Publisher</label>
-                  <select id="browse-pub" class="search-select input input--s" name="pub">
-                    <option value="">Any publisher</option>
-                    {pubs.map(([name, slug]) => (
-                      <option value={slug}>
-                        {name} ({fmt(pubCount(slug))})
-                      </option>
-                    ))}
-                  </select>
+                  {/* A text field, not a <select>: at 5,000 bots a list of every publisher was
+                      62 KB of this page. browse.ts fills the suggestions from the search index
+                      it loads anyway, and reads a typed name or handle. */}
+                  <label class="visually-hidden" for="browse-pub">Publisher name or handle</label>
+                  <input
+                    id="browse-pub"
+                    class="input input--s"
+                    name="pub"
+                    type="text"
+                    list="browse-pub-list"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    maxlength="64"
+                    placeholder="Any publisher"
+                    data-browse-pub
+                  />
+                  <datalist id="browse-pub-list" />
                 </fieldset>
               )}
               {licences.length > 1 && (

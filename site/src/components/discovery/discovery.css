@@ -463,6 +463,44 @@
   max-inline-size: var(--measure);
 }
 
+/* Home sections lie below the first screen on a phone: they are laid out only near the
+   viewport, so the hero paints sooner. Containment keeps the rail's top margin (the room for its
+   posts) inside the section instead of collapsing it into the section's own margin, so the
+   section gives up the same amount and the gap stays --space-3xl, as without it. The clip
+   margin keeps the rows' hover posts in the gutter visible. The estimates are the sections'
+   heights (5,000 bots and the demo show the same rows); once seen, the real height is kept. */
+@supports (content-visibility: auto) {
+  .disc-section--defer {
+    --defer-h: 60rem;
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto var(--defer-h);
+    margin-block-start: calc(var(--space-3xl) - var(--post-w) * 3);
+    overflow-clip-margin: var(--space-m);
+
+    &#official { --defer-h: 152rem; }
+    &#collections { --defer-h: 90rem; }
+    &#new { --defer-h: 110rem; }
+    &#updated { --defer-h: 111rem; }
+    &#categories { --defer-h: 61rem; }
+    &#publish { --defer-h: 17rem; }
+
+    @media (width >= 50rem) {
+      &#official { --defer-h: 83rem; }
+      &#collections { --defer-h: 55rem; }
+      &#new { --defer-h: 66rem; }
+      &#updated { --defer-h: 69rem; }
+      &#categories { --defer-h: 28rem; }
+      &#publish { --defer-h: 13rem; }
+
+      /* Wider screens can show the first section on the first screen: render it as usual. */
+      &:first-of-type {
+        content-visibility: visible;
+        margin-block-start: var(--space-3xl);
+      }
+    }
+  }
+}
+
 /* ---------- Not found ---------- */
 .not-found {
   display: grid;

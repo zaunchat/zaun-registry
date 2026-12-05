@@ -193,7 +193,7 @@ The network fetch rules run in unit tests only: `zaun-host :: registry::tests::f
 | Browser verifier works | `node scripts/wasm-smoke.mjs` | passes |
 | 5,000 synthetic bots: index size and search latency | `site/scripts/perf-build.mjs` and `perf-run.mjs`; results in `site/PERFORMANCE.md` (index 266 KiB; first results about 2.9 s on slow 4G) | measured |
 | JS at most 40 KB on content pages | site `npm test` (`check-dist.mjs` budget): 7,594 to 9,263 bytes on content pages, 20,738 on `/verify/` and 33,567 on `/bots/`, uncompressed | passes |
-| LCP under 1.5 s on slow 4G | `perf-run.mjs`; `site/PERFORMANCE.md` | **open**: home at 5,000 bots measured 1,456 and 1,512 ms; detail pages are at the line |
+| LCP under 1.5 s on slow 4G | `perf-run.mjs`; `site/PERFORMANCE.md` | passes: home at 5,000 bots 772–780 ms (was 1,428–1,512), browse 1,388 ms; detail pages stay close to the line (about 1,490 ms) |
 | axe accessibility, screenshots at 375 and 1440 px, light and dark, keyboard-only search to install | a one-off browser review in Chromium with axe, with demo, empty and 5,000-bot data; its scripts and screenshots are under `target/`, not a repeatable command | no axe violations, no overflow; real screen readers, Firefox and Safari are **open** |
 | Smaller picture variants (64, 128, 160 px) | none | **open** |
 | Lighthouse before and after | `perf-run.mjs` measures LCP, CLS and TBT before and after each change, with Lighthouse's slow-4G profile in headless Chromium; Lighthouse itself was not run | measured |

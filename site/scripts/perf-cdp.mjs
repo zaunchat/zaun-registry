@@ -25,6 +25,9 @@ function findChromium() {
 /** Launches headless Chromium; resolves to a Browser with newPage() and close(). */
 /** `insecure` accepts self-signed certificates (only for the smoke test's local https server). */
 export async function launch({ width = 1440, height = 900, insecure = false } = {}) {
+  // CDP_HTTP=http://127.0.0.1:PORT: use a browser that is already running (for example one
+  // started by a machine's own isolated QA script) instead of launching one. It is left running.
+  if (process.env.CDP_HTTP) return attach(process.env.CDP_HTTP.replace(/\/$/, ''));
   const bin = findChromium();
   const profile = join(ROOT, 'target', 'perf', 'profile', String(process.pid));
   mkdirSync(profile, { recursive: true });
@@ -74,6 +77,25 @@ export async function launch({ width = 1440, height = 900, insecure = false } = 
       await new Promise((r) => (proc.exitCode !== null ? r() : proc.on('exit', r)));
       rmSync(profile, { recursive: true, force: true });
     },
+  };
+}
+
+/** A browser someone else started: new pages are opened and closed in it, the browser stays. */
+async function attach(http) {
+  const info = await (await fetch(`${http}/json/version`)).json();
+  return {
+    version: info.Browser ?? 'attached',
+    async newPage() {
+      const res = await fetch(`${http}/json/new?about:blank`, { method: 'PUT' });
+      const { webSocketDebuggerUrl, id } = await res.json();
+      const page = await connect(webSocketDebuggerUrl);
+      page.close = async () => {
+        page.ws.close();
+        await fetch(`${http}/json/close/${id}`).catch(() => {});
+      };
+      return page;
+    },
+    async close() {},
   };
 }
 

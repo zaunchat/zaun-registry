@@ -51,7 +51,9 @@ on:
       ZREG_SIGNING_KEY:
         description: >-
           The registry's secret key file (whole text). Keep it as a secret of the `publish`
-          Environment, restricted to the default branch; the sign job reads it from there.
+          Environment, restricted to the default branch; the sign job reads it from there. The
+          caller must pass `secrets: inherit`: without it GitHub gives the called sign job an
+          empty value even though the job runs in that environment.
         required: false
 
 permissions: {}
@@ -508,6 +510,9 @@ jobs:
   deploy:
     name: Deploy to GitHub Pages
     needs: sign
+    # Explicit: with no new release the release job is skipped, and a job with a skipped job
+    # anywhere above it is skipped too unless its own condition says otherwise.
+    if: ${{ !cancelled() && needs.sign.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:

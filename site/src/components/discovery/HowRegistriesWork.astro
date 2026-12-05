@@ -1,10 +1,11 @@
 ---
-// What a visitor sees when the site was built with no registry data: how registries work, in
-// three steps, and where to go next. Used on the home page and wherever a list is empty
-// because no registry is configured.
+// What a visitor sees when no bot is listed: how registries work, in three steps, and where to
+// go next. Used on the home page and wherever a list is empty. Either the site was built with no
+// registry, or its registries are live but hold no bot yet.
 import './discovery.css';
 import { REGISTRY_DEFINITION } from './lists';
 import { href } from '../../lib/url';
+import { registries } from '../../lib/data';
 
 interface Props {
   /** Heading level of the block's title. */
@@ -12,12 +13,16 @@ interface Props {
 }
 const { level = 2 } = Astro.props;
 const H = `h${level}` as 'h2' | 'h3';
+const listed = registries().length > 0;
 ---
 <div class="stack">
-  <H>No registry is listed yet</H>
+  <H>{listed ? 'No bot is listed yet' : 'No registry is listed yet'}</H>
   <p class="lede">
     {REGISTRY_DEFINITION} This site checks each catalog’s signature against a key it pins before
-    it shows a single bot. It was built without one, so there is nothing to list yet.
+    it shows a single bot.{' '}
+    {listed
+      ? 'Its registries are live and their catalogs check out, but no bot has been published to them yet.'
+      : 'It was built without one, so there is nothing to list yet.'}
   </p>
   <ol class="how-steps" role="list">
     <li>

@@ -185,7 +185,24 @@ A green check never merges anything by itself. A maintainer reviews every change
   secret key file.
 
 `ZREG_SIGNING_KEY` must live only in the `publish` environment, never as a repository secret.
-Only the job that signs the catalog can read it. `zreg` never prints it.
+Only the job that signs the catalog can read it. `zreg` never prints it. The scaffolded
+`publish.yml` passes `secrets: inherit`: without it GitHub gives the called sign job an empty
+key, even though that job runs in the `publish` environment.
+
+- **Settings > Actions > Policies**: GitHub blocks `pull_request_target` in public repositories
+  by default, and `validate.yml` needs it. Add a policy that allows the `pull_request_target`
+  event for the workflow path `.github/workflows/validate.yml` only. Without it every pull
+  request's check fails at startup ("GitHub restricts `pull_request_target` on public
+  repositories by default"). With the API:
+
+  ```sh
+  gh api -X POST repos/acme/acme-bots/actions/policies --input - <<'JSON'
+  {"name": "validate.yml may run on pull_request_target", "enforcement": "active",
+   "conditions": {"workflow_path": {"include": [".github/workflows/validate.yml"], "exclude": []}},
+   "rules": [{"type": "restrict_action_events",
+              "parameters": {"allowed_events": ["pull_request_target"]}}]}
+  JSON
+  ```
 
 ### 9. The first publish
 

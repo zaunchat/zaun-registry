@@ -130,6 +130,9 @@ jobs:
           persist-credentials: false
           lfs: false
           submodules: false
+          # checkout refuses a fork's head under pull_request_target unless told it is safe.
+          # It is here: head/ is read as data by the pinned zreg binary and never run.
+          allow-unsafe-pr-checkout: true
 
       - name: Validate (zreg validate --pr)
         id: validate

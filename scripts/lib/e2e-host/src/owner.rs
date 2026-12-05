@@ -168,10 +168,11 @@ impl Owner {
         self.call(&body, None)
     }
 
-    /// Runs `/NAME` in the general channel and waits for the bot's answer to it. `listed`
+    /// Runs `/NAME` with `options` (the protocol's option list) in the general channel and
+    /// waits for the bot's answer to it: a message, or an ephemeral one to the owner. `listed`
     /// says whether `command.list` still shows the command; when it does not, the command id
     /// seen earlier is used, so the answer shows what members get.
-    pub fn run_command(&mut self, name: &str) -> Result<Value, String> {
+    pub fn run_command(&mut self, name: &str, options: Value) -> Result<Value, String> {
         let mut listed = Value::Null;
         // The bot registers its commands from its own session when it starts.
         for _ in 0..15 {
@@ -199,42 +200,79 @@ impl Owner {
         };
         let mut out = json!({"command": name, "listed": !listed.is_null(),
             "bot_id": command["bot_id"], "content": null});
-        let create: interaction::Create = serde_json::from_value(
-            json!({"type": 2, "data": {"command_id": command["command_id"], "options": []}}),
-        )
-        .map_err(|e| e.to_string())?;
+        let create = json!({"type": 2, "data": {"command_id": command["command_id"], "options": options}});
+        self.interact(create, None, &mut out)?;
+        Ok(out)
+    }
+
+    /// Clicks `custom_id` on message `message_id` (with `values` for a select) and waits for
+    /// the bot's answer: the message updated, a new message, or an ephemeral one.
+    pub fn click(&mut self, message_id: &str, custom_id: &str, values: Value) -> Result<Value, String> {
+        let mut out = json!({"click": custom_id, "content": null});
+        let create = json!({"type": 3, "data": {"message_id": message_id, "custom_id": custom_id, "values": values}});
+        self.interact(create, Some(message_id.to_owned()), &mut out)?;
+        Ok(out)
+    }
+
+    /// Waits up to `secs` for the next message a bot posts on its own (not as an answer).
+    pub fn next_message(&mut self, secs: u64) -> Result<Value, String> {
+        let start = self.inbox.len();
+        let pick = |o: &Self| {
+            o.found_since(start, &|kind, v| kind == "created" && v["interaction_metadata"].is_null())
+        };
+        match self.wait(secs, |o| pick(o).is_some()).ok().and_then(|()| pick(self)) {
+            Some(found) => Ok(found),
+            None => Err(format!("no message within {secs} s")),
+        }
+    }
+
+    /// Sends `interaction.create` and fills `out` with the answer.
+    fn interact(&mut self, create: Value, message_id: Option<String>, out: &mut Value) -> Result<(), String> {
+        let create: interaction::Create = serde_json::from_value(create).map_err(|e| e.to_string())?;
+        let start = self.inbox.len();
         let created = match self.call(&create, Some(self.general)) {
             Ok(c) => c,
             Err(e) => {
                 out["error"] = json!(e);
-                return Ok(out);
+                return Ok(());
             }
         };
         let wanted = created["interaction_id"].clone();
-        let answer = |o: &Self| {
-            o.inbox.iter().find_map(|e| match e {
-                ClientEvent::Event(r) => match &r.event {
-                    Pushed::MessageCreated(m) => {
-                        let v = serde_json::to_value(m).ok()?;
-                        (v["interaction_metadata"]["interaction_id"] == wanted).then_some(v)
-                    }
-                    _ => None,
-                },
-                _ => None,
+        out["channel_id"] = serde_json::to_value(self.general).map_err(|e| e.to_string())?;
+        let pick = |o: &Self| {
+            o.found_since(start, &|kind, v| match kind {
+                "created" => v["interaction_metadata"]["interaction_id"] == wanted,
+                "ephemeral" => v["interaction_id"] == wanted,
+                "updated" => message_id.as_deref().is_some_and(|id| {
+                    v["message_id"] == json!(id) || v["message"]["message_id"] == json!(id) || v["id"] == json!(id)
+                }),
+                _ => false,
             })
         };
-        match self
-            .wait(30, |o| answer(o).is_some())
-            .ok()
-            .and_then(|()| answer(self))
-        {
-            Some(m) => {
-                out["content"] = m["content"].clone();
-                out["author_id"] = m["author_id"].clone();
+        match self.wait(30, |o| pick(o).is_some()).ok().and_then(|()| pick(self)) {
+            Some(found) => {
+                out["content"] = found["message"]["content"].clone();
+                out["answer"] = found;
             }
             None => out["error"] = json!("no answer within 30 s"),
         }
-        Ok(out)
+        Ok(())
+    }
+
+    /// The newest message event from `start` on that `pick(kind, event)` accepts.
+    fn found_since(&self, start: usize, pick: &dyn Fn(&str, &Value) -> bool) -> Option<Value> {
+        self.inbox.iter().skip(start).rev().find_map(|e| match e {
+            ClientEvent::Event(r) => {
+                let (kind, v) = match &r.event {
+                    Pushed::MessageCreated(m) => ("created", serde_json::to_value(m).ok()?),
+                    Pushed::MessageUpdated(m) => ("updated", serde_json::to_value(m).ok()?),
+                    Pushed::InteractionMessage(m) => ("ephemeral", serde_json::to_value(m).ok()?),
+                    _ => return None,
+                };
+                pick(kind, &v).then(|| json!({"event": kind, "message": v}))
+            }
+            _ => None,
+        })
     }
 
     /// Keeps the session alive between requests.

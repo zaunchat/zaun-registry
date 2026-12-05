@@ -10,7 +10,8 @@
 //!
 //! On the same in-memory server, an owner connects, creates a community and writes its id
 //! to `STATE/community`. The script asks the owner for more by writing one request to
-//! `STATE/request` (`bots`, `commands`, `run NAME`, `round` or `quit`); the answer is one JSON
+//! `STATE/request` (`bots`, `commands`, `run NAME [OPTIONS-JSON]`, `click MESSAGE CUSTOM-ID
+//! [VALUES-JSON]`, `await SECONDS`, `round` or `quit`); the answer is one JSON
 //! line in `STATE/answer`. `round` runs one round of the daily update check with
 //! `auto_update = "within-grants"` (`EngineBotControl::update_round`, what `UpdateChecks`
 //! runs each day), then answers the owner's bot list.
@@ -140,7 +141,18 @@ fn run() -> Result<(), String> {
         let answer: Result<Value, String> = match words.as_slice() {
             ["bots"] => owner.bots(),
             ["commands"] => owner.commands(),
-            ["run", name] => owner.run_command(name),
+            ["run", name] => owner.run_command(name, json!([])),
+            ["run", name, rest @ ..] => serde_json::from_str(&rest.join(" "))
+                .map_err(|e| format!("options: {e}"))
+                .and_then(|options| owner.run_command(name, options)),
+            ["click", message, custom_id] => owner.click(message, custom_id, json!([])),
+            ["click", message, custom_id, rest @ ..] => serde_json::from_str(&rest.join(" "))
+                .map_err(|e| format!("values: {e}"))
+                .and_then(|values| owner.click(message, custom_id, values)),
+            ["await", secs] => secs
+                .parse()
+                .map_err(|_| format!("await {secs}: not seconds"))
+                .and_then(|s| owner.next_message(s)),
             ["round"] => {
                 rounds.update_round(true, &mut submitted, log);
                 owner.bots()

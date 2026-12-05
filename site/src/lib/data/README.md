@@ -10,8 +10,7 @@ fetched at runtime.
 - `src/data/generated/` by default, or the directory in `REGISTRY_DATA`. A relative
   `REGISTRY_DATA` is resolved against the site directory.
 - No directory: the empty state. Every list is empty and `hasData()` is false, so pages
-  explain how registries work. The real registry keys are placeholders today, so this is
-  the normal build.
+  explain how registries work. This is what a build shows before any registry publishes.
 - A directory without a matching `manifest.json` fails the build, so a broken run never ships
   as "no bots".
 

@@ -35,7 +35,7 @@ Every command below passed. Counts are from that run.
 | site, demo data | `npm run data:demo && npm run build && REQUIRE_VERIFIER=1 npm test && npm run check` | 35 pages; 107 of 107 tests; 1,649 links and 302 anchors resolve; 0 errors |
 | | `node scripts/wasm-smoke.mjs` | every verifier check passes, no console errors or CSP violations |
 | site, no data | `npm run data:clean && npm run build && npm test && npm run check` | 21 pages; 107 of 107 tests; 909 links and 149 anchors resolve; 0 errors |
-| official-bots, community-bots | `zreg validate` | fails only on the placeholder keys (`E-KEY-FILE`: 1 in official, 2 in community) |
+| official-bots, community-bots | `zreg validate` | official passes with its real key; community needs the live official catalog (`E-FETCH` until the official registry publishes) |
 | | actionlint and zizmor (default and pedantic) | no findings |
 | | a fresh `zreg init` with the same names | identical to the repository apart from `registry.toml` |
 | zaun-community (`registry` branch) | fmt, clippy (also with `--features test-registry-keys`), `cargo deny --offline check` | pass |

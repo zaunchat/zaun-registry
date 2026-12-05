@@ -22,9 +22,8 @@ hidden elsewhere: the same limits appear where they apply in the specification.
   until their operators change the key, and the app accepts them until the person changes it.
   Installed bots are safe, because updates still need each bot's pinned publisher key. New
   installs from that registry are not.
-- **The official and community keys do not exist yet.** Hosts and the app hold placeholders,
-  skip both built-in registries with a note, and show no Official or Community mark outside
-  tests. Making the keys is the project owner's decision.
+- **The built-in keys are compiled in.** Replacing the official or community key means a new
+  host and app release, on top of the steps above.
 
 ## Installed bots
 

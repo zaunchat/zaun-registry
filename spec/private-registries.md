@@ -242,9 +242,10 @@ Check it. This works while the host is stopped:
 zaun-host bot registry list
 ```
 
+The built-in `official` and `community` registries come first (unless
+`default_registries = false`), then yours:
+
 ```
-registry "official" skipped: no registry key is built into this release
-registry "community" skipped: no registry key is built into this release
 acme
   key VCIg8xRQAQeUq5sYduw8K4KyxklrlfkdB0PHxfXTUTs  mark third_party
   https://acme.github.io/acme-bots/catalog.json (mirror /srv/acme-registry)

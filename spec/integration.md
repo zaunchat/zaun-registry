@@ -156,8 +156,8 @@ key = "AZ3j6OPiClVPE5JW…"                        # the registry public key, ba
   fetch, and `private` changes nothing.
 
 **Built-in registries.** The host has two built-in registries, `official` and `community`,
-with pinned keys. Until their real keys exist, each built-in key is a placeholder. The host
-skips a built-in registry without a real key and logs one line saying so, for example
+with pinned keys compiled in, each checked against its key id. A build without a key for a
+built-in registry skips it and logs one line saying so, for example
 `registry "official" skipped: no registry key is built into this release`. The CLI prints the
 same note when a command would have used it. A host never ships or accepts a made-up key.
 `default_registries = false` turns the built-in registries off.
@@ -433,8 +433,8 @@ The marketplace links to the app with:
 The rules of [section 19 of the registry specification](registry-spec.md#19-install-links)
 apply. Every parameter is an untrusted hint. In short:
 
-- the app only uses registries it pins: official and community built in (skipped while their
-  keys are placeholders, with a note), and registries the person added with a catalog URL and
+- the app only uses registries it pins: official and community built in, with their keys, and
+  registries the person added with a catalog URL and
   key after seeing the key fingerprint. An unknown `registry` causes no fetch;
 - it fetches and verifies that registry's catalog, and refuses to install from an expired
   one;
@@ -539,8 +539,6 @@ they need a 0.4.x host or newer. When a host adds or drops a world, this table g
   to a file chooser, checked against the catalog's digest.
 - **Hosting.** The Zaun registries are hosted on GitHub. The formats are portable and can
   move elsewhere.
-- **Placeholder keys.** Until the official and community keys exist, no host or app shows the
-  Official or Community mark outside tests.
 - **What the end-to-end script covers.** `scripts/e2e.sh` reads the registry through
   `mirror_dir` and drives a host built from the host library on an in-memory relay. The
   network fetch rules (https only, the host and redirect lists, the private-address check,

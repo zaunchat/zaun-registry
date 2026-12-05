@@ -4,7 +4,7 @@
 # instead of the live ones. Nothing is deployed and nothing leaves this machine.
 #
 # It checks, in order:
-#   1. the production config (deploy/registries.json) is refused while it holds placeholders,
+#   1. a production config (a copy of deploy/registries.json) is refused while it holds a placeholder,
 #      and a production config with a local catalog is refused;
 #   2. a run with no live state is refused without --first-deploy;
 #   3. a first deploy: zreg aggregate, then the site built and tested in an isolated copy
@@ -75,7 +75,8 @@ CONFIG="$W/registries.demo.json"
 agg() { "${DD[@]}" aggregate --config "$1" --state "$2" --out "$W/data" --work "$W/work" --zreg "$ZREG" "${@:3}"; }
 
 step "1. Config refusals"
-expect_refusal placeholder 'still a placeholder' agg "$SITE/deploy/registries.json" "$W/empty" --first-deploy
+jq '.sources[0].key = "REPLACE-WITH-OFFICIAL-REGISTRY-PUBLIC-KEY"' "$SITE/deploy/registries.json" > "$W/registries.placeholder.json"
+expect_refusal placeholder 'still a placeholder' agg "$W/registries.placeholder.json" "$W/empty" --first-deploy
 jq '.production = true' "$CONFIG" > "$W/registries.prod-local.json"
 expect_refusal production-local 'must be an https URL' agg "$W/registries.prod-local.json" "$W/empty" --first-deploy
 jq '.sources[0].id = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"' "$CONFIG" > "$W/registries.wrong-id.json"

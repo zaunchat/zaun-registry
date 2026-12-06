@@ -15,7 +15,7 @@ publish = false
 license = "AGPL-3.0-only"
 
 [workspace.dependencies]
-zaun-community-protocol = { git = "https://github.com/zaunchat/zaun-community", rev = "73332ded678240c1c4e417501d25a883015e100d" }
+zaun-community-protocol = { git = "https://github.com/zaunchat/zaun-community", rev = "2f8226ccd66bc8357909b7d3008f06433a6740c3" }
 schemars = "1.2"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

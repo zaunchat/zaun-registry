@@ -96,7 +96,7 @@ jobs:
           path: zaun-registry
           persist-credentials: false
 
-      # Until the zaun-community `registry` branch is published, Cargo.toml patches
+      # When Cargo.toml patches zaun-community (unpushed protocol work), it points
       # zaun-community-protocol to the sibling directory ../zaun-community-registry.
       - name: Does Cargo.toml patch zaun-community to a sibling checkout?
         id: patch
@@ -107,12 +107,12 @@ jobs:
 
       # Only for a test build by hand: a tag build with a [patch] table fails here, and the
       # version job refuses to release it anyway.
-      - name: Check out zaun-community (registry branch) as the sibling
+      - name: Check out zaun-community (main) as the sibling
         if: steps.patch.outputs.sibling == 'true' && !startsWith(github.ref, 'refs/tags/')
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: zaunchat/zaun-community
-          ref: registry
+          ref: main
           path: zaun-community-registry
           persist-credentials: false
 

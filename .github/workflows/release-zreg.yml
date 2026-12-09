@@ -225,7 +225,7 @@ jobs:
       - name: Notes
         id: notes
         if: steps.skip.outputs.skip != 'true'
-        uses: zaunchat/.github/actions/release-notes@7e18966022684ac22b5a7d15a6430a4eac0f4b74 # master
+        uses: zaunchat/.github/actions/release-notes@d5dd50b80fdd0693169a4992f44b0ee3dc92e14b # master
         with:
           product: zreg
           version: ${{ steps.v.outputs.version }}
@@ -490,12 +490,34 @@ jobs:
       !cancelled() && needs.build.result == 'success' && needs.sbom.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
     permissions:
       contents: write # create the release
       id-token: write # sign the provenance attestation
       attestations: write # store the attestation
     steps:
+      # GitHub refuses GITHUB_TOKEN a tag (HTTP 403 "Resource not accessible by integration")
+      # on a commit whose .github/workflows/ differ from main's, as when a workflow change
+      # landed on main while this ran. main's newer CI run makes the next dev release, so this
+      # one is not created (nor are older ones pruned).
+      - name: Can this token tag the commit?
+        id: check
+        if: needs.prepare.outputs.channel == 'dev'
+        env:
+          SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git init -q "$RUNNER_TEMP/check"
+          cd "$RUNNER_TEMP/check"
+          git fetch -q --no-tags --depth=1 "https://github.com/$GITHUB_REPOSITORY" "$SHA" +refs/heads/main:refs/remotes/origin/main
+          if ! git diff --quiet "$SHA" origin/main -- .github/workflows; then
+            echo "::warning::main ($(git rev-parse --short origin/main)) has other workflows than ${SHA::7}, so GitHub refuses this token a tag on it: no dev release from ${SHA::7}. The next run builds the newer commit."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Download
+        if: steps.check.outputs.skip != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: ${{ runner.temp }}/dist
@@ -503,16 +525,19 @@ jobs:
           merge-multiple: true
 
       - name: Download the notes
+        if: steps.check.outputs.skip != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-notes
           path: ${{ runner.temp }}/notes
 
       - name: Check the sums
+        if: steps.check.outputs.skip != 'true'
         working-directory: ${{ runner.temp }}/dist
         run: sha256sum --check --strict ./*.sha256
 
       - name: Name the SBOM
+        if: steps.check.outputs.skip != 'true'
         id: sbom
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -523,11 +548,13 @@ jobs:
           echo "path=$path" >> "$GITHUB_OUTPUT"
 
       - name: Attest build provenance
+        if: steps.check.outputs.skip != 'true'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/dist/*.tar.gz
 
       - name: Attest the SBOM
+        if: steps.check.outputs.skip != 'true'
         uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-path: ${{ runner.temp }}/dist/*.tar.gz
@@ -537,6 +564,7 @@ jobs:
       # (gh 2.104 documents this under "Immutable Releases" in its help). A dev release's tag
       # does not exist yet: publishing the draft creates it at the commit CI tested.
       - name: Create the release
+        if: steps.check.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           CHANNEL: ${{ needs.prepare.outputs.channel }}
@@ -580,6 +608,7 @@ jobs:
     needs: [prepare, release]
     if: >-
       !cancelled() && needs.release.result == 'success' && needs.prepare.outputs.channel == 'dev'
+      && needs.release.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

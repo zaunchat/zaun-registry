@@ -88,7 +88,11 @@ Headless browsers only through `~/projects/zaun-web/scripts/qa-browser.sh`
   on top of `redesign`.
 - **Releases:** zreg `zreg-v0.1.0`, `0.1.1` and `0.1.2` (immutable, attested, with an SBOM);
   zaun-client `zaun-v0.5.0`, tagged on its `registry` branch. Both bot repositories pin zreg
-  0.1.2 by commit and SHA-256.
+  0.1.2 by commit and SHA-256. `release-zreg.yml` makes every release: a dev prerelease
+  (`zreg-v<next patch>-dev.<n>`, newest 10 kept) after each green CI on `main` that changed
+  zreg, and a stable one only when the maintainer runs it by hand (it commits
+  `release: zreg <version>` and the tag itself; `dry-run` shows the version and notes). Pushing
+  a tag releases nothing. The tag ruleset keeps pruned dev releases' tags, so they accumulate.
 - **Keys:** the official and community registry keys, and the official publisher key, are in
   `~/projects/zaun-release-keys/{registry,publisher}/` (0700, outside every repository;
   `~/.config` does not survive a reboot on this machine). The registry secret keys are also the

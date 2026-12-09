@@ -1,9 +1,19 @@
-# A zreg release from a `zreg-v<version>` tag: static Linux binaries (x86_64 and aarch64,
-# musl) and macOS binaries (x86_64 and aarch64), each as zreg-v<version>-<target>.tar.gz with
-# a .sha256 file and a build provenance attestation, and a CycloneDX SBOM of zreg's
-# dependencies (zreg-v<version>.cdx.json) attested for every tarball. The release is created
-# as a draft, the files are attached, then it is published, so an immutable release locks
-# with every file in place. Run it by hand to build without releasing.
+# zreg releases: static Linux binaries (x86_64 and aarch64, musl) and macOS binaries (x86_64
+# and aarch64), each as zreg-v<version>-<target>.tar.gz with a .sha256 file and a build
+# provenance attestation, and a CycloneDX SBOM of zreg's dependencies (zreg-v<version>.cdx.json)
+# attested for every tarball. The release is created as a draft, the files are attached, then
+# it is published, so an immutable release locks with every file in place.
+#
+# Two channels:
+# - dev: every push to main whose CI succeeds and that changed zreg (its crates, the templates
+#   `zreg init` embeds, the workspace manifests or the toolchain) publishes a prerelease,
+#   zreg-v<next patch>-dev.<run number>. The version is written into Cargo.toml and Cargo.lock
+#   for the build only, never committed. The newest 10 dev releases are kept; the
+#   `zreg-v*` tag ruleset refuses tag deletion, so older dev releases go but their tags stay.
+# - stable: run this workflow by hand on main (the maintainer only, and only when CI passed on
+#   main's HEAD). It commits `release: zreg <version>` to main, tags it, builds from the tag
+#   and publishes the latest release. `dry-run` shows the version and notes and does nothing.
+# Pushing a tag by hand releases nothing.
 #
 # Registry workflows download zreg-v<version>-x86_64-unknown-linux-musl.tar.gz and check it
 # against the zreg-sha256 their caller pins. That asset name is a contract with
@@ -11,14 +21,30 @@
 name: Release zreg
 
 on:
-  push:
-    tags: ["zreg-v*"]
+  workflow_run: # zizmor: ignore[dangerous-triggers] only CI runs of pushes to main (the job's `if:`), never a pull request's
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to bump
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      version:
+        description: An exact version, X.Y.Z (overrides bump)
+        type: string
+        default: ""
+      dry-run:
+        description: Show the version and notes only; push and build nothing
+        type: boolean
+        default: false
 
 permissions: {}
 
 concurrency:
-  group: release-zreg-${{ github.ref }}
+  group: release-zreg
   cancel-in-progress: false
 
 defaults:
@@ -28,52 +54,302 @@ defaults:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  # What zreg is built from: a change anywhere else (the site, scripts, docs, the browser
+  # verifier) makes no dev release. `zreg init` embeds templates/ with include_str!.
+  ZREG_PATHS: |
+    crates/zreg
+    crates/zaun-registry
+    templates
+    Cargo.toml
+    Cargo.lock
+    rust-toolchain.toml
 
 jobs:
-  version:
-    name: The tag matches the workspace version
-    if: startsWith(github.ref, 'refs/tags/zreg-v')
+  # Decides the channel, the version and the commit, and writes the notes. Nothing here can
+  # write to the repository.
+  prepare:
+    name: Version and notes
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+       && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')
+      || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
+      actions: read # the CI runs of main's HEAD
+    outputs:
+      skip: ${{ steps.skip.outputs.skip }}
+      release: ${{ steps.plan.outputs.release }}
+      channel: ${{ steps.plan.outputs.channel }}
+      sha: ${{ steps.plan.outputs.sha }}
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      previous: ${{ steps.v.outputs.previous }}
     steps:
+      # A stable release by anyone else, or from another branch, is red rather than skipped.
+      - name: Only the maintainer releases, and only from main
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ACTOR: ${{ github.actor }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [[ "$ACTOR" != "abdulrahman1s" ]]; then
+            echo "::error::Only abdulrahman1s releases zreg; $ACTOR started this run."
+            exit 1
+          fi
+          if [[ "$REF" != "refs/heads/main" ]]; then
+            echo "::error::A zreg release runs on main, not $REF."
+            exit 1
+          fi
+
+      # Protects against releasing a red main: the latest CI run of the commit to be released
+      # must have passed.
+      - name: CI passed on main's HEAD
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&branch=main&per_page=1" \
+            --jq '.workflow_runs[0] | if . == null then "none" else "\(.status) \(.conclusion) \(.html_url)" end')"
+          read -r status conclusion url <<< "$run"
+          if [[ "$run" == "none" ]]; then
+            echo "::error::CI has not run on main's HEAD (${SHA:0:7}); run it and release once it passes."
+            exit 1
+          fi
+          if [[ "$status" != "completed" || "$conclusion" != "success" ]]; then
+            echo "::error::The latest CI run on main's HEAD (${SHA:0:7}) is $status/$conclusion, not success: $url. Fix main before releasing."
+            exit 1
+          fi
+          echo "CI passed on ${SHA:0:7}: $url"
+
+      - name: Plan
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          DISPATCH_SHA: ${{ github.sha }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          set -euo pipefail
+          # workflow_run runs this file from main's HEAD, so github.sha is main's HEAD, not
+          # the commit CI tested.
+          if [[ "$EVENT" == "workflow_run" ]]; then
+            channel=dev sha="$RUN_SHA" release=true
+          else
+            channel=stable sha="$DISPATCH_SHA" release=true
+            [[ "$DRY_RUN" == "true" ]] && release=false
+          fi
+          {
+            echo "channel=$channel"
+            echo "sha=$sha"
+            echo "release=$release"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ steps.plan.outputs.sha }}
           persist-credentials: false
-          fetch-depth: 0 # the whole history, to check the tag is on main
+          fetch-depth: 0 # the whole history and the tags: versions, notes, "on main"
 
-      - name: Compare
+      - name: Release only commits on main
+        env:
+          SHA: ${{ steps.plan.outputs.sha }}
         run: |
           set -euo pipefail
-          version="$(python3 -I -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')"
-          if [[ "zreg-v$version" != "$GITHUB_REF_NAME" ]]; then
-            echo "::error::The tag is $GITHUB_REF_NAME but the workspace version is $version."
+          if ! git merge-base --is-ancestor "$SHA" origin/main; then
+            echo "::error::${SHA:0:7} is not on main."
             exit 1
           fi
 
       # The released binary runs next to every registry's signing key, so every line of it
       # must be pinned by this commit. A [patch] table builds a dependency from a sibling
-      # checkout of a moving branch, which nothing here pins.
+      # checkout of a moving branch, which nothing here pins. A stable release is refused; a
+      # dev release is skipped (with a warning) until main pins its dependencies again.
       - name: Refuse a release with a patched dependency
+        id: patched
+        env:
+          CHANNEL: ${{ steps.plan.outputs.channel }}
         run: |
           set -euo pipefail
           if grep -q '^\[patch\.' Cargo.toml; then
-            echo "::error::Cargo.toml has a [patch] table. Remove it and pin every dependency in Cargo.lock before releasing zreg."
-            exit 1
+            if [[ "$CHANNEL" == "stable" ]]; then
+              echo "::error::Cargo.toml has a [patch] table. Remove it and pin every dependency in Cargo.lock before releasing zreg."
+              exit 1
+            fi
+            echo "::warning::Cargo.toml has a [patch] table: no zreg dev release until main pins every dependency again."
+            echo "patched=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Release only commits on main
+      # A dev release only when zreg changed since the nearest release tag (dev or stable)
+      # behind this commit. Dev tags stay after their release is pruned, which is right here:
+      # that build was made. With no tag behind it, there is a release to make.
+      - name: Did zreg change since its last release?
+        id: skip
+        env:
+          CHANNEL: ${{ steps.plan.outputs.channel }}
+          PATCHED: ${{ steps.patched.outputs.patched }}
+          SHA: ${{ steps.plan.outputs.sha }}
         run: |
           set -euo pipefail
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::$GITHUB_REF_NAME points at a commit that is not on main."
+          skip=false
+          if [[ "$PATCHED" == "true" ]]; then
+            skip=true
+          elif [[ "$CHANNEL" == "dev" ]] && last="$(git describe --tags --abbrev=0 --match 'zreg-v*' "$SHA" 2> /dev/null)"; then
+            mapfile -t paths < <(grep . <<< "$ZREG_PATHS")
+            if git diff --quiet "$last" "$SHA" -- "${paths[@]}"; then
+              echo "zreg has not changed since $last: no dev release."
+              skip=true
+            else
+              echo "zreg changed since $last:"
+              git diff --stat "$last" "$SHA" -- "${paths[@]}"
+            fi
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
+      - name: Version
+        id: v
+        if: steps.skip.outputs.skip != 'true'
+        uses: zaunchat/.github/actions/release-version@7e18966022684ac22b5a7d15a6430a4eac0f4b74 # master
+        with:
+          mode: ${{ steps.plan.outputs.channel }}
+          tag-prefix: zreg-v
+          files: Cargo.toml#workspace.package
+          bump: ${{ inputs.bump || 'patch' }}
+          version: ${{ inputs.version }}
+
+      - name: Notes
+        id: notes
+        if: steps.skip.outputs.skip != 'true'
+        uses: zaunchat/.github/actions/release-notes@7e18966022684ac22b5a7d15a6430a4eac0f4b74 # master
+        with:
+          product: zreg
+          version: ${{ steps.v.outputs.version }}
+          tag: ${{ steps.v.outputs.tag }}
+          previous: ${{ steps.v.outputs.previous }}
+          channel: ${{ steps.plan.outputs.channel }}
+          sha: ${{ steps.plan.outputs.sha }}
+          paths: ${{ env.ZREG_PATHS }}
+          context: >-
+            zreg is the operator CLI for Zaun bot registries (keys, scaffolding, validation,
+            review, staging, catalog build, signing and verification). Registry workflows pin
+            it by version and by the SHA-256 of zreg-v<version>-x86_64-unknown-linux-musl.tar.gz.
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+
+      - name: Summary
+        if: steps.skip.outputs.skip != 'true'
+        env:
+          CHANNEL: ${{ steps.plan.outputs.channel }}
+          RELEASE: ${{ steps.plan.outputs.release }}
+          VERSION: ${{ steps.v.outputs.version }}
+          TAG: ${{ steps.v.outputs.tag }}
+          PREVIOUS: ${{ steps.v.outputs.previous }}
+          SHA: ${{ steps.plan.outputs.sha }}
+          NOTES: ${{ steps.notes.outputs.file }}
+          AI: ${{ steps.notes.outputs.ai }}
+          MODEL: ${{ steps.notes.outputs.model }}
+        run: |
+          set -euo pipefail
+          {
+            if [[ "$RELEASE" == "true" ]]; then
+              echo "## zreg $VERSION ($CHANNEL)"
+            else
+              echo "## Dry run: zreg $VERSION ($CHANNEL), nothing pushed or built"
+            fi
+            echo
+            echo "- Tag: \`$TAG\` on \`${SHA:0:7}\`"
+            echo "- Previous stable release: \`${PREVIOUS:-none}\`"
+            if [[ "$AI" == "true" ]]; then
+              echo "- Notes written by \`$MODEL\`"
+            else
+              echo "- Notes: the plain list (no model answered, or no Workers AI credentials)"
+            fi
+            echo
+            echo "### Notes"
+            echo
+            cat "$NOTES"
+          } >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p "$RUNNER_TEMP/notes"
+          cp "$NOTES" "$RUNNER_TEMP/notes/release-notes.md"
+
+      - name: Upload the notes
+        if: steps.skip.outputs.skip != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/notes/release-notes.md
+          if-no-files-found: error
+
+  # A stable release: the version bump committed to main and tagged, both pushed at once. If
+  # main moved since the run started, the push is refused and nothing changes.
+  push:
+    name: Commit and tag the release
+    needs: prepare
+    if: needs.prepare.outputs.channel == 'stable' && needs.prepare.outputs.skip != 'true' && needs.prepare.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # push the release commit and its tag
+    steps:
+      # The token is not kept in the checkout (the repo's workflow rules); the push below
+      # passes it for that one command.
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+
+      - name: Set the version
+        uses: zaunchat/.github/actions/release-version@7e18966022684ac22b5a7d15a6430a4eac0f4b74 # master
+        with:
+          mode: set
+          tag-prefix: zreg-v
+          files: Cargo.toml#workspace.package
+          version: ${{ needs.prepare.outputs.version }}
+          apply: "true"
+
+      # The tag can never be moved or deleted (the zreg-v* ruleset), so the lockfile is
+      # checked before it is pushed: the builds use --locked.
+      - name: Cargo.lock matches
+        run: |
+          set -euo pipefail
+          cargo fetch --locked
+          changed="$(git diff --name-only | sort | tr '\n' ' ')"
+          if [[ "$changed" != "Cargo.lock Cargo.toml " ]]; then
+            echo "::error::The version bump changed '$changed', not Cargo.toml and Cargo.lock."
             exit 1
           fi
+          git diff
+
+      - name: Commit, tag and push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -q -am "release: zreg $VERSION"
+          git tag -a "$TAG" -m "zreg $VERSION"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push --atomic origin HEAD:main "refs/tags/$TAG"
+          echo "Pushed $(git rev-parse --short HEAD) to main as $TAG."
 
   build:
     name: zreg (${{ matrix.target }})
+    needs: [prepare, push]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.skip != 'true'
+      && needs.prepare.outputs.release == 'true'
+      && (needs.prepare.outputs.channel == 'dev' || needs.push.result == 'success')
     strategy:
       fail-fast: true
       matrix:
@@ -86,35 +362,23 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-    defaults:
-      run:
-        working-directory: zaun-registry
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: zaun-registry
+          ref: ${{ needs.prepare.outputs.channel == 'stable' && format('refs/tags/{0}', needs.prepare.outputs.tag) || needs.prepare.outputs.sha }}
           persist-credentials: false
 
-      # When Cargo.toml patches zaun-community (unpushed protocol work), it points
-      # zaun-community-protocol to the sibling directory ../zaun-community-registry.
-      - name: Does Cargo.toml patch zaun-community to a sibling checkout?
-        id: patch
-        run: |
-          if grep -q '^\[patch\."https://github.com/zaunchat/zaun-community"\]' Cargo.toml; then
-            echo "sibling=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      # Only for a test build by hand: a tag build with a [patch] table fails here, and the
-      # version job refuses to release it anyway.
-      - name: Check out zaun-community (main) as the sibling
-        if: steps.patch.outputs.sibling == 'true' && !startsWith(github.ref, 'refs/tags/')
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A dev build gets the version the prepare job chose, in this checkout only.
+      - name: Set the dev version
+        if: needs.prepare.outputs.channel == 'dev'
+        uses: zaunchat/.github/actions/release-version@7e18966022684ac22b5a7d15a6430a4eac0f4b74 # master
         with:
-          repository: zaunchat/zaun-community
-          ref: main
-          path: zaun-community-registry
-          persist-credentials: false
+          mode: set
+          tag-prefix: zreg-v
+          files: Cargo.toml#workspace.package
+          version: ${{ needs.prepare.outputs.version }}
+          apply: "true"
 
       - name: musl tools
         if: contains(matrix.target, 'musl')
@@ -130,12 +394,18 @@ jobs:
       - name: Package
         env:
           TARGET: ${{ matrix.target }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
           version="$(python3 -I -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')"
           name="zreg-v${version}-${TARGET}"
           bin="target/$TARGET/release/zreg"
-          "./$bin" --version
+          said="$("./$bin" --version)"
+          echo "$said"
+          if [[ "$version" != "$VERSION" || "$said" != "zreg $VERSION" ]]; then
+            echo "::error::Building zreg $VERSION, but the workspace says $version and the binary says '$said'."
+            exit 1
+          fi
           mkdir -p "dist/$name"
           cp "$bin" README.md LICENSE "dist/$name/"
           cd dist
@@ -148,16 +418,19 @@ jobs:
         with:
           name: zreg-${{ matrix.target }}
           path: |
-            zaun-registry/dist/*.tar.gz
-            zaun-registry/dist/*.sha256
+            dist/*.tar.gz
+            dist/*.sha256
           if-no-files-found: error
 
   # The SBOM lists the crates Cargo.lock pins for zreg's normal build, for the Linux target
-  # registry workflows download. Tag builds only: a test build by hand may carry a [patch].
+  # registry workflows download.
   sbom:
     name: SBOM (CycloneDX)
-    needs: version
-    if: startsWith(github.ref, 'refs/tags/zreg-v')
+    needs: [prepare, push]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.skip != 'true'
+      && needs.prepare.outputs.release == 'true'
+      && (needs.prepare.outputs.channel == 'dev' || needs.push.result == 'success')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -166,7 +439,18 @@ jobs:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.prepare.outputs.channel == 'stable' && format('refs/tags/{0}', needs.prepare.outputs.tag) || needs.prepare.outputs.sha }}
           persist-credentials: false
+
+      - name: Set the dev version
+        if: needs.prepare.outputs.channel == 'dev'
+        uses: zaunchat/.github/actions/release-version@7e18966022684ac22b5a7d15a6430a4eac0f4b74 # master
+        with:
+          mode: set
+          tag-prefix: zreg-v
+          files: Cargo.toml#workspace.package
+          version: ${{ needs.prepare.outputs.version }}
+          apply: "true"
 
       - name: Install cargo-cyclonedx
         uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
@@ -175,9 +459,10 @@ jobs:
           fallback: none
 
       - name: Generate
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#zreg-v}"
           cargo fetch --locked
           cargo cyclonedx --manifest-path crates/zreg/Cargo.toml --format json --spec-version 1.5 \
             --target x86_64-unknown-linux-musl --override-filename zreg-sbom
@@ -189,7 +474,7 @@ jobs:
           fi
           jq -e '.bomFormat == "CycloneDX" and (.components | length > 0)' "$sbom" > /dev/null
           mkdir -p dist
-          cp "$sbom" "dist/zreg-v${version}.cdx.json"
+          cp "$sbom" "dist/zreg-v${VERSION}.cdx.json"
 
       - name: Upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -200,8 +485,9 @@ jobs:
 
   release:
     name: GitHub release
-    needs: [version, build, sbom]
-    if: startsWith(github.ref, 'refs/tags/zreg-v')
+    needs: [prepare, push, build, sbom]
+    if: >-
+      !cancelled() && needs.build.result == 'success' && needs.sbom.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -216,15 +502,23 @@ jobs:
           pattern: zreg-*
           merge-multiple: true
 
+      - name: Download the notes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: ${{ runner.temp }}/notes
+
       - name: Check the sums
         working-directory: ${{ runner.temp }}/dist
         run: sha256sum --check --strict ./*.sha256
 
       - name: Name the SBOM
         id: sbom
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
-          path="$RUNNER_TEMP/dist/zreg-v${GITHUB_REF_NAME#zreg-v}.cdx.json"
+          path="$RUNNER_TEMP/dist/zreg-v${VERSION}.cdx.json"
           test -f "$path"
           echo "path=$path" >> "$GITHUB_OUTPUT"
 
@@ -240,34 +534,66 @@ jobs:
           sbom-path: ${{ steps.sbom.outputs.path }}
 
       # With files given, `gh release create` makes a draft, uploads each file, then publishes
-      # (gh 2.104 documents this under "Immutable Releases" in its help).
+      # (gh 2.104 documents this under "Immutable Releases" in its help). A dev release's tag
+      # does not exist yet: publishing the draft creates it at the commit CI tested.
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          SHA: ${{ needs.prepare.outputs.sha }}
         run: |
           set -euo pipefail
           dist="$RUNNER_TEMP/dist"
-          version="${GITHUB_REF_NAME#zreg-v}"
-          linux="zreg-v${version}-x86_64-unknown-linux-musl.tar.gz"
+          linux="zreg-v${VERSION}-x86_64-unknown-linux-musl.tar.gz"
           sum="$(cut -d ' ' -f 1 "$dist/$linux.sha256")"
           {
-            echo "zreg $version, the operator CLI for Zaun bot registries."
+            echo "zreg $VERSION, the operator CLI for Zaun bot registries."
             echo
             echo "Registry workflows pin it with:"
             echo
             echo '```yaml'
-            echo "zreg-version: \"$version\""
+            echo "zreg-version: \"$VERSION\""
             echo "zreg-sha256: \"$sum\""
             echo '```'
             echo
             echo "Check a download with \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`."
-            echo "The SBOM, zreg-v$version.cdx.json, lists the crates it is built from; check its"
+            echo "The SBOM, zreg-v$VERSION.cdx.json, lists the crates it is built from; check its"
             echo "attestation with \`--predicate-type https://cyclonedx.org/bom\`."
+            echo
+            cat "$RUNNER_TEMP/notes/release-notes.md"
           } > "$RUNNER_TEMP/notes.md"
-          prerelease=()
-          if [[ "$version" == *-* ]]; then
-            prerelease=(--prerelease)
+          if [[ "$CHANNEL" == "dev" ]]; then
+            where=(--target "$SHA" --prerelease --latest=false)
+          else
+            where=(--verify-tag --latest)
           fi
-          gh release create "$GITHUB_REF_NAME" "$dist"/*.tar.gz "$dist"/*.sha256 "$dist"/*.cdx.json \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --title "zreg $version" \
-            --notes-file "$RUNNER_TEMP/notes.md" "${prerelease[@]}"
+          gh release create "$TAG" "$dist"/*.tar.gz "$dist"/*.sha256 "$dist"/*.cdx.json \
+            --repo "$GITHUB_REPOSITORY" "${where[@]}" --title "zreg $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md"
+
+  # The newest 10 dev releases stay. Their tags can't be deleted (the zreg-v* ruleset refuses
+  # it), so only the releases go and the dev tags accumulate.
+  prune:
+    name: Prune dev releases
+    needs: [prepare, release]
+    if: >-
+      !cancelled() && needs.release.result == 'success' && needs.prepare.outputs.channel == 'dev'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # delete releases
+    steps:
+      - name: Keep the newest 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | test("^zreg-v[0-9]+\\.[0-9]+\\.[0-9]+-dev\\.[0-9]+$"))]
+                  | sort_by(.createdAt) | reverse | .[10:] | .[].tagName' |
+            while IFS= read -r tag; do
+              echo "Deleting the release $tag (its tag stays)."
+              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes
+            done

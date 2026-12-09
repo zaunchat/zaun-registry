@@ -1,6 +1,17 @@
 # zaun-registry's own checks on every push to main and every pull request: formatting,
 # lints, tests, the browser verifier for wasm32, cargo deny, a `zreg init` smoke test, the
 # marketplace site, and the workflow files (actionlint, zizmor and the rules below).
+#
+# The `changes` job decides which of them a change can affect; the others are skipped, and a
+# skipped job leaves the run green (Release zreg waits for a green CI run on main). A pull
+# request is compared with its base; a push to main with the last commit CI passed on, so a
+# run cancelled by a newer push never leaves its changes unchecked.
+#
+# The Rust checks run as three parallel jobs (lint, test, wasm32) that share compiled crates
+# through sccache on Cloudflare R2 (zaunchat/.github's rust-cache-r2; without its secrets the
+# jobs build without a cache). Only this workflow may use it: its builds are checked and
+# thrown away, never released or deployed. Release zreg, Deploy site and the registry
+# workflows build from nothing (the Workflow rules below enforce it).
 name: CI
 
 on:
@@ -24,12 +35,95 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
-  rust:
-    name: Rust
+  changes:
+    name: What changed
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 5
     permissions:
       contents: read
+      actions: read # the last green CI run on main
+    outputs:
+      rust: ${{ steps.areas.outputs.rust }}
+      site: ${{ steps.areas.outputs.site }}
+      workflows: ${{ steps.areas.outputs.workflows }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the base commit (the whole history is a few MB)
+
+      - name: Decide
+        id: areas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          all() {
+            echo "$1: every check runs."
+            { echo "rust=true"; echo "site=true"; echo "workflows=true"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          case "$EVENT" in
+            # The merge commit's first parent is the base branch.
+            pull_request) base="$(git rev-parse HEAD^1)" ;;
+            push)
+              [[ "$REF" == refs/heads/main ]] || all "A push to $REF"
+              base="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" \
+                --jq '.workflow_runs[0].head_sha // empty')" || all "The last green CI run could not be read"
+              [[ -n "$base" ]] || all "No green CI run on main yet"
+              git merge-base --is-ancestor "$base" HEAD 2> /dev/null || all "${base:0:7} (the last green run) is not behind this commit"
+              [[ "$base" != "$(git rev-parse HEAD)" ]] || all "CI already passed on this commit (a re-run)"
+              ;;
+            *) all "A $EVENT run" ;;
+          esac
+          mapfile -t files < <(git diff --name-only "$base" HEAD)
+          echo "${#files[@]} files changed since ${base:0:7}:"
+          printf '  %s\n' "${files[@]}"
+          rust=false site=false workflows=false
+          for f in "${files[@]}"; do
+            case "$f" in
+              .github/workflows/ci.yml) all "This workflow changed" ;;
+            esac
+            # Rust runs for anything not listed here as unable to affect it. The Rust tests
+            # read spec/registry-spec.md and site/src/lib/markdown.ts; `zreg init` embeds
+            # templates/, Markdown included.
+            case "$f" in
+              spec/registry-spec.md | site/src/lib/markdown.ts) rust=true ;;
+              site/* | spec/* | scripts/* | .github/*) ;;
+              */*) rust=true ;;
+              *.md) ;;
+              *) rust=true ;;
+            esac
+            # wasm-build.mjs reads Cargo.lock.
+            case "$f" in
+              site/* | Cargo.lock) site=true ;;
+            esac
+            case "$f" in
+              .github/* | templates/bot-repo/.github/*) workflows=true ;;
+            esac
+          done
+          echo "rust=$rust site=$site workflows=$workflows"
+          { echo "rust=$rust"; echo "site=$site"; echo "workflows=$workflows"; } >> "$GITHUB_OUTPUT"
+
+  rust:
+    name: Rust (${{ matrix.check }})
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    # Three jobs side by side instead of one after the other: lint is fmt, both clippy runs
+    # and cargo deny; test is the workspace tests and the `zreg init` smoke test (with the
+    # binary the tests built); wasm32 is the browser verifier's release build. Clippy only
+    # checks and wasm32 is another target in release, so they share little with the tests.
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [lint, test, wasm32]
     defaults:
       run:
         working-directory: zaun-registry
@@ -58,35 +152,45 @@ jobs:
           path: zaun-community-registry
           persist-credentials: false
 
+      - name: Rust cache on R2
+        uses: zaunchat/.github/actions/rust-cache-r2@5cd60737c8ffe2e038c0a42618800931f116ba97 # master
+        with:
+          account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          access-key-id: ${{ secrets.R2_CACHE_ACCESS_KEY_ID }}
+          secret-access-key: ${{ secrets.R2_CACHE_SECRET_ACCESS_KEY }}
+
       - name: Format
+        if: matrix.check == 'lint'
         run: cargo fmt --all --check
 
       - name: Clippy
+        if: matrix.check == 'lint'
         run: |
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo clippy -p zaun-registry --no-default-features --all-targets --locked -- -D warnings
 
-      - name: Test
-        run: cargo test --workspace --locked
-
-      - name: Browser verifier (wasm32)
-        run: |
-          rustup target add wasm32-unknown-unknown
-          cargo build -p zaun-registry-wasm --target wasm32-unknown-unknown --release --locked
-
       - name: Install cargo-deny
+        if: matrix.check == 'lint'
         uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
         with:
           tool: cargo-deny@0.22.0
 
       - name: cargo deny
+        if: matrix.check == 'lint'
         run: cargo deny --locked check
 
+      - name: Test
+        if: matrix.check == 'test'
+        run: cargo test --workspace --locked
+
+      # zreg's integration tests make cargo build target/debug/zreg; `cargo build -p zreg`
+      # would build zaun-registry again with zreg's own features.
       - name: zreg init makes a registry that validates
+        if: matrix.check == 'test'
         run: |
           set -euo pipefail
-          cargo build -p zreg --locked
           zreg=target/debug/zreg
+          [[ -x "$zreg" ]] || cargo build -p zreg --locked
           work="$RUNNER_TEMP/init"
           mkdir -p "$work/keys"
           "$zreg" keygen "$work/keys/registry.key"
@@ -98,8 +202,16 @@ jobs:
           done
           rm -rf "$work"
 
+      - name: Browser verifier (wasm32)
+        if: matrix.check == 'wasm32'
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build -p zaun-registry-wasm --target wasm32-unknown-unknown --release --locked
+
   site:
     name: Marketplace site
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -127,6 +239,8 @@ jobs:
 
   workflows:
     name: Workflow files
+    needs: changes
+    if: needs.changes.outputs.workflows == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -164,9 +278,10 @@ jobs:
         run: zizmor --offline .github templates/bot-repo/.github
 
       # The rules of the threat model that a linter does not check: every action pinned to a
-      # full commit SHA, no caches, no self-hosted runners, pull_request_target only where it
-      # is reviewed, checkouts without credentials, nothing run from the head checkout, and
-      # no default token permissions.
+      # full commit SHA, no caches (but the R2 build cache in this file, whose builds are never
+      # released), no self-hosted runners, pull_request_target only where it is reviewed,
+      # checkouts without credentials, nothing run from the head checkout, and no default
+      # token permissions.
       - name: Workflow rules
         run: |
           set -euo pipefail
@@ -184,6 +299,9 @@ jobs:
             # The pattern is split so this file does not match itself.
             if grep -vE '^\s*#' "$f" | grep -nE 'actions/''cache|^\s+cache:|self''-hosted|working-directory: *head|cd +head'; then
               refuse "$f" "uses a cache, a runner that is not GitHub-hosted, or the head checkout as a directory"
+            fi
+            if [[ "$f" != .github/workflows/ci.yml ]] && grep -vE '^\s*#' "$f" | grep -nE 'rust-cache''-r2|sccache'; then
+              refuse "$f" "the R2 build cache is for ci.yml only: releases, deploys and registry workflows build from nothing"
             fi
             if grep -q 'actions/setup-node@' "$f" && ! grep -q 'package-manager-cache: false' "$f"; then
               refuse "$f" "setup-node must set package-manager-cache: false"

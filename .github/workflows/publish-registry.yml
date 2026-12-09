@@ -22,6 +22,8 @@
 #            happens in the build job, which never holds the key.
 #   deploy   pages: write, id-token: write. Deploys catalog.json, its signature, history/
 #            and media to GitHub Pages.
+#   left-out no permissions. Fails the run, naming each release row stage left out, so a
+#            green run means every merged release is in the catalog.
 #   keepalive  scheduled runs only, actions: write. Re-enables this workflow through the API
 #            (no commit), so its schedule survives 60 days without repository activity.
 #
@@ -166,6 +168,7 @@ jobs:
       contents: read
     outputs:
       planned: ${{ steps.stage.outputs.planned }}
+      left-out: ${{ steps.stage.outputs.left-out }}
     steps:
       - name: Check out the default branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -200,7 +203,8 @@ jobs:
 
       # A release that was never published and fails to fetch or verify (the publisher
       # deleted or replaced the upload, or revoked the key) is left out with a warning, so
-      # one publisher cannot freeze the registry. The step summary lists it for maintainers.
+      # one publisher cannot freeze the registry. The step summary lists it for maintainers,
+      # and the `left-out` job fails the run once everything else is deployed.
       # Exit 1 means the tree itself may not be published.
       - name: Stage (zreg stage)
         id: stage
@@ -236,6 +240,7 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
           echo "planned=$(jq '.releases | length' "$out/plan.json")" >> "$GITHUB_OUTPUT"
+          echo "left-out=$(jq -c '.left_out' "$RUNNER_TEMP/stage.json")" >> "$GITHUB_OUTPUT"
 
       - name: Upload the staged packages
         if: steps.stage.outputs.planned != '0'
@@ -528,6 +533,26 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # Never silent: a release row that was left out turns the run red, after everything else
+  # was signed and deployed (so one bad row still cannot hold back the registry).
+  left-out:
+    name: Releases left out
+    needs: [stage, deploy]
+    if: ${{ !cancelled() && needs.stage.result == 'success' && needs.stage.outputs.left-out != '[]' && needs.stage.outputs.left-out != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Fail with each release that is not in the catalog
+        env:
+          LEFT_OUT: ${{ needs.stage.outputs.left-out }}
+        run: |
+          set -euo pipefail
+          jq -r '.[]' <<<"$LEFT_OUT" | head -n 100 | while IFS= read -r tag; do
+            echo "::error title=Release left out::$tag is merged but not in the catalog; see the stage job's summary for why. Fix or yank it."
+          done
+          exit 1
 
   # GitHub disables scheduled workflows in a public repository after 60 days without
   # repository activity. Without the weekly re-sign the catalog expires and installs stop.

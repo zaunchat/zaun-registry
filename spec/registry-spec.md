@@ -499,11 +499,8 @@ Package rules, checked by registry CI for every new row:
   the bot's previous release. A different id is refused (`E-SOURCE-REPO`). A registry
   maintainer's `maintainer-override` waives only the comparison with the previous release,
   never a mismatch with the API's current id.
-- The header's `world` MUST be supported ([section 21](#21-compatibility)).
-- When the component imports `zaun:bot` interfaces of one version at its top level, the
-  header's `world` MUST be `zaun:bot/bot@<that version>` (`E-WORLD`). A host picks its
-  bindings by the header, so another version would load the component against the wrong
-  interfaces. A component that imports none, or more than one version, is not compared.
+- The header's `world` MUST follow the world rules of [section 21](#21-compatibility)
+  (`E-WORLD`). They are structural: a registry never needs a new zreg for a new 1.x world.
 - The manifest MUST pass the host's manifest validation, and MUST NOT have a member the
   host's manifest type does not define (`E-MANIFEST`). Its `name` MUST be a name of 1–32
   characters and its `description` restricted Markdown of at most 400 characters
@@ -1049,6 +1046,8 @@ accepted, or the row fails at step 1 or when the catalog is built (its file cann
 fetched, does not match its row, does not verify, or names a world that is not supported),
 the row is left out with a warning. The rest of
 the registry is still staged, built and signed, and the row is tried again on the next run.
+The publish workflow then fails the run, naming each row it left out, once the rest is
+deployed: a run that succeeds published every merged row.
 So one publisher who deletes or replaces an upload, or whose key is revoked, cannot hold up
 every other release or the scheduled re-sign. A published row is never left out this way.
 
@@ -1116,16 +1115,24 @@ pinned key signed the catalog. A third-party registry can never show Official.
 
 ## 21. Compatibility
 
-A package names one WIT world, `zaun:bot/bot@<version>`. A host runs a package only when that
-world is in its own supported list, compared as exact strings. Hosts built from the current
-protocol support:
+A package names one WIT world, `zaun:bot/bot@<version>`. There are two kinds:
 
-- `zaun:bot/bot@0.1.0`
-- `zaun:bot/bot@0.2.0`
+- **0.x worlds** (`0.1.0` to `0.6.0`) are frozen: no new 0.x world is made. The header MUST
+  name one of the protocol's supported 0.x worlds, and when the component imports `zaun:bot`
+  interfaces of one version at its top level, the header MUST name that version. A host
+  picks its bindings for a 0.x bot by the header.
+- **From 1.0, one world per major version grows additively**: a minor adds functions,
+  interfaces and types, never changes one. The header names `1.m.0`, the oldest 1.x world that
+  has every item the component imports: the bot's minimum host. Every `zaun:bot` interface the
+  component imports MUST be `@1.n.p` with `n ≥ m` (the version it was built against), and the
+  header MUST NOT name a patch or a pre-release. No list of minors is kept: a 1.x minor no
+  registry has seen is accepted.
+- Any other major is refused until a zreg that knows it.
 
-Registry CI accepts the worlds in the supported list of the protocol revision it is built
-against. A client shows "works with this host" only when the release's `world` is in that
-host's own list. [integration.md](integration.md#compatibility-of-hosts-and-bot-worlds)
+A host runs a 0.x package when the world is in its supported list, and a `1.m.0` package when
+it runs `1.N.0` with `N ≥ m` (hosts report their worlds in `bot.list`). A client shows "works
+with this host" only then, and otherwise installs the newest release the host runs, or says
+which zaun-host is needed. [integration.md](integration.md#compatibility-of-hosts-and-bot-worlds)
 lists which host versions run which worlds.
 
 ## 22. Limits

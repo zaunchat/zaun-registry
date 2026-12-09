@@ -9,7 +9,7 @@
 //! | malformed container, hash mismatch, manifest ids not the header's | `E-PACKAGE` |
 //! | all-zero signature | `E-UNSIGNED` |
 //! | signature does not verify | `E-SIGNATURE` |
-//! | world not in the protocol's supported list | `E-WORLD` |
+//! | world not a frozen 0.x world, or a 1.x minimum above the component's imports | `E-WORLD` |
 //! | manifest fails the host's rules, has unknown members, or bad display text | `E-MANIFEST` |
 //! | manifest asks for more memory than the policy allows | `E-LIMIT` |
 //! | component is not a valid component-model binary | `E-WASM` |
@@ -101,10 +101,9 @@ pub fn inspect(bytes: &[u8], limits: &PackageLimits) -> Result<VerifiedPackage, 
     }
     let verified = container::verify(bytes)?;
     let public_key = container::signer(&verified)?;
-    wasm::check_world(&verified.header.world)?;
+    world::check(&verified.header.world, &verified.component)?;
     let manifest = manifest::check(&verified.manifest, limits)?;
     validate_component(&verified.component)?;
-    world::check_matches(&verified.header.world, &verified.component)?;
     let component_sha256 = wasm::sha256(&verified.component)?;
     Ok(VerifiedPackage {
         key: KeyId::of(&public_key),

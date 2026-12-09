@@ -513,20 +513,28 @@ export from a host without migration `0013` does not import into one with it.
 
 ### Compatibility of hosts and bot worlds
 
-A release names one bot world (`zaun:bot/bot@<version>`). A host runs it only when the world
-is in the host's supported list (`SUPPORTED_WORLDS` in the protocol), compared as exact
-strings. Registry CI accepts the worlds of the protocol revision it is built against.
+A release names one bot world (`zaun:bot/bot@<version>`; for 1.x, the oldest 1.x world that
+has everything the bot uses). A host runs a 0.x world only when it is in the host's supported
+list (`SUPPORTED_WORLDS` in the protocol), and a `1.m.0` world when it runs `1.N.0` with
+`N ≥ m`. Registry CI checks worlds by structure ([registry-spec.md section 21](registry-spec.md#21-compatibility)),
+so it accepts any 1.x world without an update.
 
 | zaun-host | Bot worlds it runs | Installs from a registry |
 |---|---|---|
 | before 0.3.0 | none: no hosted bots | no |
-| 0.3.x | `zaun:bot/bot@0.1.0` only; it does not check a package's world at install | no |
-| 0.4.x | `zaun:bot/bot@0.1.0`, `zaun:bot/bot@0.2.0` | no |
-| the first release with registry support | `zaun:bot/bot@0.1.0`, `zaun:bot/bot@0.2.0` | yes |
+| 0.3.x | `0.1.0` only; it does not check a package's world at install | no |
+| 0.4.x, 0.5.x | `0.1.0`, `0.2.0` | no |
+| 0.6.x | also `0.3.0` | no |
+| 0.7.x | also `0.4.0` | yes |
+| 0.8.0 | also `0.5.0` | yes |
+| 0.8.1 | also `0.6.0` | yes |
+| the release that ships `zaun:bot@1.0.0` | also `1.0.0` | yes |
 
-A host refuses a registry release whose world it does not run, before it downloads the
-package, and says which worlds it runs. `zbot` packages bots for `zaun:bot/bot@0.2.0`, so
-they need a 0.4.x host or newer. When a host adds or drops a world, this table gains a row.
+Hosts from 0.8.2 list their worlds in `bot.list` (`worlds`). A host, and the app, install the
+newest release whose world the host runs: the catalog's `latest` first, then the verified
+history, skipping yanked releases and revoked keys. They say which newer release was passed
+over and that it needs a newer zaun-host. Asked for a version the host cannot run, they refuse
+before downloading the package, and say which worlds the host runs.
 
 ## 9. Known limits
 

@@ -1,9 +1,8 @@
 //! The component and the world: a WebAssembly component-model binary that validates with the
-//! feature set the host's wasmtime enables, for a world the protocol supports.
+//! feature set the host's wasmtime enables.
 
 use sha2::{Digest, Sha256};
 use wasmparser::{Parser, Validator, WasmFeatures};
-use zaun_community_protocol::signed::SUPPORTED_WORLDS;
 
 use crate::error::{Diagnostic, ErrorCode};
 use crate::spec::{Sha256Hex, to_hex};
@@ -47,20 +46,6 @@ pub fn validate_component(bytes: &[u8]) -> Result<(), Diagnostic> {
                 "Rebuild the component with `zbot build`; hosts would refuse to load it.",
             )
         })
-}
-
-/// Refuses a world the protocol's hosts do not run.
-pub(super) fn check_world(world: &str) -> Result<(), Diagnostic> {
-    if SUPPORTED_WORLDS.contains(&world) {
-        return Ok(());
-    }
-    Err(Diagnostic::error(
-        ErrorCode::World,
-        format!(
-            "world {world} is not supported; hosts run {}",
-            SUPPORTED_WORLDS.join(", ")
-        ),
-    ))
 }
 
 /// `SHA-256` of the component bytes, as a build attestation names its subject.

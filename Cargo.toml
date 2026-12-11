@@ -9,13 +9,13 @@ members = [
 [workspace.package]
 version = "0.1.4"
 edition = "2024"
-rust-version = "1.95"
+rust-version = "1.97"
 repository = "https://github.com/zaunchat/zaun-registry"
 publish = false
 license = "AGPL-3.0-only"
 
 [workspace.dependencies]
-zaun-community-protocol = { git = "https://github.com/zaunchat/zaun-community", rev = "08a8514e8756c91571c45b46d897850ff7a4e8ac" }
+zaun-community-protocol = { git = "https://github.com/zaunchat/zaun-community", rev = "4d7434b86e55378716f603f92c9cad14d973dffb" }
 schemars = "1.2"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
